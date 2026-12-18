@@ -61,6 +61,16 @@ public final class GameWorld {
         return trails.values().stream().filter(this::active).toList();
     }
 
+    /** Weighted incident connections; an important junction is worth defending or disrupting. */
+    public int networkImportance(int baseId) {
+        int value = 0;
+        for (LivingTrail trail : trails.values()) {
+            if ((trail.sourceBaseId() == baseId || trail.targetBaseId() == baseId) && active(trail))
+                value += trail.level();
+        }
+        return value;
+    }
+
     public boolean hasTrail(Faction issuer, int sourceId, int targetId) {
         LivingTrail trail = getTrail(sourceId, targetId);
         return trail != null && trail.owner() == issuer;
@@ -71,8 +81,9 @@ public final class GameWorld {
         if (!Double.isFinite(baseSpeed) || baseSpeed <= 0) {
             throw new IllegalArgumentException("Invalid army speed");
         }
-        return hasTrail(issuer, sourceId, targetId)
-            ? Math.min(Double.MAX_VALUE, baseSpeed * LivingTrail.SPEED_MULTIPLIER) : baseSpeed;
+        LivingTrail trail = getTrail(sourceId, targetId);
+        return trail != null && trail.owner() == issuer
+            ? Math.min(Double.MAX_VALUE, baseSpeed * trail.speedMultiplier()) : baseSpeed;
     }
 
     /**
@@ -97,13 +108,13 @@ public final class GameWorld {
             throw new IllegalArgumentException("Invalid army size");
         }
 
-        boolean boosted = hasTrail(issuer, sourceId, targetId);
+        LivingTrail dispatchTrail = getTrail(sourceId, targetId);
         double effectiveSpeed = getDispatchSpeed(issuer, sourceId, targetId, speed);
         // Construct before mutation, including speed and distance validation.
         long id = nextArmyId;
         long followingId = Math.incrementExact(id);
         Army army = new Army(id, issuer, size, sourceId, source.getOwnershipRevision(),
-            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, boosted);
+            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, dispatchTrail);
         source.removeUnits(size);
         armies.put(id, army);
         nextArmyId = followingId;
@@ -125,13 +136,26 @@ public final class GameWorld {
         if (livingTrailsEnabled && source.getOwner() == army.getOwner()
             && target.getOwner() == army.getOwner()
             && source.getOwnershipRevision() == army.getSourceRevision()
-            && !source.getPosition().equals(target.getPosition())) {
+            && !source.getPosition().equals(target.getPosition())
+            && army.getInitialSize() >= LivingTrail.MIN_CREATE_UNITS) {
             long created = Math.incrementExact(tick);
-            long expires = created > Long.MAX_VALUE - LivingTrail.LIFETIME_TICKS
-                ? Long.MAX_VALUE : created + LivingTrail.LIFETIME_TICKS;
+            long key = routeKey(source.getId(), target.getId());
+            LivingTrail previous = trails.get(key);
+            int level = 1;
+            // Evaluate on the completion boundary, including routes created by an
+            // earlier army on this same tick. The exact dispatch generation can
+            // be advanced once: parallel orders cannot leapfrog tiers or extend
+            // an already refreshed route. Expired/reclaimed routes restart at I.
+            if (previous != null && previous.activeAt(created, source, target)) {
+                if (army.getDispatchTrail() != previous
+                    || army.getInitialSize() < LivingTrail.MIN_PROGRESS_UNITS) return;
+                level = Math.min(LivingTrail.MAX_LEVEL, previous.level() + 1);
+            }
+            long lifetime = LivingTrail.lifetimeTicks(level);
+            long expires = created > Long.MAX_VALUE - lifetime ? Long.MAX_VALUE : created + lifetime;
             LivingTrail trail = new LivingTrail(source.getId(), target.getId(), army.getOwner(),
-                created, expires, source.getOwnershipRevision(), target.getOwnershipRevision());
-            trails.put(routeKey(source.getId(), target.getId()), trail);
+                created, expires, source.getOwnershipRevision(), target.getOwnershipRevision(), level);
+            trails.put(key, trail);
         }
     }
 

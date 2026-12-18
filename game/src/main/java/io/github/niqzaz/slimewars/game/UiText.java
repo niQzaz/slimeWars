@@ -82,7 +82,7 @@ enum UiText {
         e("Base","База"),e("slimes","слизней"),e("Max level","Макс. уровень"),e("Next level: ","След. уровень: "),
         e("Release to send ","Отпустить: "),e("Send ","Отправить: "),e("TRAIL +25% SPEED","ТРОПА +25% СКОРОСТИ"),
         e("Choose how much to send","Выбери долю отправки"),
-        e("Gel trail: send again for +25% speed","Тропа: повтори маршрут для +25% скорости"),
+        e("Gel trail: send 6+ slimes again to upgrade","Тропа: отправь 6+ слизней для усиления"),
         e("Tap the send circle to change the share","Нажми на круг, чтобы изменить долю"),
         e("Paused","Пауза"),e("Victory","Победа"),e("Defeat","Поражение"),e("Draw","Ничья"),
         e("Campaign complete!","Кампания пройдена!"),e("Mission cleared.","Миссия пройдена."),e("3-star goal","Цель на 3 звезды"),e("No record","Нет рекорда"),

@@ -30,6 +30,20 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Living Trails 2.0 (0.10.0-dev)
+- Directed gel routes progress through I (+25%, 12 s), II (+40%, 16 s),
+  and III (+55%, 20 s). A successful order of 2+ units earns a new route;
+  reusing an active generation with 6+ units upgrades or refreshes it only
+  after the final wave. Parallel orders cannot advance the same generation twice.
+- Capturing a junction severs all its incident connections. Expired and severed
+  routes start over at I; committed movement is unaffected. No new buttons,
+  resources or automatic dispatches; Classic disables the entire feature.
+- AI values logistics junctions and uses the same dispatch speed, with modest
+  priorities for timely reinforcement and a tactical junction reserve.
+- Tier-dependent width, glow, directional beads, remaining-time bar and
+  gesture boost; reduced motion retains static feedback.
+- See [Living Trails 2.0 beta notes](docs/living-trails-beta-qa.md).
+
 ## Visual overhaul (0.9.0-dev)
 
 SlimeWars now has eight distinct painted microscopic biomes, organic colony and infantry atlases, tinted atmosphere, gel bursts and trail feedback, a full-screen illustrated front end, refreshed campaign previews and animated match results. Low, Medium and High graphics quality adjust visual budgets; reduced motion still turns off decorative motion. Campaign IDs, progression encoding and combat rules are unchanged. Graphics settings migrate v1/v2 to v3 without changing the campaign snapshot.
@@ -111,10 +125,11 @@ See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for a
   Capture recalculates the level from surviving attackers. Neutral bases do
   not upgrade or produce.
 - **Living Trails:** after the last wave of a successful order arrives, a temporary
-  directional gel trail connects the two friendly nests for 12 seconds.
-  Dispatch again along that route while active for 25% more movement speed.
-  The trail shows arrows and remaining time. It does not stack; capture by a
-  different faction breaks it. Both player and AI use the same rule.
+  directional gel trail connects two friendly nests if at least two units
+  were dispatched. Send again along it for a locked +25%, +40% or +55% bonus.
+  A completed 6+ unit reuse progresses the current generation or refreshes
+  its maximum tier. Arrows, tier pips and remaining time identify the route.
+  Capture breaks every connection at that base. Player and AI share the rule.
 - Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
   In Skirmish choose "Restart: Classic" or "Restart: Trails" to compare.
   Switching mode resets the match; campaign missions always use trails.

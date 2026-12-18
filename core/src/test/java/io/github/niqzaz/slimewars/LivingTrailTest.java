@@ -61,11 +61,12 @@ class LivingTrailTest {
         sim.update(.15);
         LivingTrail refreshed=world.getTrail(1,2);
         assertTrue(refreshed.createdTick()>before.createdTick());
-        assertEquals(LivingTrail.LIFETIME_TICKS,refreshed.remainingTicks(world.getTick()));
+        assertEquals(2,refreshed.level());
+        assertEquals(320,refreshed.remainingTicks(world.getTick()));
         assertEquals(1,world.getTrails().size());
         Army third=send(world,Faction.PLAYER,1,2,3);
         assertTrue(third.isTrailBoosted());
-        assertEquals(125,third.getSpeed());
+        assertEquals(140,third.getSpeed());
         Army reverse=send(world,Faction.PLAYER,2,1,3);
         assertFalse(reverse.isTrailBoosted());
         assertEquals(100,reverse.getSpeed());

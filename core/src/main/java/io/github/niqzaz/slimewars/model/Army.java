@@ -20,7 +20,7 @@ public final class Army {
     private final Position startPosition;
     private final int sourceBaseId;
     private final long sourceRevision;
-    private final boolean trailBoosted;
+    private final LivingTrail dispatchTrail;
     private final int targetBaseId;
     private final Position targetPosition;
     private final double speed;
@@ -31,7 +31,7 @@ public final class Army {
 
     Army(long id, Faction owner, int size, int sourceBaseId, long sourceRevision,
          Position startPosition, int targetBaseId, Position targetPosition, double speed,
-         boolean trailBoosted) {
+         LivingTrail dispatchTrail) {
         if (id <= 0 || size <= 0 || sourceBaseId <= 0 || targetBaseId <= 0
             || sourceBaseId == targetBaseId || !Double.isFinite(speed) || speed <= 0) {
             throw new IllegalArgumentException("Invalid army configuration");
@@ -46,7 +46,7 @@ public final class Army {
         this.startPosition = Objects.requireNonNull(startPosition, "startPosition");
         this.sourceBaseId = sourceBaseId;
         this.sourceRevision = sourceRevision;
-        this.trailBoosted = trailBoosted;
+        this.dispatchTrail = dispatchTrail;
         this.targetBaseId = targetBaseId;
         this.targetPosition = Objects.requireNonNull(targetPosition, "targetPosition");
         this.speed = speed;
@@ -74,7 +74,9 @@ public final class Army {
     public Position getStartPosition() { return startPosition; }
     public int getSourceBaseId() { return sourceBaseId; }
     public long getSourceRevision() { return sourceRevision; }
-    public boolean isTrailBoosted() { return trailBoosted; }
+    public boolean isTrailBoosted() { return dispatchTrail != null; }
+    public int getTrailBonusPercent() { return dispatchTrail == null ? 0 : dispatchTrail.speedBonusPercent(); }
+    LivingTrail getDispatchTrail() { return dispatchTrail; }
     public int getTargetBaseId() { return targetBaseId; }
     public Position getTargetPosition() { return targetPosition; }
     public double getSpeed() { return speed; }

@@ -5,6 +5,7 @@ import io.github.niqzaz.slimewars.model.Army;
 import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
+import io.github.niqzaz.slimewars.model.LivingTrail;
 
 import java.util.Objects;
 
@@ -73,7 +74,7 @@ public final class EnemyAi {
                 if (available == 0 || eta >= threat.firstArrival()) continue;
                 int units = (int) Math.min(available, Math.ceil(need));
                 // Prefer covering a larger deficit and getting there sooner.
-                best = better(best, new Order(source.getId(), target.getId(), units, units * 4.0 - eta));
+                best = better(best, new Order(source.getId(), target.getId(), units, units * 4.0 - eta + Math.min(12, world.networkImportance(target.getId()) * 2)));
             }
         }
         return best;
@@ -121,6 +122,9 @@ public final class EnemyAi {
                 // player base also removes production. Stable ties use ascending base IDs.
                 double strategicValue = target.getOwner() == Faction.PLAYER ? 125 : 95;
                 double score = strategicValue - units * 1.6 - eta * 7.0;
+                // Taking a logistics hub severs its active connections. Cap the
+                // preference so opportunistic captures remain viable.
+                score += Math.min(15, world.networkImportance(target.getId()) * 2.5);
                 if (settings.tactical()) {
                     // High-output colonies and affordable focused attacks are valuable.
                     score += 12 * target.getProductionRate() + (incoming ? 18 : 0);
@@ -143,8 +147,18 @@ public final class EnemyAi {
                 if (target == source || target.getOwner() != Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
                 double targetFront = nearestPlayerBase(world, target);
                 if (!Double.isFinite(sourceFront) || sourceFront - targetFront < 100) continue;
-                int units = Math.max(1, available / 2);
-                double score = (sourceFront - targetFront) * 0.1 - travelTime(world, source, target) + units;
+                int units = available / 2;
+                if (world.isLivingTrailsEnabled() && units < LivingTrail.MIN_PROGRESS_UNITS) continue;
+                double eta = travelTime(world, source, target);
+                double score = (sourceFront - targetFront) * 0.1 - eta + units;
+                LivingTrail trail = world.getTrail(source.getId(), target.getId());
+                if (trail != null) {
+                    double tailTicks = (eta + (Army.waveCountFor(units) - 1) * Army.WAVE_INTERVAL_SECONDS) * 20;
+                    // Reward completing a useful reinforcement before this
+                    // generation expires; never invent a movement advantage.
+                    if (tailTicks < trail.remainingTicks(world.getTick()))
+                        score += 4 + trail.level() * 2;
+                }
                 best = better(best, new Order(source.getId(), target.getId(), units, score));
             }
         }
@@ -156,6 +170,8 @@ public final class EnemyAi {
         // Keep enough units to withstand visible hostile arrivals; do not strip a threatened base.
         long reserve = Math.max(settings.reserve(),
             Math.max(0, threat.attackers() - threat.reinforcements()) + (long) settings.captureMargin());
+        // Preserve a small extra garrison at junctions, particularly on Hard.
+        if (settings.tactical()) reserve += Math.min(4, world.networkImportance(base.getId()));
         return (int) Math.max(0, base.getGarrison() - reserve);
     }
 
