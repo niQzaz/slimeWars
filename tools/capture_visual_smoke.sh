@@ -3,7 +3,7 @@
 set -euo pipefail
 mkdir -p visual-evidence
 app=lwjgl3/build/install/lwjgl3/bin/lwjgl3
-"$app" >visual-evidence/desktop.log 2>&1 &
+JAVA_OPTS="-Dslimewars.frameProbe=true ${JAVA_OPTS:-}" "$app" >visual-evidence/desktop.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 window=""
@@ -34,3 +34,4 @@ capture battle-wide
 xdotool windowsize "$window" 800 450
 sleep 1
 capture battle-small
+sleep 4

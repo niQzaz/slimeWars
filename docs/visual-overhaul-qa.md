@@ -61,3 +61,6 @@ No graphics profiler, virtual display or Android device was available locally. N
 ./gradlew --no-daemon -Pandroid=true :android:assembleDebug
 ```
 Android APK: android/build/outputs/apk/debug/android-debug.apk. A debug APK signed with a different key cannot update the prior install; preserve the original dev key to test migration in place. The CI smoke helper is `tools/capture_visual_smoke.sh`. 
+
+### GitHub Actions attempt 1
+Workflow run 50326548790 reached Gradle on a JDK 17 runner but dependency resolution for the Android Gradle Plugin failed with Maven Central HTTP 429 (Too Many Requests) before any test/compile task. The workflow now separates Desktop and Android into independent jobs and backs off only on explicit 429 errors. The Desktop smoke enables an opt-in frame probe to record host frame spacing and render-submit times (no device-GPU claims).
