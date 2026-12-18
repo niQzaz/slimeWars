@@ -20,6 +20,10 @@ class MovementSystemTest {
         assertFalse(army.hasArrived());
         assertEquals(1, world.getArmies().size());
         simulation.update(2.5);
+        assertFalse(army.hasArrived());
+        assertEquals(3, world.getBase(2).getGarrison());
+        assertEquals(2, army.getSize());
+        simulation.update(Army.WAVE_INTERVAL_SECONDS);
         assertTrue(army.hasArrived());
         assertEquals(world.getBase(2).getPosition(), army.getPosition());
         assertTrue(world.getArmies().isEmpty());
@@ -28,7 +32,7 @@ class MovementSystemTest {
     @Test
     void doesNotOvershootEvenWhenStepExceedsDistance() {
         GameWorld world = worldWithTarget(new Position(2, 0));
-        Army army = new SendArmyCommand(Faction.PLAYER, 1, 2, 5, 100).execute(world);
+        Army army = new SendArmyCommand(Faction.PLAYER, 1, 2, 3, 100).execute(world);
 
         MovementSystem movement = new MovementSystem();
         movement.update(world, GameSimulation.FIXED_STEP_SECONDS);

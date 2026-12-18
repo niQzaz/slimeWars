@@ -17,7 +17,7 @@ class MatchStateTest {
         BattleSession session = new BattleSession(world);
         session.clickBase(1);
         session.clickBase(2);
-        session.update(0.05);
+        session.update(0.20);
         assertEquals(MatchState.VICTORY, session.getState());
         assertEquals(Faction.NEUTRAL, world.getBase(3).getOwner());
         assertNull(session.getSelectedBase());
@@ -71,16 +71,16 @@ class MatchStateTest {
             session.clickBase(2);
         }
         largeFrame.update(20);
-        smallFrame.update(0.05);
+        smallFrame.update(0.20);
         assertEquals(MatchState.VICTORY, largeFrame.getState());
         assertEquals(MatchState.VICTORY, smallFrame.getState());
-        assertEquals(1L, largeFrame.getTick());
+        assertEquals(4L, largeFrame.getTick());
         assertEquals(smallFrame.getTick(), largeFrame.getTick());
         assertEquals(smallFrame.getWorld().getBase(2).getGarrison(),
             largeFrame.getWorld().getBase(2).getGarrison());
         int garrison = largeFrame.getWorld().getBase(1).getGarrison();
         largeFrame.update(60);
-        assertEquals(1L, largeFrame.getTick());
+        assertEquals(4L, largeFrame.getTick());
         assertEquals(garrison, largeFrame.getWorld().getBase(1).getGarrison());
         assertEquals(BattleSession.Action.MATCH_OVER, largeFrame.clickBase(1));
     }

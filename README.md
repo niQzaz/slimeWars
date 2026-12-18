@@ -32,47 +32,58 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
 ## Play
 - Hold a mint round nest, drag to any other nest and release. A route preview
-  marks the destination before an army is created. By default, half the
-  garrison is sent, rounded down (at least one if the garrison is nonempty).
-- Alternatively, tap your base to select it, adjust the contextual **Send**
-  slider to a chosen unit count, and tap or drag to a target. The exact amount
-  is scoped to the selection, stays fixed as production grows and cannot exceed
-  the remaining garrison. Desktop shortcuts 1/2/3 are optional.
+  marks the destination before an army is created. Tap source then target is
+  also supported.
+- The circular **SEND** control always shows the current share (50% by default).
+  Tap it to unfold 25%, 50%, 75% and 100% in the footer, then tap a share to
+  collapse it. The selected share persists within the match. The source's
+  current garrison determines the count, rounded down, minimum one for a
+  nonempty nest. Desktop shortcuts 1/2/3/4 select the same four shares.
 - Release off a destination, drag from an enemy/neutral nest, or return to the
-  source to cancel. A second touch cancels the gesture until all fingers lift.
+  source to cancel. A second touch cancels a pending gesture until all fingers
+  lift. A board tap while the share menu is open dismisses it without sending.
+- Each order reserves its units immediately and sends marching waves 0.15 s
+  apart. Actual arrivals subtract defenders or reinforce the current owner
+  wave by wave. Original animated mint/coral slime sprites depict the march.
+  Large armies use visual sampling, with 900 sprites maximum per frame.
 - Owned bases upgrade automatically when their garrison reaches 50, 100 or
   180 units. No troops are consumed. Production multipliers are 1x, 1.5x, 2x,
   and 2.5x. The level remains after sending troops or defending an attack.
   Capture recalculates the level from surviving attackers. Neutral bases do
-  not upgrade or produce. See the [rules and QA](docs/gesture-upgrade-qa.md).
+  not upgrade or produce.
 - Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
   App background stays paused when it returns. Restart resets match, IDs and AI.
 - Coral diamonds are the active opponent; lavender hexagons are neutral.
-  Numbers show current garrison and moving group size. P/E labels show the
-  current base level; successive outlines and pips provide visual cues.
+  Numbers show current base garrisons. P/E labels show the current base level;
+  successive outlines and pips provide visual cues.
 - Eliminate enemy bases and armies to win. Losing all player bases and armies
-  is defeat. A travelling army keeps its faction alive.
+  is defeat. A travelling or committed army keeps its faction alive.
 
-![Current gesture preview (desktop, 1100x700)](docs/gesture-preview.png)
+![Marching slimes (actual desktop preview)](docs/swarm-march.png)
 
-[Base level 2](docs/base-level-preview.png) · [Wide 20:9 preview](docs/gesture-wide-preview.png)
+[Expandable percent menu](docs/swarm-menu.png) · [Wave combat](docs/swarm-arrival.png)
+· [Rules and QA](docs/swarm-wave-qa.md)
 
 ## Architecture
 `android` and `lwjgl3` → `game` (libGDX screen, renderer, touch input, HUD) →
 `core` (headless simulation, match controller, AI, level, rules and commands).
 
 `GameSimulation` runs fixed 0.05 s ticks: AI command hook → production → movement
-→ combat. Combat resolves simultaneous arrivals by army ID. Friendly arrivals
-reinforce; larger attacking army captures with survivors, smaller is defeated,
-equal forces keep the defender's ownership and leave zero garrison. Neutral
-bases never produce. Invalid dispatches cannot mutate the world. Captures reset
-production progress. The match freezes on the decisive tick. An automatic base upgrade is applied immediately when complete production or
+→ combat. Every army is one bounded schedule of up to 24 nonempty waves.
+Combat resolves simultaneous arrivals by army ID, then wave index. Friendly
+waves reinforce; stronger hostile waves capture with survivors, weaker ones
+are defeated, equal forces keep the defender's owner with zero garrison.
+Ownership and count are read again for each wave; a later wave may reinforce
+a newly captured base. Invalid dispatches cannot mutate the world. The match
+freezes on the decisive tick.
+An automatic base upgrade is applied immediately when complete production or
 reinforcement reaches a threshold, and the next tick uses the increased rate.
 Fractional production carries across upgrades; capture resets it.
 The presentation caps long frame deltas at 0.25 s and discards background time.
 
-The first Android sandbox has deterministic AI, a responsive mobile HUD and
-original procedural graphics. Sprite art, sound, tutorial/campaign, the
+The Android sandbox has deterministic AI, a responsive mobile HUD,
+original procedural bases and original animated slime infantry. Further art polish,
+sound, tutorial/campaign, the
 experimental Living Trails mechanic, process-death saves, multiplayer, iOS,
 store release and physical-device profiling remain separate future work.
 

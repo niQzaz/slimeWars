@@ -97,7 +97,7 @@ class BattleSessionTest {
         BattleSession session = new BattleSession(world);
         session.clickBase(1);
         new SendArmyCommand(Faction.ENEMY, 2, 1, 4).execute(world);
-        session.update(0.05);
+        session.update(0.20);
         assertEquals(Faction.ENEMY, world.getBase(1).getOwner());
         assertEquals(MatchState.RUNNING, session.getState());
         assertNull(session.getSelectedBase());
@@ -109,6 +109,7 @@ class BattleSessionTest {
         assertEquals(1, DispatchShare.QUARTER.unitsFrom(1));
         assertEquals(2, DispatchShare.QUARTER.unitsFrom(11));
         assertEquals(5, DispatchShare.HALF.unitsFrom(11));
+        assertEquals(8, DispatchShare.THREE_QUARTERS.unitsFrom(11));
         assertEquals(11, DispatchShare.ALL.unitsFrom(11));
         assertEquals(Integer.MAX_VALUE, DispatchShare.ALL.unitsFrom(Integer.MAX_VALUE));
         assertThrows(IllegalArgumentException.class, () -> DispatchShare.HALF.unitsFrom(-1));

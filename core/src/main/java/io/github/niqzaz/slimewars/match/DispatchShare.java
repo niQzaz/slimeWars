@@ -1,8 +1,8 @@
 package io.github.niqzaz.slimewars.match;
 
-/** The three prototype dispatch choices. Fractions round down but never discard the last unit. */
+/** The four dispatch choices. Fractions round down but never discard the last unit. */
 public enum DispatchShare {
-    QUARTER(25), HALF(50), ALL(100);
+    QUARTER(25), HALF(50), THREE_QUARTERS(75), ALL(100);
 
     private final int percent;
 

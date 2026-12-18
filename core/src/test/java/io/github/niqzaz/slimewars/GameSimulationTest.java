@@ -99,11 +99,11 @@ class GameSimulationTest {
             simulation.getTick(),
             world.getBases().stream().map(base -> List.of(
                 base.getId(), base.getPosition(), base.getOwner(), base.getGarrison(),
-                base.getLevel(), base.getProductionRate(), base.getProductionProgress())).toList(),
+                base.getLevel(), base.getProductionRate(), base.getProductionProgress(), base.getArrivalSerial())).toList(),
             world.getArmies().stream().map(army -> List.of(
                 army.getId(), army.getOwner(), army.getSize(), army.getStartPosition(),
                 army.getPosition(), army.getTargetBaseId(), army.getTargetPosition(),
-                army.getSpeed(), army.hasArrived())).toList()
+                army.getSpeed(), army.hasArrived(), army.getElapsedSeconds(), army.getResolvedWaves())).toList()
         );
     }
 }
