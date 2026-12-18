@@ -13,8 +13,10 @@ public final class LevelFactory {
 
     private LevelFactory() {}
 
-    public static GameWorld createPrototype() {
-        GameWorld world = new GameWorld();
+    public static GameWorld createPrototype() { return createPrototype(true); }
+
+    public static GameWorld createPrototype(boolean livingTrailsEnabled) {
+        GameWorld world = new GameWorld(livingTrailsEnabled);
 
         // Player starts west, enemy east; several possible routes through the neutral center.
         add(world, 1, 150, 378, Faction.PLAYER, 45);

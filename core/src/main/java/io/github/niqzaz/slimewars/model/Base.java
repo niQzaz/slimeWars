@@ -14,6 +14,7 @@ public final class Base {
     private double productionProgress;
     private BaseLevel level;
     private long arrivalSerial;
+    private long ownershipRevision;
     private Faction lastArrivalFaction;
 
     public Base(int id, Position position, Faction owner, int garrison) {
@@ -43,6 +44,7 @@ public final class Base {
     }
     public double getProductionProgress() { return productionProgress; }
     public long getArrivalSerial() { return arrivalSerial; }
+    public long getOwnershipRevision() { return ownershipRevision; }
     public Faction getLastArrivalFaction() { return lastArrivalFaction; }
 
     /** Read-only presentation cue for a resolved wave; never changes combat strength. */
@@ -78,6 +80,7 @@ public final class Base {
             throw new IllegalArgumentException("Invalid capture");
         }
         owner = newOwner;
+        ownershipRevision++;
         garrison = survivors;
         // Captured nests restart progression based only on the surviving attackers.
         level = BaseLevel.forGarrison(survivors);

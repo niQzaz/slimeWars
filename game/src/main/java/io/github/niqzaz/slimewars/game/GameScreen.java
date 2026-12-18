@@ -15,9 +15,10 @@ public final class GameScreen extends ScreenAdapter {
     private final ExtendViewport viewport = new ExtendViewport(LevelFactory.WORLD_WIDTH,
         LevelFactory.WORLD_HEIGHT, 0, LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
     private final WorldRenderer renderer = new WorldRenderer();
-    private BattleSession session = newMatch();
+    private boolean livingTrails = true;
+    private BattleSession session = newMatch(livingTrails);
     private final BattleInputController input = new BattleInputController(viewport, session,
-        this::restart, this::onAction);
+        this::restart, this::restartWithOtherRules, this::onAction);
     private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
@@ -98,12 +99,17 @@ public final class GameScreen extends ScreenAdapter {
         renderer.dispose();
     }
 
-    private static BattleSession newMatch() {
-        return new BattleSession(LevelFactory.createPrototype(), new EnemyAi(EnemyAi.Settings.standard()));
+    private static BattleSession newMatch(boolean trailsEnabled) {
+        return new BattleSession(LevelFactory.createPrototype(trailsEnabled), new EnemyAi(EnemyAi.Settings.standard()));
+    }
+
+    private void restartWithOtherRules() {
+        livingTrails = !livingTrails;
+        restart();
     }
 
     private void restart() {
-        session = newMatch();
+        session = newMatch(livingTrails);
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";
         discardNextDelta = true;
@@ -113,6 +119,7 @@ public final class GameScreen extends ScreenAdapter {
         feedback = switch (action) {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
+            case SENT_BOOSTED -> "Trail boost: army dispatched";
             case NO_UNITS -> "Wait for production.";
             case NOT_OWNED -> "Choose a mint base you own.";
             case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";

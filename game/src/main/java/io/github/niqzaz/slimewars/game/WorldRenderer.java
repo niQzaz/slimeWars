@@ -38,6 +38,7 @@ final class WorldRenderer implements Disposable {
         Gdx.files.classpath("ui/slime-ui.png"), false);
     private final GlyphLayout layout = new GlyphLayout();
     private final SwarmRenderer swarms = new SwarmRenderer();
+    private final TrailRenderer trails = new TrailRenderer();
     private static final DispatchShare[] SHARES = DispatchShare.values();
     private final Map<Integer, Pulse> pulses = new HashMap<>();
     private GameWorld lastWorld;
@@ -60,12 +61,16 @@ final class WorldRenderer implements Disposable {
             lastWorld = session.getWorld();
         }
         double clock = session.getTick() * .05 + session.getRenderOffsetSeconds();
-        for (Army army : session.getWorld().getArmies()) drawRoute(army);
         Base selected = session.getSelectedBase();
         boolean dragging = gesture != null && gesture.isDragging();
         Base source = dragging ? gesture.source() : selected;
         Base hover = dragging ? gesture.hover() : null;
-        if (dragging) drawGesture(gesture, worldWidth);
+        trails.prepare(session.getWorld(), source, hover);
+        trails.draw(shapes, PLAYER, ENEMY, BOARD, clock);
+        for (Army army : session.getWorld().getArmies()) drawRoute(army);
+        boolean boosted = source != null && hover != null
+            && session.getWorld().hasTrail(Faction.PLAYER, source.getId(), hover.getId());
+        if (dragging) drawGesture(gesture, worldWidth, boosted);
         for (Base base : session.getWorld().getBases()) {
             drawArrivalPulse(base, clock);
             drawBase(base, source != null && base.getId() == source.getId(),
@@ -88,7 +93,13 @@ final class WorldRenderer implements Disposable {
             } + base.getId() + (base.getOwner() == Faction.NEUTRAL ? "" : "  L" + base.getLevel().getNumber()),
                 (float)p.x(), (float)p.y() - 54, 22, FADED);
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu);
+        for (TrailRenderer.Visual v : trails.visuals()) {
+            if (v.label() != null) {
+                centered("+25% " + v.secondsLeft()+"s", v.label().x(), v.label().y()+1,
+                    19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
+            }
+        }
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, boosted);
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth);
@@ -129,7 +140,7 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawGesture(DispatchGesture gesture, float worldWidth) {
+    private void drawGesture(DispatchGesture gesture, float worldWidth, boolean boosted) {
         Position start = gesture.source().getPosition();
         Base target = gesture.hover();
         Position end = target == null ? gesture.cursor() : target.getPosition();
@@ -140,7 +151,7 @@ final class WorldRenderer implements Disposable {
         float len = (float)Math.hypot(dx, dy);
         if (len < 1f) return;
         shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, target == null ? .38f : .85f);
-        shapes.rectLine(x, y, tx, ty, 5f);
+        shapes.rectLine(x, y, tx, ty, boosted ? 7f : 5f);
         // Keep the arrowhead outside the target's body.
         if (target != null && len > 60) {
             float ux = dx / len, uy = dy / len;
@@ -254,7 +265,8 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         left("SLIMEWARS", left+29, 664, 34, WHITE);
-        left("OFFLINE  /  VS AI", left+30, 629, 22, FADED);
+        left(session.getWorld().isLivingTrailsEnabled() ? "TRAILS  /  VS AI" : "CLASSIC  /  VS AI",
+            left+30, 629, 22, FADED);
         counter("YOU", countBases(session, Faction.PLAYER), left+worldWidth*.273f+18, PLAYER);
         counter("RIVAL", countBases(session, Faction.ENEMY), left+worldWidth*.445f+18, ENEMY);
         counter("FREE", countBases(session, Faction.NEUTRAL), left+worldWidth*.618f+18, NEUTRAL);
@@ -271,7 +283,7 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
-                            DispatchGesture gesture, ShareMenu menu) {
+                            DispatchGesture gesture, ShareMenu menu, boolean boosted) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
@@ -283,12 +295,16 @@ final class WorldRenderer implements Disposable {
             left("+" + rate + (next == null ? "  |  Max level" : "  |  Next level: " + next.getThreshold()),
                 left+30, 39, 25, PLAYER);
             if (!menu.isVisible()) {
-                centered((gesture != null ? "Release to send " : "Send ") + session.sendSizeFrom(source),
-                    right-250, 58, 28, WHITE);
+                String amount = (gesture != null ? "Release to send " : "Send ") + session.sendSizeFrom(source);
+                centered(amount, right-250, boosted ? 73 : 58, 28, WHITE);
+                if (boosted) centered("TRAIL +25% SPEED", right-250, 37, 20, PLAYER);
             }
         } else {
             left(feedback, left+30, 80, 30, WHITE);
-            left(menu.isOpen() ? "Choose how much to send" : "Tap the send circle to change the share", left+30, 39, 25, FADED);
+            String hint = menu.isOpen() ? "Choose how much to send"
+                : trails.hasPlayerTrail() ? "Gel trail: send again for +25% speed"
+                : "Tap the send circle to change the share";
+            left(hint, left+30, 39, 25, FADED);
         }
     }
 
@@ -302,11 +318,12 @@ final class WorldRenderer implements Disposable {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(0.025f, 0.045f, 0.07f, 0.83f);
         shapes.rect(HudLayout.left(worldWidth),0,worldWidth,700);
-        rounded(BORDER, 280, 220, 540, 276, 24);
-        rounded(PANEL, 283, 223, 534, 270, 21);
+        rounded(BORDER, 280, paused ? 162 : 220, 540, paused ? 334 : 276, 24);
+        rounded(PANEL, 283, paused ? 165 : 223, 534, paused ? 328 : 270, 21);
         if (paused) {
             button(HudLayout.RESUME, PLAYER, true);
             button(HudLayout.RESTART, BORDER, false);
+            button(HudLayout.MODE_RESTART, BORDER, false);
         } else {
             button(HudLayout.PLAY_AGAIN, color, true);
         }
@@ -325,6 +342,8 @@ final class WorldRenderer implements Disposable {
         if (paused) {
             centered("Resume", HudLayout.RESUME.centerX(), HudLayout.RESUME.centerY(), 29, INK);
             centered("Restart", HudLayout.RESTART.centerX(), HudLayout.RESTART.centerY(), 29, WHITE);
+            centered(session.getWorld().isLivingTrailsEnabled() ? "Restart without trails" : "Restart with trails",
+                HudLayout.MODE_RESTART.centerX(), HudLayout.MODE_RESTART.centerY(), 25, WHITE);
         } else {
             centered("Play again", HudLayout.PLAY_AGAIN.centerX(), HudLayout.PLAY_AGAIN.centerY(), 29, INK);
         }

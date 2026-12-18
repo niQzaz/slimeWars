@@ -7,7 +7,7 @@ offline-first, landscape 2D RTS for short touch sessions. Android first; iOS aft
 a stable vertical slice. No accounts, ads, microtransactions, live service, or
 multiplayer in this slice. No copied maps, characters, sound or interface.
 
-**Loop:** inspect the map → select a producing nest → choose 25%, 50%, or 100% →
+**Loop:** inspect the map → select a producing nest → choose 25%, 50%, 75%, or 100% →
 tap a destination → read the travel path and projected conflict → capture,
 reinforce, or recover → eliminate opposing forces → retry or progress.
 Aim for 2–5 minute matches in the eventual tuned game; this is a design target,
@@ -15,12 +15,12 @@ not observed playtest evidence. New players should understand dispatch and
 ownership in a single short encounter. Experienced players optimize expansion,
 timing, reserves, and reinforcement.
 
-**Differentiator hypothesis: Living Trails (candidate next experiment, not yet
-implemented).** After an army successfully arrives, the faction leaves a
+**Differentiator experiment: Living Trails (implemented in 0.5.0-dev;
+player comparison pending).** After an army successfully arrives, the faction leaves a
 temporary gel trail on that directed base-to-base route. A subsequent army
 dispatched on the same faction/route within 12 seconds travels +25% faster; the
-boost does not create units or stack, and a route charge is refreshed only by a
-successful arrival. A capture by another faction invalidates the old connection.
+boost does not create units or stack, and the route is refreshed only by a
+successful final-wave arrival with both endpoints friendly. A capture by another faction invalidates the old connection.
 The trail is visible as a fading colored strand and must communicate its
 remaining lifetime independently of color. It creates a meaningful choice:
 rapid successive waves on a known route versus new expansion. Test with and
@@ -110,6 +110,15 @@ and impact feedback, with a bounded visual LOD. The four percentage modes are
 available through a single expanding circular HUD control. This supersedes the
 0.3.0-dev selection-only slider.
 
+## Living Trails update (0.5.0-dev)
+
+See [mechanic, tests and comparison protocol](living-trails-qa.md). New matches
+start with the mechanic enabled. A single pause-menu action restarts with the
+opposite mode; compare both modes on the same board. The rule creates a directed
+channel only after the final wave arrives with friendly endpoints and unchanged
+source ownership; the destination may have been captured by this order. A boost
+is locked at dispatch and never changes the wave launch interval or damage.
+ 
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
@@ -117,7 +126,7 @@ available through a single expanding circular HUD control. This supersedes the
 | S2 | Android sandbox + deterministic AI + touch HUD | Debug APK, core regression; desktop mobile-layout interaction smoke; actual Android device gate outstanding | Current slice |
 | S2b | Gesture input + automatic base levels | Validated drag dispatch, contextual slider, threshold rules, automated regressions, Android debug build | Current update |
 | S2c | Marching slime waves and percentage control | Gradual authoritative arrivals, original sprite atlas, expandable 25/50/75/100 control, desktop smoke and Android APK | Current update |
-| S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | 2–4 development days |
+| S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | Implementation complete, human A/B pending |
 | S4 | Tutorial, short levels, difficulty | First encounter teaches input, map progression, clear difficulty tuning; retry and pause | 4–8 days |
 | S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |

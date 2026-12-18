@@ -6,6 +6,7 @@ final class HudLayout {
     static final float BOARD_TOP = 590;
     static final Area RESUME = new Area(322, 267, 213, 92);
     static final Area RESTART = new Area(565, 267, 213, 92);
+    static final Area MODE_RESTART = new Area(322, 184, 456, 68);
     static final Area PLAY_AGAIN = new Area(427, 256, 246, 94);
 
     private HudLayout() {}
