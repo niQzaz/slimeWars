@@ -64,3 +64,12 @@ Android APK: android/build/outputs/apk/debug/android-debug.apk. A debug APK sign
 
 ### GitHub Actions attempt 1
 Workflow run 50326548790 reached Gradle on a JDK 17 runner but dependency resolution for the Android Gradle Plugin failed with Maven Central HTTP 429 (Too Many Requests) before any test/compile task. The workflow now separates Desktop and Android into independent jobs and backs off only on explicit 429 errors. The Desktop smoke enables an opt-in frame probe to record host frame spacing and render-submit times (no device-GPU claims).
+
+### GitHub Actions attempt 2 — verified CI baseline
+Run [50327360827](https://github.com/niQzaz/slimeWars/actions/runs/50327360827) completed successfully for commit `232e6de6811a036e143985279e3d60dde7a95119`. Both Android and Desktop jobs succeeded, including Desktop build/JUnit, desktop window capture, Android debug APK assembly and artifact upload. This supersedes the earlier CI dependency-resolution blocker, not the physical-device QA limitations.
+
+- [Android debug artifact](https://github.com/niQzaz/slimeWars/actions/runs/50327360827/artifacts/17240965752)
+- [Desktop evidence artifact](https://github.com/niQzaz/slimeWars/actions/runs/50327360827/artifacts/17240766418)
+
+### Stability gate (proposed 0.9.1)
+Before changing visual budgets, record baseline frame timing, memory and thermal behavior on real Android hardware. Verify all eight missions, each quality tier, reduced motion, touch/cutout layout, pause/resume, and campaign progress migration with the same signing key. Record device model, Android version, build SHA, reproduction steps and observed results. Keep the existing combat rules and dependency versions unless a reproducible defect requires a change. Do not mark the device gate complete from CI alone.
