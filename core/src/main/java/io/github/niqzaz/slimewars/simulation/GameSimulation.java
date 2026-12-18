@@ -1,0 +1,52 @@
+package io.github.niqzaz.slimewars.simulation;
+
+import io.github.niqzaz.slimewars.model.GameWorld;
+
+import java.util.Objects;
+
+/** Single-threaded fixed-step simulation. No frame or graphics API is required. */
+public final class GameSimulation {
+    public static final double FIXED_STEP_SECONDS = 0.05;
+    private static final double TIME_EPSILON = 1e-12;
+
+    private final GameWorld world;
+    private final ProductionSystem production = new ProductionSystem();
+    private final MovementSystem movement = new MovementSystem();
+    private final CombatSystem combat = new CombatSystem();
+    private double accumulator;
+    private long tick;
+
+    public GameSimulation(GameWorld world) {
+        this.world = Objects.requireNonNull(world, "world");
+    }
+
+    public GameWorld getWorld() { return world; }
+    public long getTick() { return tick; }
+
+    /** Accept elapsed real time, but only run complete fixed simulation ticks. */
+    public void update(double elapsedSeconds) {
+        if (!Double.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
+            throw new IllegalArgumentException("Elapsed time must be finite and non-negative");
+        }
+        double total = accumulator + elapsedSeconds;
+        double completeSteps = Math.floor((total + TIME_EPSILON) / FIXED_STEP_SECONDS);
+        if (completeSteps >= Long.MAX_VALUE - tick) {
+            throw new IllegalArgumentException("Elapsed time exceeds the supported tick range");
+        }
+        long steps = (long) Math.max(0, completeSteps);
+        // Keep even a tiny negative remainder when the boundary tolerance rounds up;
+        // it will be repaid by the next frame instead of accumulating timing drift.
+        accumulator = total - steps * FIXED_STEP_SECONDS;
+        for (long i = 0; i < steps; i++) {
+            step();
+        }
+    }
+
+    /** One exact simulation tick: production, movement, then combat. */
+    public void step() {
+        production.update(world, FIXED_STEP_SECONDS);
+        movement.update(world, FIXED_STEP_SECONDS);
+        combat.update(world);
+        tick++;
+    }
+}
