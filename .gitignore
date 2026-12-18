@@ -37,3 +37,6 @@ replay_pid*
 local.properties
 *.jks
 *.keystore
+
+# Local generated-image originals (runtime exports live in game resources)
+generated_images/

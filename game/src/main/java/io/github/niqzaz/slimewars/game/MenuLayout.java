@@ -5,12 +5,16 @@ import java.util.Objects;
 
 /** Drawing and action hit areas share one coordinate system. */
 final class MenuLayout {
-    enum Page { HOME, LEVELS }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, BACK, LEVEL }
+    enum Page { HOME, LEVELS, SETTINGS }
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION }
     record Choice(Action action, CampaignLevel level) {}
     static final HudLayout.Area CONTINUE=new HudLayout.Area(65,305,435,86);
     static final HudLayout.Area LEVELS=new HudLayout.Area(65,201,435,86);
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(65,97,435,86);
+    static final HudLayout.Area SETTINGS=new HudLayout.Area(65,20,435,60);
+    static final HudLayout.Area MUSIC=new HudLayout.Area(65,445,970,94);
+    static final HudLayout.Area EFFECTS=new HudLayout.Area(65,326,970,94);
+    static final HudLayout.Area MOTION=new HudLayout.Area(65,207,970,94);
     static final HudLayout.Area BACK=new HudLayout.Area(48,34,205,76);
     static float contentWidth(float worldWidth){return Math.min(1400,Math.max(1100,worldWidth));}
     static float contentLeft(float worldWidth){return (1100-contentWidth(worldWidth))/2;}
@@ -29,6 +33,12 @@ final class MenuLayout {
             if(CONTINUE.contains(x,y))return new Choice(Action.CONTINUE,progress.continueLevel());
             if(LEVELS.contains(x,y))return new Choice(Action.LEVELS,null);
             if(SKIRMISH.contains(x,y))return new Choice(Action.SKIRMISH,null);
+            if(SETTINGS.contains(x,y))return new Choice(Action.SETTINGS,null);
+        } else if(page==Page.SETTINGS) {
+            if(BACK.contains(x,y))return new Choice(Action.BACK,null);
+            if(MUSIC.contains(x,y))return new Choice(Action.MUSIC,null);
+            if(EFFECTS.contains(x,y))return new Choice(Action.EFFECTS,null);
+            if(MOTION.contains(x,y))return new Choice(Action.MOTION,null);
         } else {
             if(back(worldWidth).contains(x,y))return new Choice(Action.BACK,null);
             for(CampaignLevel l:CampaignLevel.values()) if(card(l,worldWidth).contains(x,y)&&progress.unlocked(l))

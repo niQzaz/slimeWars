@@ -16,7 +16,8 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class GameScreen extends ScreenAdapter {
     private final ExtendViewport viewport = new ExtendViewport(LevelFactory.WORLD_WIDTH,
         LevelFactory.WORLD_HEIGHT, 0, LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
-    private final WorldRenderer renderer = new WorldRenderer();
+    private final WorldRenderer renderer;
+    private final BattleFx fx=new BattleFx();
     private final SlimeWarsGame game;
     private final CampaignController campaign;
     private final CampaignLevel level; // null = unchanged skirmish
@@ -34,7 +35,9 @@ public final class GameScreen extends ScreenAdapter {
         this.game=game;
         this.campaign=campaign;
         this.level=level;
+        renderer=new WorldRenderer(game.art());
         session=newMatch();
+        fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         input=new BattleInputController(viewport,session,this::restart,
             level==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
@@ -68,15 +71,19 @@ public final class GameScreen extends ScreenAdapter {
         if (hadSelection && session.getSelectedBase() == null) {
             feedback = "Source lost. Select another mint base.";
         }
+        double clock=session.getTick()*.05+session.getRenderOffsetSeconds();
+        SoundCue cue=fx.observe(session.getWorld(),clock);
         if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
+            cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             resultRecorded=true;
             if(level!=null) campaign.recordResult(level,session);
         }
+        game.audio().play(cue);
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
-        input.advanceMenu(Math.min(delta, .1f));
+        input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning());
+            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning(),fx,game.settings().reducedMotion());
     }
 
     private boolean insetsChanged() {
@@ -139,6 +146,7 @@ public final class GameScreen extends ScreenAdapter {
 
     private void restart() {
         session = newMatch();
+        fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         resultRecorded=false;
         input.setSession(session);
@@ -148,6 +156,12 @@ public final class GameScreen extends ScreenAdapter {
 
     private void onAction(BattleSession.Action action) {
         if(tutorial!=null)tutorial.onAction(action);
+        game.audio().play(switch(action){
+            case SELECTED->SoundCue.SELECT;
+            case SENT->SoundCue.DISPATCH;
+            case SENT_BOOSTED->SoundCue.BOOST;
+            default->null;
+        });
         feedback = switch (action) {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";

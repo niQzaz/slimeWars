@@ -12,7 +12,8 @@ public final class AndroidLauncher extends AndroidApplication {
         super.onCreate(savedInstanceState);
         AndroidApplicationConfiguration configuration = new AndroidApplicationConfiguration();
         configuration.useImmersiveMode = true;
-        configuration.disableAudio = true; // Audio is a later content pass.
+        configuration.disableAudio = false;
+        configuration.maxSimultaneousSounds = 12;
         configuration.numSamples = 0;
         initialize(new SlimeWarsGame(), configuration);
     }

@@ -16,42 +16,38 @@ import io.github.niqzaz.slimewars.campaign.TutorialGuide;
 import io.github.niqzaz.slimewars.model.*;
 
 import java.util.Locale;
-import java.util.HashMap;
-import java.util.Map;
 
 /** Original "gel garden" geometry and a single readable bitmap-font atlas. State is read-only. */
 final class WorldRenderer implements Disposable {
-    private static final Color BG = Color.valueOf("101A27");
-    private static final Color PANEL = Color.valueOf("1C2A3A");
-    private static final Color BOARD = Color.valueOf("142331");
-    private static final Color BORDER = Color.valueOf("34485A");
-    private static final Color GRID = Color.valueOf("1B2C3B");
+    private static final Color BG = Color.valueOf("0C1C24");
+    private static final Color PANEL = Color.valueOf("162D36");
+    private static final Color BOARD = Color.valueOf("10272E");
+    private static final Color BORDER = Color.valueOf("35555B");
     private static final Color WHITE = Color.valueOf("F3F7F9");
     private static final Color FADED = Color.valueOf("A9BDC8");
-    private static final Color PLAYER = Color.valueOf("73E9BA");
-    private static final Color ENEMY = Color.valueOf("FF9588");
-    private static final Color NEUTRAL = Color.valueOf("B8B8D3");
+    private static final Color PLAYER = Color.valueOf("83F1C0");
+    private static final Color ENEMY = Color.valueOf("FF9C88");
+    private static final Color NEUTRAL = Color.valueOf("C5BFE3");
     private static final Color INK = Color.valueOf("122733");
-    private static final Color SHADOW = Color.valueOf("0C1722");
 
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final SpriteBatch batch = new SpriteBatch();
     private final BitmapFont font = new BitmapFont(Gdx.files.classpath("ui/slime-ui.fnt"),
         Gdx.files.classpath("ui/slime-ui.png"), false);
     private final GlyphLayout layout = new GlyphLayout();
-    private final SwarmRenderer swarms = new SwarmRenderer();
+    private final GelArt art;
+    private final SwarmRenderer swarms;
+    private final BattleFxRenderer fxRenderer=new BattleFxRenderer();
     private final TrailRenderer trails = new TrailRenderer();
     private static final DispatchShare[] SHARES = DispatchShare.values();
-    private final Map<Integer, Pulse> pulses = new HashMap<>();
-    private GameWorld lastWorld;
-    private record Pulse(long serial, double time, Faction faction) {}
 
-    WorldRenderer() {
+    WorldRenderer(GelArt art) {
+        this.art=art; swarms=new SwarmRenderer(art);
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
     void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
-                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning) {
+                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion) {
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -59,38 +55,43 @@ final class WorldRenderer implements Disposable {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         float worldWidth = camera.viewportWidth;
         drawBackground(session, worldWidth);
-        if (lastWorld != session.getWorld()) {
-            pulses.clear();
-            lastWorld = session.getWorld();
-        }
+        shapes.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        art.floor(batch,HudLayout.left(worldWidth)+20,HudLayout.BOARD_BOTTOM+6,worldWidth-40,463);
+        batch.end();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
         double clock = session.getTick() * .05 + session.getRenderOffsetSeconds();
         Base selected = session.getSelectedBase();
         boolean dragging = gesture != null && gesture.isDragging();
         Base source = dragging ? gesture.source() : selected;
         Base hover = dragging ? gesture.hover() : null;
         trails.prepare(session.getWorld(), source, hover);
-        trails.draw(shapes, PLAYER, ENEMY, BOARD, clock);
+        trails.draw(shapes, PLAYER, ENEMY, BOARD, reducedMotion?0:clock);
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         boolean boosted = source != null && hover != null
             && session.getWorld().hasTrail(Faction.PLAYER, source.getId(), hover.getId());
         if (hint!=null && !dragging && session.getState()==MatchState.RUNNING && !session.isPaused())
-            drawTutorialCue(session,hint,clock);
+            drawTutorialCue(session,hint,reducedMotion?0:clock);
         if (dragging) drawGesture(gesture, worldWidth, boosted);
-        for (Base base : session.getWorld().getBases()) {
-            drawArrivalPulse(base, clock);
-            drawBase(base, source != null && base.getId() == source.getId(),
-                hover != null && hover.getId() == base.getId());
-        }
+        fxRenderer.draw(shapes,fx,clock,reducedMotion);
+        for (Base base : session.getWorld().getBases())
+            drawBaseSelection(base,source!=null && base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId());
         drawShareMenuShapes(session, menu, worldWidth);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
-        swarms.draw(batch, session);
+        batch.setColor(Color.WHITE);
+        for(Base base:session.getWorld().getBases())drawBaseSprite(base);
+        swarms.draw(batch, session,reducedMotion);
         drawHeader(session, worldWidth, level);
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
             String number = Integer.toString(base.getGarrison());
-            centered(number, (float)p.x(), (float)p.y() - 5, number.length() > 3 ? 22 : number.length() == 3 ? 31 : 40, WHITE);
+            centered(number, (float)p.x(), (float)p.y() - 1, number.length() > 6 ? 14 : number.length()>4?19:number.length()>3?23:number.length()==3?29:38, WHITE);
             centered(switch (base.getOwner()) {
                 case PLAYER -> "P";
                 case ENEMY -> "E";
@@ -140,13 +141,9 @@ final class WorldRenderer implements Disposable {
         rounded(PANEL, left+12, 8, worldWidth-24, 99, 15);
         rounded(BORDER, left+12, HudLayout.BOARD_BOTTOM, worldWidth-24, 475, 15);
         rounded(BOARD, left+14, HudLayout.BOARD_BOTTOM + 2, worldWidth-28, 471, 13);
-        // Faint, low-density grid. No per-frame textures or particle emitters.
-        for (float x = left+43; x < right-30; x += 56) {
-            for (int y = 139; y < 570; y += 56) {
-                shapes.setColor(GRID);
-                shapes.circle(x, y, 1.8f, 8);
-            }
-        }
+        // A thin panel highlight is separate from the subdued floor texture.
+        rect(BORDER,left+30,687,worldWidth-60,1.2f);
+        rect(BORDER,left+30,103,worldWidth-60,1.2f);
         button(HudLayout.pause(worldWidth), BORDER, false);
         rounded(PLAYER, left+worldWidth*.273f, 625, 7, 45, 3);
         rounded(ENEMY, left+worldWidth*.445f, 625, 7, 45, 3);
@@ -187,21 +184,6 @@ final class WorldRenderer implements Disposable {
             shapes.triangle(ax, ay, ax-ux*17-uy*9, ay-uy*17+ux*9,
                 ax-ux*17+uy*9, ay-uy*17-ux*9);
         }
-    }
-
-    private void drawArrivalPulse(Base base, double clock) {
-        long serial = base.getArrivalSerial();
-        if (serial == 0) return;
-        Pulse pulse = pulses.get(base.getId());
-        if (pulse == null || serial != pulse.serial()) {
-            pulse = new Pulse(serial, clock, base.getLastArrivalFaction());
-            pulses.put(base.getId(), pulse);
-        }
-        float t = (float)((clock - pulse.time()) / .32);
-        if (t < 0 || t >= 1) return;
-        Color color = factionColor(pulse.faction());
-        shapes.setColor(color.r, color.g, color.b, .28f * (1-t));
-        shapes.circle((float)base.getPosition().x(), (float)base.getPosition().y(), 49 + 21*t, 40);
     }
 
     private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width) {
@@ -246,48 +228,22 @@ final class WorldRenderer implements Disposable {
         centered(session.getShare().getPercent()+"%", main.x(), main.y()-9, 29, WHITE);
     }
 
-    private void drawBase(Base base, boolean selected, boolean hovered) {
-        float x = (float)base.getPosition().x(), y = (float)base.getPosition().y();
-        Color faction = factionColor(base.getOwner());
-        int sides = switch (base.getOwner()) {
-            case PLAYER -> 36;
-            case ENEMY -> 4;
-            case NEUTRAL -> 6;
-        };
-        int level = base.getLevel().getNumber();
-        shapes.setColor(faction.r, faction.g, faction.b, selected || hovered ? 0.25f : 0.09f);
-        shapes.circle(x, y, 49, sides);
-        // Additional outline segments make upgrades visible without relying on color alone.
-        if (base.getOwner() != Faction.NEUTRAL) {
-            for (int i = 1; i < level; i++) {
-                shapes.setColor(faction);
-                shapes.circle(x, y, 42 + i*2.7f, sides);
-                shapes.setColor(BOARD);
-                shapes.circle(x, y, 40.7f + i*2.7f, sides);
-            }
+    private void drawBaseSelection(Base base,boolean selected,boolean hovered) {
+        if(!selected&&!hovered)return;
+        float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
+        Color faction=factionColor(base.getOwner());
+        shapes.setColor(faction.r,faction.g,faction.b,.18f);
+        shapes.circle(x,y,56,40);
+        shapes.setColor(WHITE.r,WHITE.g,WHITE.b,.88f);
+        for(int i=0;i<32;i++){
+            double a=i*Math.PI*2/32,b=(i+1)*Math.PI*2/32;
+            shapes.rectLine(x+(float)Math.cos(a)*52,y+(float)Math.sin(a)*52,
+                x+(float)Math.cos(b)*52,y+(float)Math.sin(b)*52,2.4f);
         }
-        shapes.setColor(SHADOW);
-        shapes.circle(x, y-3, 43, sides);
-        if (selected || hovered) {
-            shapes.setColor(WHITE);
-            shapes.circle(x, y, 44, sides);
-            shapes.setColor(BOARD);
-            shapes.circle(x, y, 40, sides);
-        }
-        shapes.setColor(faction);
-        shapes.circle(x, y, 37, sides);
-        shapes.setColor(INK);
-        shapes.circle(x, y, 33, sides);
-        shapes.setColor(faction.r, faction.g, faction.b, 0.19f);
-        shapes.circle(x, y, 30, sides);
-        shapes.setColor(faction);
-        shapes.ellipse(x-14, y+14, 9, 6, 16);
-        shapes.ellipse(x+5, y+14, 9, 6, 16);
-        if (base.getOwner() != Faction.NEUTRAL) {
-            for (int i = 0; i < level; i++) {
-                shapes.circle(x + (i-(level-1)/2f)*9, y-24, 2.5f, 10);
-            }
-        }
+    }
+    private void drawBaseSprite(Base base) {
+        Position p=base.getPosition();
+        batch.draw(art.nest(base.getOwner(),base.getLevel().getNumber()),(float)p.x()-61,(float)p.y()-62,122,122);
     }
 
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level) {
@@ -430,7 +386,6 @@ final class WorldRenderer implements Disposable {
 
     @Override
     public void dispose() {
-        swarms.dispose();
         font.dispose();
         batch.dispose();
         shapes.dispose();

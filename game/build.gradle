@@ -16,3 +16,6 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+// Media assets are classpath resources on desktop and native Android assets on mobile.
+sourceSets.main.resources.srcDir('src/main/assets')
