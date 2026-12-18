@@ -26,6 +26,7 @@ public final class CombatSystem {
                 target.recordArrival(army.getOwner());
             }
             if (army.isComplete()) {
+                world.completeArmy(army);
                 if (completed == null) completed = new ArrayList<>();
                 completed.add(army.getId());
             }

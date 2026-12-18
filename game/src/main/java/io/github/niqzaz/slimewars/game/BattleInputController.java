@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 final class BattleInputController extends InputAdapter {
     private final Viewport viewport;
     private final Runnable restart;
+    private final Runnable switchMode;
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
     private final IntSet pointers = new IntSet();
@@ -28,10 +29,11 @@ final class BattleInputController extends InputAdapter {
     private boolean menuGesture, cancelled;
 
     BattleInputController(Viewport viewport, BattleSession session, Runnable restart,
-                          Consumer<BattleSession.Action> actionFeedback) {
+                          Runnable switchMode, Consumer<BattleSession.Action> actionFeedback) {
         this.viewport = viewport;
         this.session = session;
         this.restart = restart;
+        this.switchMode = switchMode;
         this.actionFeedback = actionFeedback;
     }
 
@@ -157,6 +159,7 @@ final class BattleInputController extends InputAdapter {
         if (session.isPaused()) {
             if (HudLayout.RESUME.contains(x, y)) session.resume();
             else if (HudLayout.RESTART.contains(x, y)) restart.run();
+            else if (HudLayout.MODE_RESTART.contains(x, y)) switchMode.run();
             return;
         }
         if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {

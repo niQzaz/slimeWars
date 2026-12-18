@@ -2,15 +2,29 @@ package io.github.niqzaz.slimewars.model;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.TreeMap;
 
-/** Owns one match's state, including its independent, monotonic army ID sequence. */
+/** Owns one match's state, clock, independent army ID sequence and earned routes. */
 public final class GameWorld {
     private final NavigableMap<Integer, Base> bases = new TreeMap<>();
     private final NavigableMap<Long, Army> armies = new TreeMap<>();
+    private final NavigableMap<Long, LivingTrail> trails = new TreeMap<>();
+    private final boolean livingTrailsEnabled;
     private long nextArmyId = 1;
+    private long tick;
+
+    public GameWorld() { this(true); }
+
+    /** Classic mode allows controlled comparison without changing any other rule. */
+    public GameWorld(boolean livingTrailsEnabled) {
+        this.livingTrailsEnabled = livingTrailsEnabled;
+    }
+
+    public boolean isLivingTrailsEnabled() { return livingTrailsEnabled; }
+    public long getTick() { return tick; }
 
     public void addBase(Base base) {
         Objects.requireNonNull(base, "base");
@@ -26,9 +40,45 @@ public final class GameWorld {
     public Collection<Base> getBases() { return Collections.unmodifiableCollection(bases.values()); }
     public Collection<Army> getArmies() { return Collections.unmodifiableCollection(armies.values()); }
 
+    private static long routeKey(int sourceId, int targetId) {
+        return ((long)sourceId << 32) | (targetId & 0xFFFFFFFFL);
+    }
+
+    private boolean active(LivingTrail trail) {
+        return trail.activeAt(tick, bases.get(trail.sourceBaseId()), bases.get(trail.targetBaseId()));
+    }
+
+    /** Immutable current route, or null if expired, severed, disabled, or not yet earned. */
+    public LivingTrail getTrail(int sourceId, int targetId) {
+        if (!livingTrailsEnabled) return null;
+        LivingTrail trail = trails.get(routeKey(sourceId, targetId));
+        return trail != null && active(trail) ? trail : null;
+    }
+
+    /** Stable source/target order, with invalid connections excluded immediately. */
+    public List<LivingTrail> getTrails() {
+        if (trails.isEmpty()) return List.of();
+        return trails.values().stream().filter(this::active).toList();
+    }
+
+    public boolean hasTrail(Faction issuer, int sourceId, int targetId) {
+        LivingTrail trail = getTrail(sourceId, targetId);
+        return trail != null && trail.owner() == issuer;
+    }
+
+    /** Shared preview / AI estimate / actual command rule. An existing bonus never stacks. */
+    public double getDispatchSpeed(Faction issuer, int sourceId, int targetId, double baseSpeed) {
+        if (!Double.isFinite(baseSpeed) || baseSpeed <= 0) {
+            throw new IllegalArgumentException("Invalid army speed");
+        }
+        return hasTrail(issuer, sourceId, targetId)
+            ? Math.min(Double.MAX_VALUE, baseSpeed * LivingTrail.SPEED_MULTIPLIER) : baseSpeed;
+    }
+
     /**
      * Atomically validates and applies a dispatch. Rejected orders change neither
-     * the garrison nor the army ID sequence. Must be called on the simulation thread.
+     * the garrison nor the army ID sequence. The earned speed is locked for this
+     * whole march, even if the connection expires halfway through.
      */
     public Army sendArmy(Faction issuer, int sourceId, int targetId, int size, double speed) {
         Base source = bases.get(sourceId);
@@ -47,14 +97,48 @@ public final class GameWorld {
             throw new IllegalArgumentException("Invalid army size");
         }
 
+        boolean boosted = hasTrail(issuer, sourceId, targetId);
+        double effectiveSpeed = getDispatchSpeed(issuer, sourceId, targetId, speed);
         // Construct before mutation, including speed and distance validation.
         long id = nextArmyId;
         long followingId = Math.incrementExact(id);
-        Army army = new Army(id, issuer, size, source.getPosition(), targetId, target.getPosition(), speed);
+        Army army = new Army(id, issuer, size, sourceId, source.getOwnershipRevision(),
+            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, boosted);
         source.removeUnits(size);
         armies.put(id, army);
         nextArmyId = followingId;
         return army;
+    }
+
+    /**
+     * Combat calls this only after the final wave, not on dispatch or on every wave.
+     * Earn/refresh only if the final wave ends with both endpoints friendly and
+     * the source has never changed ownership during this order.
+     */
+    public void completeArmy(Army army) {
+        Objects.requireNonNull(army, "army");
+        if (armies.get(army.getId()) != army || !army.isComplete()) {
+            throw new IllegalArgumentException("Cannot complete an unresolved army");
+        }
+        Base source = bases.get(army.getSourceBaseId());
+        Base target = bases.get(army.getTargetBaseId());
+        if (livingTrailsEnabled && source.getOwner() == army.getOwner()
+            && target.getOwner() == army.getOwner()
+            && source.getOwnershipRevision() == army.getSourceRevision()
+            && !source.getPosition().equals(target.getPosition())) {
+            long created = Math.incrementExact(tick);
+            long expires = created > Long.MAX_VALUE - LivingTrail.LIFETIME_TICKS
+                ? Long.MAX_VALUE : created + LivingTrail.LIFETIME_TICKS;
+            LivingTrail trail = new LivingTrail(source.getId(), target.getId(), army.getOwner(),
+                created, expires, source.getOwnershipRevision(), target.getOwnershipRevision());
+            trails.put(routeKey(source.getId(), target.getId()), trail);
+        }
+    }
+
+    /** Called once, after production, movement and ordered combat for this tick. */
+    public void finishTick() {
+        tick = Math.incrementExact(tick);
+        if (!trails.isEmpty()) trails.values().removeIf(trail -> !active(trail));
     }
 
     public void removeArmy(long id) {

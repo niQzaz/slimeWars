@@ -3,6 +3,7 @@ package io.github.niqzaz.slimewars.match;
 import io.github.niqzaz.slimewars.command.SendArmyCommand;
 import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.model.Base;
+import io.github.niqzaz.slimewars.model.Army;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
 import io.github.niqzaz.slimewars.model.Position;
@@ -16,7 +17,7 @@ import java.util.Objects;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, SENT, SENT_BOOSTED, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
@@ -182,8 +183,8 @@ public final class BattleSession {
         if (units == 0) {
             return Action.NO_UNITS;
         }
-        new SendArmyCommand(Faction.PLAYER, source.getId(), target.getId(), units).execute(world);
+        Army army = new SendArmyCommand(Faction.PLAYER, source.getId(), target.getId(), units).execute(world);
         cancelSelection();
-        return Action.SENT;
+        return army.isTrailBoosted() ? Action.SENT_BOOSTED : Action.SENT;
     }
 }

@@ -18,6 +18,9 @@ public final class Army {
     private final int initialSize;
     private final int waveCount;
     private final Position startPosition;
+    private final int sourceBaseId;
+    private final long sourceRevision;
+    private final boolean trailBoosted;
     private final int targetBaseId;
     private final Position targetPosition;
     private final double speed;
@@ -26,9 +29,11 @@ public final class Army {
     private int resolvedWaves;
     private int remainingSize;
 
-    Army(long id, Faction owner, int size, Position startPosition, int targetBaseId,
-         Position targetPosition, double speed) {
-        if (id <= 0 || size <= 0 || targetBaseId <= 0 || !Double.isFinite(speed) || speed <= 0) {
+    Army(long id, Faction owner, int size, int sourceBaseId, long sourceRevision,
+         Position startPosition, int targetBaseId, Position targetPosition, double speed,
+         boolean trailBoosted) {
+        if (id <= 0 || size <= 0 || sourceBaseId <= 0 || targetBaseId <= 0
+            || sourceBaseId == targetBaseId || !Double.isFinite(speed) || speed <= 0) {
             throw new IllegalArgumentException("Invalid army configuration");
         }
         if (owner == Faction.NEUTRAL) {
@@ -39,6 +44,9 @@ public final class Army {
         this.initialSize = size;
         this.remainingSize = size;
         this.startPosition = Objects.requireNonNull(startPosition, "startPosition");
+        this.sourceBaseId = sourceBaseId;
+        this.sourceRevision = sourceRevision;
+        this.trailBoosted = trailBoosted;
         this.targetBaseId = targetBaseId;
         this.targetPosition = Objects.requireNonNull(targetPosition, "targetPosition");
         this.speed = speed;
@@ -64,6 +72,9 @@ public final class Army {
     public int getResolvedWaves() { return resolvedWaves; }
     public double getElapsedSeconds() { return elapsedSeconds; }
     public Position getStartPosition() { return startPosition; }
+    public int getSourceBaseId() { return sourceBaseId; }
+    public long getSourceRevision() { return sourceRevision; }
+    public boolean isTrailBoosted() { return trailBoosted; }
     public int getTargetBaseId() { return targetBaseId; }
     public Position getTargetPosition() { return targetPosition; }
     public double getSpeed() { return speed; }

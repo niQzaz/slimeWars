@@ -51,7 +51,14 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
   and 2.5x. The level remains after sending troops or defending an attack.
   Capture recalculates the level from surviving attackers. Neutral bases do
   not upgrade or produce.
+- **Living Trails:** after the last wave of a successful order arrives, a temporary
+  directional gel trail connects the two friendly nests for 12 seconds.
+  Dispatch again along that route while active for 25% more movement speed.
+  The trail shows arrows and remaining time. It does not stack; capture by a
+  different faction breaks it. Both player and AI use the same rule.
 - Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
+  Choose "Restart without trails" for a fresh classic match, or "Restart with
+  trails" to compare. Switching mode resets the match.
   App background stays paused when it returns. Restart resets match, IDs and AI.
 - Coral diamonds are the active opponent; lavender hexagons are neutral.
   Numbers show current base garrisons. P/E labels show the current base level;
@@ -59,7 +66,11 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 - Eliminate enemy bases and armies to win. Losing all player bases and armies
   is defeat. A travelling or committed army keeps its faction alive.
 
-![Marching slimes (actual desktop preview)](docs/swarm-march.png)
+![Living trail and boosted dispatch (actual desktop preview)](docs/living-trail-preview.png)
+
+[Wide layout](docs/living-trails-wide.png) · [Classic comparison](docs/living-trails-pause.png) · [Living Trails rules and QA](docs/living-trails-qa.md)
+
+[Marching slimes](docs/swarm-march.png)
 
 [Expandable percent menu](docs/swarm-menu.png) · [Wave combat](docs/swarm-arrival.png)
 · [Rules and QA](docs/swarm-wave-qa.md)
@@ -69,7 +80,7 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 `core` (headless simulation, match controller, AI, level, rules and commands).
 
 `GameSimulation` runs fixed 0.05 s ticks: AI command hook → production → movement
-→ combat. Every army is one bounded schedule of up to 24 nonempty waves.
+→ combat → expiry/tick advance. Every army is one bounded schedule of up to 24 nonempty waves.
 Combat resolves simultaneous arrivals by army ID, then wave index. Friendly
 waves reinforce; stronger hostile waves capture with survivors, weaker ones
 are defeated, equal forces keep the defender's owner with zero garrison.
@@ -79,12 +90,15 @@ freezes on the decisive tick.
 An automatic base upgrade is applied immediately when complete production or
 reinforcement reaches a threshold, and the next tick uses the increased rate.
 Fractional production carries across upgrades; capture resets it.
+Living trails are keyed by directed base pair and endpoint ownership revisions,
+with expiry measured in completed simulation ticks. The command locks the speed
+when dispatched; an already travelling army retains that speed. The AI forecasts
+using exactly the same dispatch-speed query.
 The presentation caps long frame deltas at 0.25 s and discards background time.
 
 The Android sandbox has deterministic AI, a responsive mobile HUD,
 original procedural bases and original animated slime infantry. Further art polish,
-sound, tutorial/campaign, the
-experimental Living Trails mechanic, process-death saves, multiplayer, iOS,
+sound, tutorial/campaign, Living Trails playtest and balance, process-death saves, multiplayer, iOS,
 store release and physical-device profiling remain separate future work.
 
 See [mobile product and production plan](docs/mobile-product-plan.md) for

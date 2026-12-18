@@ -15,14 +15,13 @@ public final class GameSimulation {
     private final MovementSystem movement = new MovementSystem();
     private final CombatSystem combat = new CombatSystem();
     private double accumulator;
-    private long tick;
 
     public GameSimulation(GameWorld world) {
         this.world = Objects.requireNonNull(world, "world");
     }
 
     public GameWorld getWorld() { return world; }
-    public long getTick() { return tick; }
+    public long getTick() { return world.getTick(); }
 
     /** Read-only interpolation remainder; never changes authoritative wave arrivals. */
     public double getRenderOffsetSeconds() { return Math.max(0, Math.min(FIXED_STEP_SECONDS, accumulator)); }
@@ -49,7 +48,7 @@ public final class GameSimulation {
         }
         double total = accumulator + elapsedSeconds;
         double completeSteps = Math.floor((total + TIME_EPSILON) / FIXED_STEP_SECONDS);
-        if (completeSteps >= Long.MAX_VALUE - tick) {
+        if (completeSteps >= Long.MAX_VALUE - getTick()) {
             throw new IllegalArgumentException("Elapsed time exceeds the supported tick range");
         }
         long steps = (long) Math.max(0, completeSteps);
@@ -68,9 +67,10 @@ public final class GameSimulation {
 
     /** One exact simulation tick: production, movement, then combat. */
     public void step() {
+        if (getTick() == Long.MAX_VALUE) throw new IllegalStateException("Tick range exhausted");
         production.update(world, FIXED_STEP_SECONDS);
         movement.update(world, FIXED_STEP_SECONDS);
         combat.update(world);
-        tick++;
+        world.finishTick();
     }
 }

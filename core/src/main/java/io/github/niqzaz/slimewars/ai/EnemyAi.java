@@ -66,7 +66,7 @@ public final class EnemyAi {
             for (Base source : world.getBases()) {
                 if (source == target || source.getOwner() != Faction.ENEMY) continue;
                 int available = available(world, source);
-                double eta = travelTime(source, target);
+                double eta = travelTime(world, source, target);
                 if (available == 0 || eta >= threat.firstArrival()) continue;
                 int units = (int) Math.min(available, Math.ceil(need));
                 // Prefer covering a larger deficit and getting there sooner.
@@ -84,7 +84,7 @@ public final class EnemyAi {
             if (available < settings.captureMargin()) continue;
             for (Base target : world.getBases()) {
                 if (target.getOwner() == Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
-                double eta = travelTime(source, target);
+                double eta = travelTime(world, source, target);
                 // Estimate production during travel and visible friendly reinforcements.
                 // Iterate a conservative estimate until the number of waves fits its own arrival horizon.
                 double required = settings.captureMargin() + (double)target.getGarrison();
@@ -128,7 +128,7 @@ public final class EnemyAi {
                 double targetFront = nearestPlayerBase(world, target);
                 if (!Double.isFinite(sourceFront) || sourceFront - targetFront < 100) continue;
                 int units = Math.max(1, available / 2);
-                double score = (sourceFront - targetFront) * 0.1 - travelTime(source, target) + units;
+                double score = (sourceFront - targetFront) * 0.1 - travelTime(world, source, target) + units;
                 best = better(best, new Order(source.getId(), target.getId(), units, score));
             }
         }
@@ -177,8 +177,9 @@ public final class EnemyAi {
         return nearest;
     }
 
-    private static double travelTime(Base source, Base target) {
-        return source.getPosition().distanceTo(target.getPosition()) / SendArmyCommand.DEFAULT_ARMY_SPEED;
+    private static double travelTime(GameWorld world, Base source, Base target) {
+        return source.getPosition().distanceTo(target.getPosition())
+            / world.getDispatchSpeed(source.getOwner(), source.getId(), target.getId(), SendArmyCommand.DEFAULT_ARMY_SPEED);
     }
 
     private static double arrivalTime(Army army) {
