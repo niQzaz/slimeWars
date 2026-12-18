@@ -52,10 +52,31 @@ active campaign/difficulty combinations, recorded Normal wins, progress codec
 regressions, and runtime art/font tests. This is not a full Gradle or Android run.
 The initial wrapper download was blocked by the Java network path.
 
-CI runs Desktop JUnit/distribution + visual smoke and Android debug assembly
-independently. See Actions for actual results; physical-device playtest is
-still outstanding. Debug signatures may differ across runners: do not uninstall
-an existing install merely to test an update (that would erase local progress).
+### Verified CI and APK
+Run [50373085208](https://github.com/niQzaz/slimeWars/actions/runs/50373085208)
+for gameplay commit `0df42b9fd07844da459a95e0eb6db3d07ee2ee01` succeeded:
+JDK 17 Gradle desktop tests (111 core + 39 game, zero failures/errors/skips),
+desktop distribution, actual desktop smoke and Android debug assembly.
+The Android artifact ZIP SHA-256 matched Actions metadata; extracted APK
+was 5,502,108 bytes, SHA-256
+`6a12bc68b75b9f42e3a3bfa27ee835a3c25e18d7058e9e2d5c634a3d73b21690`.
+Archive integrity, packaged DEX/assets and all three libgdx ABI libraries were
+checked. ApkVerifier from apksig 8.11.1 verified both 0.9 and 0.10 APK v2
+signatures; **their certificate fingerprints differ**, so the CI APK cannot
+be installed over that previous CI APK without its original signing key.
+The campaign codec is unchanged and regression-tested, but an in-place
+Android upgrade is not verified. Do not uninstall the existing game to
+test this build without preserving progress.
+
+- [APK archive](https://github.com/niQzaz/slimeWars/actions/runs/50373085208/artifacts/17261330802)
+- [Desktop evidence / JUnit XML / distribution](https://github.com/niQzaz/slimeWars/actions/runs/50373085208/artifacts/17260941642)
+
+The first CI screenshots showed a real Level I route at 800×450. The wide
+window capture was cropped to 1350×648 due to its position against the
+virtual display boundary; this is not evidence of full-width HUD correctness.
+The updated smoke script moves the window before resizing and captures all
+three tiers; see subsequent Actions evidence. Physical-device profiling,
+human balance and real Android play remain outstanding.
 
 Manual (Skirmish, Trails):
 1. Dispatch a group of 6+ between two friendly bases; wait for its tail.
