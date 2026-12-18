@@ -106,7 +106,7 @@ final class WorldRenderer implements Disposable {
         if(!reducedMotion)for(Base base:session.getWorld().getBases())drawProduction(base);
         batch.setColor(1,1,1,1);
         // All role badges are drawn in one bounded pass, above the faction sprites.
-        if(level==null) {
+        if(level==null || level.hasSpecializations()) {
             batch.end();
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -137,7 +137,7 @@ final class WorldRenderer implements Disposable {
                     19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
             }
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null);
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null || level.hasSpecializations());
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion);
@@ -145,6 +145,7 @@ final class WorldRenderer implements Disposable {
 
     private void drawTutorialCue(BattleSession session,TutorialGuide.Hint hint,double clock) {
         Base from=session.getWorld().getBase(hint.sourceId()),to=session.getWorld().getBase(hint.targetId());
+        if(from==null||to==null||from==to||from.getOwner()!=Faction.PLAYER)return;
         Position a=from.getPosition(),b=to.getPosition();
         float dx=(float)(b.x()-a.x()),dy=(float)(b.y()-a.y()),len=(float)Math.hypot(dx,dy);
         if(len<112)return;
@@ -386,7 +387,7 @@ final class WorldRenderer implements Disposable {
                 : tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap the send circle to change the share";
-            if(specialized&&!menu.isVisible()&&!trails.hasPlayerTrail())
+            if(specialized&&tutorial==null&&!menu.isVisible()&&!trails.hasPlayerTrail())
                 hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(menu.isVisible()?555:150),FADED);
         }

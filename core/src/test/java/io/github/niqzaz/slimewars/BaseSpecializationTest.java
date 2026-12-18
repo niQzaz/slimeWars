@@ -102,7 +102,7 @@ class BaseSpecializationTest {
         }
     }
     @Test void existingCampaignRemainsStandardAndSkirmishRolesAreIndependent(){
-        for(CampaignLevel level:CampaignLevel.values())
+        for(CampaignLevel level:CampaignLevel.values())if(!level.hasSpecializations())
             assertTrue(level.newSession().getWorld().getBases().stream().allMatch(b->b.getRole()==BaseRole.STANDARD));
         GameWorld trails=LevelFactory.createSpecializedSkirmish(true),classic=LevelFactory.createSpecializedSkirmish(false);
         assertEquals(9,trails.getBases().size());

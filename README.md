@@ -30,6 +30,16 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Logistics campaign (0.12.0-dev)
+- Twelve missions in three pages: Rootworks (Nursery), Shell Pass (Fortress),
+  Current Gate (Relay tiers), Mycelial Siege (network disruption and defense).
+- New maps use real shared combat and trail rules, role badges and reactive
+  RU/EN tips, with no compulsory side objectives or new controls.
+- Existing eight mission IDs, maps and records are unchanged. Completing #8
+  unlocks #9; old v1/v2 saves and transfer codes load. Records for #9–12 use
+  v3 to guard against accidental overwrite on downgrade.
+- See [logistics campaign and QA](docs/logistics-campaign-qa.md).
+
 ## Base specialization (0.11.0-dev)
 - The skirmish offers Standard, Nursery (+35% production), Fortress (blocks every
   third hostile unit, -15% production), and Relay (+4 s outgoing trails).
