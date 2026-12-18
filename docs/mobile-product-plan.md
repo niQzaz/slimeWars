@@ -101,12 +101,22 @@ update replaces persistent troop-share buttons with drag-to-target and a
 selection-only exact-count slider, and adds four automatically earned levels.
 The earlier interface description above documents the 0.2.0-dev baseline.
 
+## Marching army and share picker update (0.4.0-dev)
+
+See [wave combat, original slime sprites, percentage menu and validation](swarm-wave-qa.md).
+Orders now move as schedules of up to 24 waves; each wave is processed separately
+at the fixed simulation tick. The actual field shows gel infantry with locomotion
+and impact feedback, with a bounded visual LOD. The four percentage modes are
+available through a single expanding circular HUD control. This supersedes the
+0.3.0-dev selection-only slider.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
 | S1 | Simulation + desktop prototype | Fixed-tick tests, complete map loop | Completed before this slice |
 | S2 | Android sandbox + deterministic AI + touch HUD | Debug APK, core regression; desktop mobile-layout interaction smoke; actual Android device gate outstanding | Current slice |
 | S2b | Gesture input + automatic base levels | Validated drag dispatch, contextual slider, threshold rules, automated regressions, Android debug build | Current update |
+| S2c | Marching slime waves and percentage control | Gradual authoritative arrivals, original sprite atlas, expandable 25/50/75/100 control, desktop smoke and Android APK | Current update |
 | S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | 2–4 development days |
 | S4 | Tutorial, short levels, difficulty | First encounter teaches input, map progression, clear difficulty tuning; retry and pause | 4–8 days |
 | S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |

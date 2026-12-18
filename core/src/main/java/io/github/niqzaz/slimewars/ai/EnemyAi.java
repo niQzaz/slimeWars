@@ -86,17 +86,23 @@ public final class EnemyAi {
                 if (target.getOwner() == Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
                 double eta = travelTime(source, target);
                 // Estimate production during travel and visible friendly reinforcements.
-                double defenders = target.getGarrison();
-                if (target.getOwner() != Faction.NEUTRAL) {
-                    defenders += Math.ceil(target.getProductionProgress() + target.getProductionRate() * eta);
-                }
-                for (Army army : world.getArmies()) {
-                    if (army.getTargetBaseId() == target.getId() && army.getOwner() == target.getOwner()
-                        && arrivalTime(army) <= eta) {
-                        defenders += army.getSize();
+                // Iterate a conservative estimate until the number of waves fits its own arrival horizon.
+                double required = settings.captureMargin() + (double)target.getGarrison();
+                for (int attempt = 0; attempt <= Army.MAX_WAVES && required <= available; attempt++) {
+                    double tailEta = eta + (Army.waveCountFor((int)required) - 1) * Army.WAVE_INTERVAL_SECONDS;
+                    double defenders = target.getGarrison();
+                    if (target.getOwner() != Faction.NEUTRAL) {
+                        defenders += Math.ceil(target.getProductionProgress() + target.getProductionRate() * tailEta);
                     }
+                    for (Army army : world.getArmies()) {
+                        if (army.getTargetBaseId() == target.getId() && army.getOwner() == target.getOwner()) {
+                            defenders += army.getUnitsArrivingWithin(tailEta);
+                        }
+                    }
+                    double next = Math.ceil(defenders) + settings.captureMargin();
+                    if (next <= required) break;
+                    required = next;
                 }
-                double required = Math.ceil(defenders) + settings.captureMargin();
                 if (!Double.isFinite(required) || required > available) continue;
                 int units = (int) required;
                 // Cheap nearby neutral territory is attractive, but a feasible attack on a
@@ -147,9 +153,8 @@ public final class EnemyAi {
             }
         }
         for (Army army : world.getArmies()) {
-            if (army.getTargetBaseId() == target.getId() && army.getOwner() == Faction.ENEMY
-                && arrivalTime(army) <= first) {
-                reinforcements += army.getSize();
+            if (army.getTargetBaseId() == target.getId() && army.getOwner() == Faction.ENEMY) {
+                reinforcements += army.getUnitsArrivingWithin(first);
             }
         }
         return new Threat(attackers, reinforcements, first);
@@ -177,7 +182,7 @@ public final class EnemyAi {
     }
 
     private static double arrivalTime(Army army) {
-        return army.getPosition().distanceTo(army.getTargetPosition()) / army.getSpeed();
+        return army.getSecondsUntilNextArrival();
     }
 
     private static Order better(Order current, Order candidate) {

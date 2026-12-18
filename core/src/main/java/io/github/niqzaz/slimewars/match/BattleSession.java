@@ -26,7 +26,6 @@ public final class BattleSession {
     private boolean paused;
     private Integer selectedBaseId;
     private DispatchShare share = DispatchShare.HALF;
-    private Integer exactSendSize;
 
     /** Passive session remains available for deterministic fixtures and training scenarios. */
     public BattleSession(GameWorld world) {
@@ -60,7 +59,6 @@ public final class BattleSession {
 
     public void setShare(DispatchShare share) {
         this.share = Objects.requireNonNull(share, "share");
-        exactSendSize = null;
     }
 
     public Base getSelectedBase() {
@@ -73,25 +71,16 @@ public final class BattleSession {
         return selected == null ? 0 : sendSizeFrom(selected);
     }
 
-    /** Exact count is scoped to the current selection; growth never silently increases it. */
-    public void setSelectedSendSize(int units) {
-        Base selected = getSelectedBase();
-        if (selected == null || units <= 0 || units > selected.getGarrison()) {
-            throw new IllegalArgumentException("Invalid selected dispatch size");
-        }
-        exactSendSize = units;
+    /** Count for any owned source using the current global dispatch fraction. */
+    public int sendSizeFrom(Base source) {
+        return source == null || source.getOwner() != Faction.PLAYER
+            ? 0 : share.unitsFrom(source.getGarrison());
     }
 
-    /** Preview the count for a given source, including a selection-specific override. */
-    public int sendSizeFrom(Base source) {
-        if (source == null || source.getOwner() != Faction.PLAYER) return 0;
-        return exactSendSize != null && Objects.equals(selectedBaseId, source.getId())
-            ? Math.min(exactSendSize, source.getGarrison()) : share.unitsFrom(source.getGarrison());
-    }
+    public double getRenderOffsetSeconds() { return simulation.getRenderOffsetSeconds(); }
 
     public void cancelSelection() {
         selectedBaseId = null;
-        exactSendSize = null;
     }
 
     /** Active match time ends on the exact decisive tick, not on the next render frame. */

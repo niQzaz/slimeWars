@@ -14,6 +14,8 @@ import io.github.niqzaz.slimewars.match.*;
 import io.github.niqzaz.slimewars.model.*;
 
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Original "gel garden" geometry and a single readable bitmap-font atlas. State is read-only. */
 final class WorldRenderer implements Disposable {
@@ -35,12 +37,17 @@ final class WorldRenderer implements Disposable {
     private final BitmapFont font = new BitmapFont(Gdx.files.classpath("ui/slime-ui.fnt"),
         Gdx.files.classpath("ui/slime-ui.png"), false);
     private final GlyphLayout layout = new GlyphLayout();
+    private final SwarmRenderer swarms = new SwarmRenderer();
+    private static final DispatchShare[] SHARES = DispatchShare.values();
+    private final Map<Integer, Pulse> pulses = new HashMap<>();
+    private GameWorld lastWorld;
+    private record Pulse(long serial, double time, Faction faction) {}
 
     WorldRenderer() {
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
-    void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture) {
+    void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu) {
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -48,6 +55,11 @@ final class WorldRenderer implements Disposable {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         float worldWidth = camera.viewportWidth;
         drawBackground(session, worldWidth);
+        if (lastWorld != session.getWorld()) {
+            pulses.clear();
+            lastWorld = session.getWorld();
+        }
+        double clock = session.getTick() * .05 + session.getRenderOffsetSeconds();
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         Base selected = session.getSelectedBase();
         boolean dragging = gesture != null && gesture.isDragging();
@@ -55,13 +67,15 @@ final class WorldRenderer implements Disposable {
         Base hover = dragging ? gesture.hover() : null;
         if (dragging) drawGesture(gesture, worldWidth);
         for (Base base : session.getWorld().getBases()) {
+            drawArrivalPulse(base, clock);
             drawBase(base, source != null && base.getId() == source.getId(),
                 hover != null && hover.getId() == base.getId());
         }
-        for (Army army : session.getWorld().getArmies()) drawArmy(army);
+        drawShareMenuShapes(session, menu, worldWidth);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
+        swarms.draw(batch, session);
         drawHeader(session, worldWidth);
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
@@ -74,12 +88,8 @@ final class WorldRenderer implements Disposable {
             } + base.getId() + (base.getOwner() == Faction.NEUTRAL ? "" : "  L" + base.getLevel().getNumber()),
                 (float)p.x(), (float)p.y() - 54, 22, FADED);
         }
-        for (Army army : session.getWorld().getArmies()) {
-            Position p = army.getPosition();
-            String number = Integer.toString(army.getSize());
-            centered(number, (float)p.x(), (float)p.y(), number.length() > 2 ? 19 : 29, INK);
-        }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null);
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu);
+        drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth);
     }
@@ -99,10 +109,6 @@ final class WorldRenderer implements Disposable {
             }
         }
         button(HudLayout.pause(worldWidth), BORDER, false);
-        Base selected = session.getSelectedBase();
-        if (selected != null && !session.isPaused() && session.getState() == MatchState.RUNNING) {
-            drawSlider(session, worldWidth);
-        }
         rounded(PLAYER, left+worldWidth*.273f, 625, 7, 45, 3);
         rounded(ENEMY, left+worldWidth*.445f, 625, 7, 45, 3);
         rounded(NEUTRAL, left+worldWidth*.618f, 625, 7, 45, 3);
@@ -115,11 +121,11 @@ final class WorldRenderer implements Disposable {
         float distance = (float)Math.hypot(dx, dy);
         if (distance < 1f) return;
         Color color = factionColor(army.getOwner());
-        shapes.setColor(color.r, color.g, color.b, 0.38f);
+        shapes.setColor(color.r, color.g, color.b, 0.15f);
         for (float d = 0; d < distance; d += 24f) {
             float end = Math.min(d+10f, distance);
             shapes.rectLine(x+dx*d/distance, y+dy*d/distance,
-                x+dx*end/distance, y+dy*end/distance, 2.5f);
+                x+dx*end/distance, y+dy*end/distance, 1.6f);
         }
     }
 
@@ -144,17 +150,61 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawSlider(BattleSession session, float worldWidth) {
-        HudLayout.Area a = HudLayout.amountSlider(worldWidth);
-        Base selected = session.getSelectedBase();
-        float t = HudLayout.sliderFraction(session.getSelectedSendSize(), selected.getGarrison());
-        float x = a.x() + a.width()*Math.max(0, Math.min(1, t));
-        float y = a.y()+23;
-        rounded(BOARD, a.x()-12, a.y(), a.width()+24, a.height(), 12);
-        rounded(BORDER, a.x(), y-4, a.width(), 8, 4);
+    private void drawArrivalPulse(Base base, double clock) {
+        long serial = base.getArrivalSerial();
+        if (serial == 0) return;
+        Pulse pulse = pulses.get(base.getId());
+        if (pulse == null || serial != pulse.serial()) {
+            pulse = new Pulse(serial, clock, base.getLastArrivalFaction());
+            pulses.put(base.getId(), pulse);
+        }
+        float t = (float)((clock - pulse.time()) / .32);
+        if (t < 0 || t >= 1) return;
+        Color color = factionColor(pulse.faction());
+        shapes.setColor(color.r, color.g, color.b, .28f * (1-t));
+        shapes.circle((float)base.getPosition().x(), (float)base.getPosition().y(), 49 + 21*t, 40);
+    }
+
+    private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width) {
+        if (session.getState() != MatchState.RUNNING || session.isPaused()) return;
+        HudLayout.Circle main = HudLayout.shareToggle(width);
+        float eased = menu.easedProgress();
+        if (menu.isVisible()) {
+            shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, .13f * eased);
+            shapes.rectLine(main.x()-420*eased, main.y(), main.x(), main.y(), 9);
+            for (DispatchShare share : SHARES) {
+                HudLayout.Circle c = HudLayout.shareOption(width, share.ordinal(), eased);
+                shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, .18f);
+                shapes.circle(c.x(), c.y(), c.radius()+4, 36);
+                shapes.setColor(PLAYER);
+                shapes.circle(c.x(), c.y(), c.radius(), 36);
+                if (share != session.getShare()) {
+                    shapes.setColor(BOARD);
+                    shapes.circle(c.x(), c.y(), c.radius()-2.5f, 36);
+                }
+            }
+        }
+        shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, .16f);
+        shapes.circle(main.x(), main.y(), main.radius()+5, 40);
         shapes.setColor(PLAYER);
-        if (x > a.x()) shapes.rect(a.x(), y-4, x-a.x(), 8);
-        shapes.circle(x, y, 13, 30);
+        shapes.circle(main.x(), main.y(), main.radius(), 40);
+        shapes.setColor(menu.isOpen() ? BOARD : INK);
+        shapes.circle(main.x(), main.y(), main.radius()-3.5f, 40);
+    }
+
+    private void drawShareMenuText(BattleSession session, ShareMenu menu, float width) {
+        if (session.getState() != MatchState.RUNNING || session.isPaused()) return;
+        float eased = menu.easedProgress();
+        if (eased >= .64f) {
+            for (DispatchShare share : SHARES) {
+                HudLayout.Circle c = HudLayout.shareOption(width, share.ordinal(), eased);
+                centered(share.getPercent()+"%", c.x(), c.y(), 25,
+                    share == session.getShare() ? INK : WHITE);
+            }
+        }
+        HudLayout.Circle main = HudLayout.shareToggle(width);
+        centered("SEND", main.x(), main.y()+17, 15, PLAYER);
+        centered(session.getShare().getPercent()+"%", main.x(), main.y()-9, 29, WHITE);
     }
 
     private void drawBase(Base base, boolean selected, boolean hovered) {
@@ -201,18 +251,6 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawArmy(Army army) {
-        Position p = army.getPosition();
-        float x = (float)p.x(), y = (float)p.y();
-        Color faction = factionColor(army.getOwner());
-        shapes.setColor(SHADOW);
-        shapes.circle(x, y-2, 20, 24);
-        shapes.setColor(faction);
-        shapes.circle(x, y, 18, army.getOwner() == Faction.ENEMY ? 4 : 24);
-        shapes.setColor(faction.r, faction.g, faction.b, 0.8f);
-        shapes.circle(x, y+8, 11, 18);
-    }
-
     private void drawHeader(BattleSession session, float worldWidth) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         left("SLIMEWARS", left+29, 664, 34, WHITE);
@@ -232,7 +270,8 @@ final class WorldRenderer implements Disposable {
         left(count + (count == 1 ? " base" : " bases"), x, 637, 28, WHITE);
     }
 
-    private void drawFooter(BattleSession session, String feedback, float worldWidth, DispatchGesture gesture) {
+    private void drawFooter(BattleSession session, String feedback, float worldWidth,
+                            DispatchGesture gesture, ShareMenu menu) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
@@ -243,16 +282,13 @@ final class WorldRenderer implements Disposable {
             String rate = String.format(Locale.ROOT, "%s/s", source.getProductionRate());
             left("+" + rate + (next == null ? "  |  Max level" : "  |  Next level: " + next.getThreshold()),
                 left+30, 39, 25, PLAYER);
-            if (gesture != null) {
-                centered("Release to send " + session.sendSizeFrom(source), right-215, 83, 27, WHITE);
-            } else if (selected != null) {
-                HudLayout.Area area = HudLayout.amountSlider(worldWidth);
-                centered("Send " + session.getSelectedSendSize() + " / " + selected.getGarrison(),
-                    area.centerX(), area.y()+62, 27, WHITE);
+            if (!menu.isVisible()) {
+                centered((gesture != null ? "Release to send " : "Send ") + session.sendSizeFrom(source),
+                    right-250, 58, 28, WHITE);
             }
         } else {
             left(feedback, left+30, 80, 30, WHITE);
-            left("Tap your base to adjust the amount", left+30, 39, 25, FADED);
+            left(menu.isOpen() ? "Choose how much to send" : "Tap the send circle to change the share", left+30, 39, 25, FADED);
         }
     }
 
@@ -344,6 +380,7 @@ final class WorldRenderer implements Disposable {
 
     @Override
     public void dispose() {
+        swarms.dispose();
         font.dispose();
         batch.dispose();
         shapes.dispose();

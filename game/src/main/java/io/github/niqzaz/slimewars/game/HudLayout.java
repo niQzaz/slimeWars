@@ -17,18 +17,22 @@ final class HudLayout {
         return new Area(right(worldWidth) - 140, 600, 125, 92);
     }
 
-    static Area amountSlider(float worldWidth) {
-        return new Area(right(worldWidth) - 400, 15, 365, 85);
+    static Circle shareToggle(float worldWidth) {
+        return new Circle(right(worldWidth) - 70, 57, 44);
     }
 
-    static int sliderUnits(Area area, float x, int garrison) {
-        if (garrison <= 0) return 0;
-        double fraction = Math.max(0, Math.min(1, (x - area.x) / area.width));
-        return 1 + (int) Math.round(fraction * (garrison - 1L));
+    /** The four bubbles unfurl leftward inside the footer; no base is covered. */
+    static Circle shareOption(float worldWidth, int index, float eased) {
+        Circle main = shareToggle(worldWidth);
+        float distance = 105 * (4 - index);
+        return new Circle(main.x - distance * eased, main.y,
+            38 * (0.65f + 0.35f * eased));
     }
 
-    static float sliderFraction(int units, int garrison) {
-        return garrison <= 1 ? 0f : (float)((units - 1.0) / (garrison - 1.0));
+    record Circle(float x, float y, float radius) {
+        boolean contains(float px, float py) {
+            return Math.hypot(px - x, py - y) <= Math.max(radius, 50);
+        }
     }
 
     record Area(float x, float y, float width, float height) {

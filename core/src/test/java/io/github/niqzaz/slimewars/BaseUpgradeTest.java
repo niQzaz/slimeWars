@@ -52,7 +52,7 @@ class BaseUpgradeTest {
         world.addBase(target);
         world.addBase(new Base(1, new Position(0, 0), Faction.ENEMY, 150, 0));
         new SendArmyCommand(Faction.ENEMY, 1, 2, 140).execute(world);
-        new GameSimulation(world).step();
+        new GameSimulation(world).update(3.5);
         assertEquals(185, target.getGarrison());
         assertEquals(BaseLevel.FOUR, target.getLevel());
         assertEquals(0.0, target.getProductionRate());

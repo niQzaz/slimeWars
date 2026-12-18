@@ -1,6 +1,7 @@
 package io.github.niqzaz.slimewars.game;
 
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.DispatchShare;
 import io.github.niqzaz.slimewars.match.LevelFactory;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.Position;
@@ -35,20 +36,20 @@ class DispatchGestureTest {
     @Test
     void dragStartsFromTouchedBaseEvenIfAnotherBaseWasSelected() {
         session.clickBase(1);
-        session.setSelectedSendSize(7);
+        session.setShare(DispatchShare.QUARTER);
         assertEquals(SENT, gesture(2).release(at(5)));
         assertEquals(45, session.getWorld().getBase(1).getGarrison());
-        assertEquals(15, session.getWorld().getArmy(1).getSize());
+        assertEquals(7, session.getWorld().getArmy(1).getSize());
     }
 
     @Test
-    void selectedAmountAppliesToDragAndIsResetAfterSending() {
+    void selectedPercentageAppliesToDragAndPersistsAfterSending() {
         assertEquals(SELECTED, gesture(1).release(at(1)));
-        session.setSelectedSendSize(13);
+        session.setShare(DispatchShare.THREE_QUARTERS);
         assertEquals(SENT, gesture(1).release(at(2)));
-        assertEquals(13, session.getWorld().getArmy(1).getSize());
+        assertEquals(33, session.getWorld().getArmy(1).getSize());
         assertEquals(SELECTED, gesture(1).release(at(1)));
-        assertEquals(16, session.getSelectedSendSize());
+        assertEquals(9, session.getSelectedSendSize());
     }
 
     @Test
@@ -83,25 +84,14 @@ class DispatchGestureTest {
     }
 
     @Test
-    void exactAmountClampsAfterLossAndDoesNotGrowWithProduction() {
+    void percentageAlwaysUsesTheCurrentGarrison() {
         session.clickBase(1);
-        session.setSelectedSendSize(30);
+        session.setShare(DispatchShare.ALL);
         session.getWorld().getBase(1).addUnits(10);
-        assertEquals(30, session.getSelectedSendSize());
+        assertEquals(55, session.getSelectedSendSize());
         session.getWorld().getBase(1).removeUnits(50);
         assertEquals(5, session.getSelectedSendSize());
         assertEquals(SENT, gesture(1).release(at(5)));
         assertEquals(5, session.getWorld().getArmy(1).getSize());
-    }
-
-    @Test
-    void sliderMapsEntireGarrisonIncludingTinyAndMaximumCounts() {
-        HudLayout.Area a = HudLayout.amountSlider(1100);
-        assertEquals(1, HudLayout.sliderUnits(a,a.x(),45));
-        assertEquals(23, HudLayout.sliderUnits(a,a.centerX(),45));
-        assertEquals(45, HudLayout.sliderUnits(a,a.x()+a.width(),45));
-        assertEquals(1, HudLayout.sliderUnits(a,a.centerX(),1));
-        assertEquals(0, HudLayout.sliderUnits(a,a.centerX(),0));
-        assertEquals(Integer.MAX_VALUE,HudLayout.sliderUnits(a,a.x()+a.width(),Integer.MAX_VALUE));
     }
 }

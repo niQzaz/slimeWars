@@ -51,11 +51,16 @@ class CombatSystemTest {
         Army second = new SendArmyCommand(Faction.ENEMY, 2, 3, 8).execute(world);
         assertTrue(first.getId() < second.getId());
 
-        new GameSimulation(world).step();
-
-        // ID 1 captures with 2 survivors, ID 2 then captures with 6 survivors.
+        GameSimulation simulation = new GameSimulation(world);
+        simulation.step();
+        // P's first three reduce neutral 5 to 2; E's first three capture with one.
         assertEquals(Faction.ENEMY, world.getBase(3).getOwner());
-        assertEquals(6, world.getBase(3).getGarrison());
+        assertEquals(1, world.getBase(3).getGarrison());
+        assertEquals(2, world.getArmies().size());
+        simulation.update(.30);
+        // The next two pairs resolve in the same ID order, re-reading ownership.
+        assertEquals(Faction.ENEMY, world.getBase(3).getOwner());
+        assertEquals(2, world.getBase(3).getGarrison());
         assertTrue(world.getArmies().isEmpty());
     }
 
@@ -67,7 +72,7 @@ class CombatSystemTest {
         world.addBase(target);
         new SendArmyCommand(Faction.PLAYER, 1, 2, 10).execute(world);
         new SendArmyCommand(Faction.PLAYER, 1, 2, 5).execute(world);
-        new GameSimulation(world).step();
+        new GameSimulation(world).update(.5);
         assertEquals(Faction.PLAYER, target.getOwner());
         assertEquals(8, target.getGarrison());
     }
@@ -83,10 +88,14 @@ class CombatSystemTest {
         assertEquals(0.5, target.getProductionProgress(), 1e-12);
         new SendArmyCommand(Faction.PLAYER, 1, 2, 10).execute(world);
         simulation.step();
+        assertEquals(Faction.ENEMY, target.getOwner()); // equal first wave
+        simulation.update(.15);
         assertEquals(Faction.PLAYER, target.getOwner());
-        assertEquals(7, target.getGarrison());
+        assertEquals(3, target.getGarrison());
         assertEquals(0.0, target.getProductionProgress());
-        simulation.update(0.95);
+        simulation.update(.30); // two final friendly waves
+        assertEquals(7, target.getGarrison());
+        simulation.update(.65);
         assertEquals(7, target.getGarrison());
         simulation.step();
         assertEquals(8, target.getGarrison());
@@ -95,12 +104,12 @@ class CombatSystemTest {
     @Test
     void productionOccursBeforeCombatInSameTick() {
         GameWorld world = new GameWorld();
-        Base target = new Base(2, new Position(1, 0), Faction.ENEMY, 3);
+        Base target = new Base(2, new Position(1, 0), Faction.ENEMY, 1);
         world.addBase(new Base(1, new Position(0, 0), Faction.PLAYER, 20, 0));
         world.addBase(target);
         GameSimulation simulation = new GameSimulation(world);
         simulation.update(0.95);
-        new SendArmyCommand(Faction.PLAYER, 1, 2, 4).execute(world);
+        new SendArmyCommand(Faction.PLAYER, 1, 2, 2).execute(world);
         simulation.step();
         assertEquals(Faction.ENEMY, target.getOwner());
         assertEquals(0, target.getGarrison());
@@ -113,7 +122,7 @@ class CombatSystemTest {
         world.addBase(new Base(1, new Position(0, 0), Faction.PLAYER, 20, 0));
         world.addBase(target);
         new SendArmyCommand(Faction.PLAYER, 1, 2, attackers).execute(world);
-        new GameSimulation(world).step();
+        new GameSimulation(world).update(.05 + (Army.waveCountFor(attackers)-1)*Army.WAVE_INTERVAL_SECONDS);
         assertEquals(expectedOwner, target.getOwner());
         assertEquals(expectedGarrison, target.getGarrison());
         assertEquals(20 - attackers, world.getBase(1).getGarrison());

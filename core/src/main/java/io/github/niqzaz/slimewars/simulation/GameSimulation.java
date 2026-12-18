@@ -24,6 +24,9 @@ public final class GameSimulation {
     public GameWorld getWorld() { return world; }
     public long getTick() { return tick; }
 
+    /** Read-only interpolation remainder; never changes authoritative wave arrivals. */
+    public double getRenderOffsetSeconds() { return Math.max(0, Math.min(FIXED_STEP_SECONDS, accumulator)); }
+
     /** Accept elapsed real time, but only run complete fixed simulation ticks. */
     public void update(double elapsedSeconds) {
         updateWhile(elapsedSeconds, () -> true);

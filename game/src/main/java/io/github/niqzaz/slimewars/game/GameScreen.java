@@ -46,7 +46,8 @@ public final class GameScreen extends ScreenAdapter {
         }
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
-        renderer.render(viewport.getCamera(), session, feedback, input.getGesture());
+        input.advanceMenu(Math.min(delta, .1f));
+        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu());
     }
 
     private boolean insetsChanged() {

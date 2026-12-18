@@ -9,7 +9,6 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.DispatchShare;
 import io.github.niqzaz.slimewars.match.MatchState;
-import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.model.Position;
 
 import java.util.function.Consumer;
@@ -21,11 +20,12 @@ final class BattleInputController extends InputAdapter {
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
     private final IntSet pointers = new IntSet();
+    private final ShareMenu shareMenu = new ShareMenu();
     private BattleSession session;
     private DispatchGesture gesture;
     private Position origin;
     private int activePointer = -1;
-    private boolean sliderGesture, cancelled;
+    private boolean menuGesture, cancelled;
 
     BattleInputController(Viewport viewport, BattleSession session, Runnable restart,
                           Consumer<BattleSession.Action> actionFeedback) {
@@ -41,9 +41,16 @@ final class BattleInputController extends InputAdapter {
     }
 
     DispatchGesture getGesture() { return gesture; }
+    ShareMenu getShareMenu() { return shareMenu; }
+
+    void advanceMenu(float delta) {
+        if (!playing()) shareMenu.reset();
+        else shareMenu.update(delta);
+    }
 
     void resetGesture() {
         pointers.clear();
+        shareMenu.reset();
         clearActive();
         cancelled = false;
     }
@@ -52,7 +59,7 @@ final class BattleInputController extends InputAdapter {
         activePointer = -1;
         gesture = null;
         origin = null;
-        sliderGesture = false;
+        menuGesture = false;
     }
 
     private boolean playing() { return session.getState() == MatchState.RUNNING && !session.isPaused(); }
@@ -79,9 +86,10 @@ final class BattleInputController extends InputAdapter {
         activePointer = pointer;
         origin = position(screenX, screenY);
         if (playing()) {
-            if (DispatchGesture.onBoard(origin)) gesture = new DispatchGesture(session, origin);
-            else sliderGesture = session.getSelectedBase() != null
-                && HudLayout.amountSlider(viewport.getWorldWidth()).contains((float)origin.x(), (float)origin.y());
+            menuGesture = shareMenu.intercepts((float)origin.x(), (float)origin.y(), viewport.getWorldWidth());
+            if (!menuGesture && DispatchGesture.onBoard(origin)) {
+                gesture = new DispatchGesture(session, origin);
+            }
         }
         return true;
     }
@@ -101,13 +109,14 @@ final class BattleInputController extends InputAdapter {
         if (button != Input.Buttons.LEFT || !pointers.remove(pointer)) return false;
         if (pointer == activePointer && !cancelled && insideViewport(screenX, screenY)) {
             Position point = position(screenX, screenY);
-            if (sliderGesture && playing()) {
-                Base selected = session.getSelectedBase();
-                if (selected != null && selected.getGarrison() > 0) {
-                    HudLayout.Area area = HudLayout.amountSlider(viewport.getWorldWidth());
-                    // Releasing outside the slider cancels; no board dispatch is possible.
-                    if (area.expanded(12, 12).contains((float)point.x(), (float)point.y())) {
-                        session.setSelectedSendSize(HudLayout.sliderUnits(area, (float)point.x(), selected.getGarrison()));
+            if (menuGesture && playing()) {
+                if (origin != null && origin.distanceTo(point) <= DispatchGesture.DRAG_SLOP) {
+                    if (HudLayout.pause(viewport.getWorldWidth()).contains((float)point.x(), (float)point.y())) {
+                        shareMenu.reset();
+                        session.pause();
+                    } else {
+                        DispatchShare picked = shareMenu.tap((float)point.x(), (float)point.y(), viewport.getWorldWidth());
+                        if (picked != null) session.setShare(picked);
                     }
                 }
             } else if (gesture != null) {
@@ -150,13 +159,18 @@ final class BattleInputController extends InputAdapter {
             else if (HudLayout.RESTART.contains(x, y)) restart.run();
             return;
         }
-        if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) session.pause();
+        if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {
+            shareMenu.reset();
+            session.pause();
+        }
     }
 
     @Override
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
+            boolean menuWasOpen = shareMenu.isOpen();
             resetGesture();
+            if (menuWasOpen) return true;
             if (session.getSelectedBase() != null) cancel();
             else if (session.isPaused()) session.resume();
             else session.pause();
@@ -167,17 +181,19 @@ final class BattleInputController extends InputAdapter {
             return true;
         }
         if (!playing()) return false;
-        // Optional desktop shortcuts; no permanent proportion buttons on mobile.
+        // Optional desktop shortcuts; one collapsed percentage button on mobile.
         return switch (keycode) {
             case Input.Keys.NUM_1, Input.Keys.NUMPAD_1 -> { session.setShare(DispatchShare.QUARTER); yield true; }
             case Input.Keys.NUM_2, Input.Keys.NUMPAD_2 -> { session.setShare(DispatchShare.HALF); yield true; }
-            case Input.Keys.NUM_3, Input.Keys.NUMPAD_3 -> { session.setShare(DispatchShare.ALL); yield true; }
+            case Input.Keys.NUM_3, Input.Keys.NUMPAD_3 -> { session.setShare(DispatchShare.THREE_QUARTERS); yield true; }
+            case Input.Keys.NUM_4, Input.Keys.NUMPAD_4 -> { session.setShare(DispatchShare.ALL); yield true; }
             default -> false;
         };
     }
 
     private void cancel() {
         if (!playing()) return;
+        shareMenu.close();
         session.cancelSelection();
         actionFeedback.accept(BattleSession.Action.CANCELLED);
     }

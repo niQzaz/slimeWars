@@ -13,6 +13,8 @@ public final class Base {
     private int garrison;
     private double productionProgress;
     private BaseLevel level;
+    private long arrivalSerial;
+    private Faction lastArrivalFaction;
 
     public Base(int id, Position position, Faction owner, int garrison) {
         this(id, position, owner, garrison, DEFAULT_PRODUCTION_RATE);
@@ -40,6 +42,14 @@ public final class Base {
             : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier());
     }
     public double getProductionProgress() { return productionProgress; }
+    public long getArrivalSerial() { return arrivalSerial; }
+    public Faction getLastArrivalFaction() { return lastArrivalFaction; }
+
+    /** Read-only presentation cue for a resolved wave; never changes combat strength. */
+    public void recordArrival(Faction faction) {
+        lastArrivalFaction = Objects.requireNonNull(faction, "faction");
+        arrivalSerial++;
+    }
 
     /** At the representational limit, additional units are discarded rather than overflowing. */
     public void addUnits(int units) {
