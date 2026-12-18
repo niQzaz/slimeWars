@@ -1,4 +1,4 @@
-"""Regenerate the bundled ASCII bitmap atlas from DejaVu Sans (requires Pillow).
+"""Regenerate the bundled Latin and Cyrillic bitmap atlas from DejaVu Sans (requires Pillow).
 See game/src/main/resources/ui/FONT-LICENSE.txt. No generation is needed at build time.
 """
 from pathlib import Path
@@ -12,12 +12,12 @@ out = Path("game/src/main/resources/ui")
 out.mkdir(parents=True, exist_ok=True)
 font = ImageFont.truetype(args.font, 40)
 ascent, descent = font.getmetrics()
-width, height = 512, 512
+width, height = 512, 1024
 atlas = Image.new("RGBA", (width, height), (255, 255, 255, 0))
 draw = ImageDraw.Draw(atlas)
 x, y, row_height = 2, 2, 0
 chars = []
-for number in range(32, 127):
+for number in list(range(32, 127)) + list(range(0x410, 0x450)) + [0x401, 0x451, 0x2605, 0x2606, 0x2264]:
     char = chr(number)
     left, top, right, bottom = font.getbbox(char, anchor="ls")
     w, h = right-left, bottom-top

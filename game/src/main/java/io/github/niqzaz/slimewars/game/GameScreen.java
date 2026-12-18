@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.ai.EnemyAi;
+import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
 import io.github.niqzaz.slimewars.match.MatchState;
@@ -20,6 +21,7 @@ public final class GameScreen extends ScreenAdapter {
     private final BattleFx fx=new BattleFx();
     private final SlimeWarsGame game;
     private final CampaignController campaign;
+    private final Difficulty difficulty;
     private final CampaignLevel level; // null = unchanged skirmish
     private boolean livingTrails = true;
     private BattleSession session;
@@ -35,7 +37,8 @@ public final class GameScreen extends ScreenAdapter {
         this.game=game;
         this.campaign=campaign;
         this.level=level;
-        renderer=new WorldRenderer(game.art());
+        this.difficulty=game.settings().difficulty();
+        renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty);
         session=newMatch();
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
@@ -76,7 +79,7 @@ public final class GameScreen extends ScreenAdapter {
         if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             resultRecorded=true;
-            if(level!=null) campaign.recordResult(level,session);
+            if(level!=null) campaign.recordResult(level,difficulty,session);
         }
         game.audio().play(cue);
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
@@ -135,8 +138,8 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
-        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(EnemyAi.Settings.standard()))
-            :level.newSession();
+        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
+            :level.newSession(difficulty);
     }
 
     private void restartWithOtherRules() {

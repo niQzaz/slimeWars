@@ -9,6 +9,7 @@ import com.badlogic.gdx.utils.IntSet;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.campaign.*;
+import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.model.Faction;
 
 import java.util.Locale;
@@ -28,9 +29,10 @@ final class MenuScreen extends ScreenAdapter {
     private final GlyphLayout glyph=new GlyphLayout();
     private final MenuInput input=new MenuInput();
     private MenuLayout.Page page;
+    private int levelPage;
     private int leftInset,rightInset,topInset,bottomInset;
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
-        this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();
+        this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
 
@@ -69,9 +71,9 @@ final class MenuScreen extends ScreenAdapter {
             case SETTINGS->settingsText();
         }
         if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
-            text(campaign.warning(),MenuLayout.contentLeft(viewport.getWorldWidth())+284,72,21,CORAL);
+            centerFit(t(campaign.warning()),550,119,19,900,CORAL);
         else if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.HOME)
-            text(campaign.warning(),562,81,18,CORAL);
+            fit(t(campaign.warning()),562,81,18,465,CORAL);
         batch.end();
     }
     private void homeShapes(CampaignProgress progress) {
@@ -90,22 +92,23 @@ final class MenuScreen extends ScreenAdapter {
         text("SLIME",65,649,64,WHITE);
         glyph.setText(font,"SLIME");
         text("WARS",65+glyph.width,649,64,MINT);
-        text("Capture. Connect. Conquer.",65,492,28,MINT);
-        text("Offline colony strategy",65,448,25,MUTED);
-        center(progress.completedCount()==0?"Start campaign":progress.completedCount()==CampaignLevel.values().length?"Replay final mission":"Continue campaign",
-            MenuLayout.CONTINUE.centerX(),MenuLayout.CONTINUE.centerY(),34,INK);
-        center("Choose level",MenuLayout.LEVELS.centerX(),MenuLayout.LEVELS.centerY(),31,WHITE);
-        center("Skirmish",MenuLayout.SKIRMISH.centerX(),MenuLayout.SKIRMISH.centerY(),31,WHITE);
-        center("Settings",MenuLayout.SETTINGS.centerX(),MenuLayout.SETTINGS.centerY(),26,WHITE);
-        text(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION",578,325,20,MINT);
-        center(progress.continueLevel().difficulty(),952,315,20,MUTED);
-        text(progress.continueLevel().title(),578,294,39,WHITE);
-        text(progress.continueLevel().description(),578,245,21,MUTED);
-        text(progress.completedCount()+" / "+CampaignLevel.values().length+" missions cleared",578,199,25,WHITE);
-        text("Best times saved on this device",578,131,21,MUTED);
+        fit(t("Capture. Connect. Conquer."),65,492,28,435,MINT);
+        text(t("Offline colony strategy"),65,448,25,MUTED);
+        centerFit(t(progress.completedCount()==0?"Start campaign":progress.completedCount()==CampaignLevel.values().length?"Replay final mission":"Continue campaign"),
+            MenuLayout.CONTINUE.centerX(),MenuLayout.CONTINUE.centerY(),34,410,INK);
+        center(t("Choose level"),MenuLayout.LEVELS.centerX(),MenuLayout.LEVELS.centerY(),31,WHITE);
+        centerFit(t("Skirmish")+" / "+ui().difficulty(game.settings().difficulty()),MenuLayout.SKIRMISH.centerX(),MenuLayout.SKIRMISH.centerY(),31,405,WHITE);
+        center(t("Settings"),MenuLayout.SETTINGS.centerX(),MenuLayout.SETTINGS.centerY(),26,WHITE);
+        fit(t(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION"),578,325,20,280,MINT);
+        centerFit(progress.continueLevel().isTutorial()?t("TRAINING"):ui().difficulty(game.settings().difficulty()),952,315,19,135,MUTED);
+        fit(t(progress.continueLevel().title()),578,294,39,429,WHITE);
+        fit(t(progress.continueLevel().description()),578,245,21,429,MUTED);
+        text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),578,199,25,WHITE);
+        fit(t("Best times saved on this device"),578,131,21,429,MUTED);
     }
     private void levelShapes(CampaignProgress progress) {
         for(CampaignLevel level:CampaignLevel.values()) {
+            if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());
             boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
             panel(a.x(),a.y(),a.width(),a.height(),cleared?MINT:unlocked?BORDER:BOARD);
@@ -114,37 +117,59 @@ final class MenuScreen extends ScreenAdapter {
             HudLayout.Area status=new HudLayout.Area(a.x()+12,a.y()+13,a.width()-24,78);
             button(status,unlocked?MINT:BORDER,unlocked);
             if(!unlocked) {
-                float cx=a.centerX()-53,cy=a.y()+52;
+                float cx=a.x()+27,cy=a.y()+52;
                 shapes.setColor(MUTED);shapes.rect(cx-9,cy-9,18,14);
                 shapes.rect(cx-7,cy+4,3,9);shapes.rect(cx+4,cy+4,3,9);
                 shapes.rect(cx-7,cy+10,14,3);
             }
         }
-        button(MenuLayout.back(viewport.getWorldWidth()),BORDER,false);
+        float width=viewport.getWorldWidth();
+        button(MenuLayout.back(width),BORDER,false);
+        if(levelPage>0)button(MenuLayout.previous(width),BORDER,false);
+        if(levelPage<MenuLayout.pageCount()-1)button(MenuLayout.next(width),BORDER,false);
+        for(Difficulty d:Difficulty.values())button(MenuLayout.difficulty(d,width),
+            game.settings().difficulty()==d?MINT:BORDER,game.settings().difficulty()==d);
     }
     private void levelText(CampaignProgress progress) {
         float left=MenuLayout.contentLeft(viewport.getWorldWidth());
-        text("Campaign",left+45,668,52,WHITE);
-        text(progress.completedCount()+" of "+CampaignLevel.values().length+" missions cleared",left+46,608,27,MUTED);
+        text(t("Campaign"),left+45,668,52,WHITE);
+        text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),left+46,608,27,MUTED);
+        float width=viewport.getWorldWidth();
+        text(t("Difficulty"),MenuLayout.difficulty(Difficulty.EASY,width).x(),682,19,MUTED);
+        for(Difficulty d:Difficulty.values()){
+            HudLayout.Area a=MenuLayout.difficulty(d,width);
+            centerFit(ui().difficulty(d),a.centerX(),a.centerY(),23,a.width()-12,game.settings().difficulty()==d?INK:WHITE);
+        }
         for(CampaignLevel level:CampaignLevel.values()) {
+            if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());float mid=a.centerX();
             boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
             text(String.format(Locale.ROOT,"%02d",level.ordinal()+1),a.x()+15,a.y()+390,28,unlocked?MINT:MUTED);
-            center(level.title(),mid,a.y()+342,28,unlocked?WHITE:MUTED);
-            center(level.difficulty(),mid,a.y()+303,20,unlocked?MINT:MUTED);
-            String small=cleared?"Best  "+formatTime(progress.bestTicks(level)):unlocked?"Ready to play":"Win previous level";
-            center(small,mid,a.y()+106,20,MUTED);
-            center(cleared?"Replay":unlocked?"Play":"Locked",unlocked?mid:mid+12,a.y()+52,unlocked?27:23,unlocked?INK:MUTED);
+            centerFit(t(level.title()),mid,a.y()+342,28,a.width()-20,unlocked?WHITE:MUTED);
+            centerFit(t(level.difficulty()),mid,a.y()+303,20,a.width()-20,unlocked?MINT:MUTED);
+            Long best=progress.bestTicks(level,game.settings().difficulty());
+            int stars=progress.stars(level,game.settings().difficulty());
+            String small=best!=null?UiText.stars(stars)+"  "+preciseTime(best)
+                :unlocked?"3★ ≤ "+formatTime(level.goldSeconds()*20L):t("Win previous level");
+            centerFit(small,mid,a.y()+106,20,a.width()-18,best!=null?MINT:MUTED);
+            centerFit(t(cleared?"Replay":unlocked?"Play":"Locked"),unlocked?mid:mid+9,a.y()+52,unlocked?27:23,a.width()-56,unlocked?INK:MUTED);
         }
         HudLayout.Area back=MenuLayout.back(viewport.getWorldWidth());
-        center("Back",back.centerX(),back.centerY(),28,WHITE);
+        center(t("Home"),back.centerX(),back.centerY(),28,WHITE);
+        if(levelPage>0)centerFit(t("Previous"),MenuLayout.previous(width).centerX(),72,25,145,WHITE);
+        if(levelPage<MenuLayout.pageCount()-1)centerFit(t("Next"),MenuLayout.next(width).centerX(),72,25,145,WHITE);
+        center((levelPage+1)+" / "+MenuLayout.pageCount(),550,72,25,MUTED);
     }
     static String formatTime(long ticks) {
         long seconds=ticks/20;
         return String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
     }
+    static String preciseTime(long ticks) {
+        return formatTime(ticks)+String.format(Locale.ROOT,".%02d",(ticks%20)*5);
+    }
     private void levelArt(){
         for(CampaignLevel level:CampaignLevel.values()){
+            if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());
             float x=a.x()+15,y=a.y()+129,w=a.width()-30,h=147;
             art.floor(batch,x,y,w,h);
@@ -160,27 +185,32 @@ final class MenuScreen extends ScreenAdapter {
         settingsRow(MenuLayout.MUSIC,options.music());
         settingsRow(MenuLayout.EFFECTS,options.effects());
         settingsRow(MenuLayout.MOTION,options.reducedMotion());
+        settingsRow(MenuLayout.LANGUAGE,true);
         button(MenuLayout.BACK,BORDER,false);
     }
     private void settingsRow(HudLayout.Area a,boolean on){
         panel(a.x(),a.y(),a.width(),a.height(),BORDER);
         panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,PANEL);
-        panel(a.x()+a.width()-160,a.y()+17,136,60,on?MINT:BOARD);
+        panel(a.x()+a.width()-160,a.y()+13,136,60,on?MINT:BOARD);
     }
     private void settingsText(){
-        text("Settings",65,659,52,WHITE);
-        text("Sound and animation",65,605,27,MUTED);
+        text(t("Settings"),65,659,52,WHITE);
+        text(t("Sound, motion and language"),65,605,27,MUTED);
         PresentationSettings options=game.settings();
         settingsRowText(MenuLayout.MUSIC,"Music","Ambient Gel Garden soundtrack",options.music());
         settingsRowText(MenuLayout.EFFECTS,"Sound effects","Dispatch, impact, capture and victory cues",options.effects());
         settingsRowText(MenuLayout.MOTION,"Reduced motion","Less bounce and particles; instant share menu",options.reducedMotion());
-        center("Back",MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
-        if(!game.settingsWarning().isEmpty())text(game.settingsWarning(),285,80,22,CORAL);
+        settingsRowText(MenuLayout.LANGUAGE,"Language","Interface language",true,options.language()==UiText.RU?"RU":"EN");
+        center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
+        if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,80,22,740,CORAL);
     }
     private void settingsRowText(HudLayout.Area a,String title,String description,boolean on){
-        text(title,a.x()+25,a.y()+80,30,WHITE);
-        text(description,a.x()+25,a.y()+37,22,MUTED);
-        center(on?"ON":"OFF",a.x()+a.width()-92,a.centerY(),28,on?INK:WHITE);
+        settingsRowText(a,title,description,on,t(on?"ON":"OFF"));
+    }
+    private void settingsRowText(HudLayout.Area a,String title,String description,boolean on,String value){
+        text(t(title),a.x()+25,a.y()+72,30,WHITE);
+        fit(t(description),a.x()+25,a.y()+32,22,a.width()-210,MUTED);
+        center(value,a.x()+a.width()-92,a.centerY(),28,on?INK:WHITE);
     }
     private void button(HudLayout.Area a,Color color,boolean filled) {
         panel(a.x(),a.y()-3,a.width(),a.height(),INK);
@@ -194,6 +224,14 @@ final class MenuScreen extends ScreenAdapter {
         shapes.circle(x+r,y+r,r,20);shapes.circle(x+w-r,y+r,r,20);
         shapes.circle(x+r,y+h-r,r,20);shapes.circle(x+w-r,y+h-r,r,20);
     }
+    private UiText ui(){return game.settings().language();}
+    private String t(String english){return ui().t(english);}
+    private float fitted(String s,float size,float width){
+        font.getData().setScale(size/40);glyph.setText(font,s);
+        return glyph.width>width?size*width/glyph.width:size;
+    }
+    private void fit(String s,float x,float y,float size,float width,Color color){text(s,x,y,fitted(s,size,width),color);}
+    private void centerFit(String s,float x,float y,float size,float width,Color color){center(s,x,y,fitted(s,size,width),color);}
     private void text(String s,float x,float top,float size,Color color) {
         font.getData().setScale(size/40);font.setColor(color);font.draw(batch,s,x,top);
     }
@@ -206,11 +244,15 @@ final class MenuScreen extends ScreenAdapter {
         switch(choice.action()) {
             case CONTINUE,LEVEL -> game.openBattle(choice.level());
             case SKIRMISH -> game.openBattle(null);
-            case LEVELS -> page=MenuLayout.Page.LEVELS;
+            case LEVELS -> {page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());}
             case SETTINGS -> page=MenuLayout.Page.SETTINGS;
             case MUSIC -> game.changeSettings(game.settings().toggleMusic());
             case EFFECTS -> game.changeSettings(game.settings().toggleEffects());
             case MOTION -> game.changeSettings(game.settings().toggleMotion());
+            case LANGUAGE -> game.changeSettings(game.settings().toggleLanguage());
+            case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
+            case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
+            case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);
             case BACK -> page=MenuLayout.Page.HOME;
             case NONE -> {}
         }
@@ -247,8 +289,8 @@ final class MenuScreen extends ScreenAdapter {
             if(button!=Input.Buttons.LEFT||!touches.remove(pointer))return false;
             if(pointer==active&&!cancelled&&inside(x,y)){
                 unproject(x,y);
-                MenuLayout.Choice a=MenuLayout.pick(page,origin.x,origin.y,campaign.progress(),viewport.getWorldWidth());
-                MenuLayout.Choice b=MenuLayout.pick(page,point.x,point.y,campaign.progress(),viewport.getWorldWidth());
+                MenuLayout.Choice a=MenuLayout.pick(page,origin.x,origin.y,campaign.progress(),viewport.getWorldWidth(),levelPage);
+                MenuLayout.Choice b=MenuLayout.pick(page,point.x,point.y,campaign.progress(),viewport.getWorldWidth(),levelPage);
                 if(origin.dst(point)<=22&&a.equals(b))choose(b);
             }
             if(touches.size==0)reset();return true;

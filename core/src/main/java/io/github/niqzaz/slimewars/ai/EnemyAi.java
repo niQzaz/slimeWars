@@ -13,7 +13,10 @@ import java.util.Objects;
  * no extra production, hidden bonuses, frame-time dependence, or random cheating.
  */
 public final class EnemyAi {
-    public record Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin) {
+    public record Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin, boolean tactical) {
+        public Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin) {
+            this(initialDelayTicks, decisionIntervalTicks, reserve, captureMargin, false);
+        }
         public Settings {
             if (initialDelayTicks < 0 || decisionIntervalTicks <= 0 || reserve < 0 || captureMargin <= 0) {
                 throw new IllegalArgumentException("Invalid AI settings");
@@ -83,11 +86,18 @@ public final class EnemyAi {
             int available = available(world, source);
             if (available < settings.captureMargin()) continue;
             for (Base target : world.getBases()) {
-                if (target.getOwner() == Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
+                if (target.getOwner() == Faction.ENEMY) continue;
+                boolean incoming = hasEnemyArmyHeadingTo(world, target);
+                if (incoming && !settings.tactical()) continue;
                 double eta = travelTime(world, source, target);
                 // Estimate production during travel and visible friendly reinforcements.
                 // Iterate a conservative estimate until the number of waves fits its own arrival horizon.
                 double required = settings.captureMargin() + (double)target.getGarrison();
+                // Tactical mode can support an existing order when visible defenders
+                // have grown or received reinforcements. Credit only waves arriving
+                // by the new order's horizon; never count a distant army as already there.
+                if (incoming) required = Math.max(1, required - incomingWithin(world,target,eta));
+                boolean needed = true;
                 for (int attempt = 0; attempt <= Army.MAX_WAVES && required <= available; attempt++) {
                     double tailEta = eta + (Army.waveCountFor((int)required) - 1) * Army.WAVE_INTERVAL_SECONDS;
                     double defenders = target.getGarrison();
@@ -99,16 +109,22 @@ public final class EnemyAi {
                             defenders += army.getUnitsArrivingWithin(tailEta);
                         }
                     }
-                    double next = Math.ceil(defenders) + settings.captureMargin();
+                    double next = Math.ceil(defenders) + settings.captureMargin()
+                        - (incoming ? incomingWithin(world,target,tailEta) : 0);
+                    if (next <= 0) { needed = false; break; }
                     if (next <= required) break;
                     required = next;
                 }
-                if (!Double.isFinite(required) || required > available) continue;
+                if (!needed || !Double.isFinite(required) || required > available) continue;
                 int units = (int) required;
                 // Cheap nearby neutral territory is attractive, but a feasible attack on a
                 // player base also removes production. Stable ties use ascending base IDs.
                 double strategicValue = target.getOwner() == Faction.PLAYER ? 125 : 95;
                 double score = strategicValue - units * 1.6 - eta * 7.0;
+                if (settings.tactical()) {
+                    // High-output colonies and affordable focused attacks are valuable.
+                    score += 12 * target.getProductionRate() + (incoming ? 18 : 0);
+                }
                 best = better(best, new Order(source.getId(), target.getId(), units, score));
             }
         }
@@ -158,6 +174,15 @@ public final class EnemyAi {
             }
         }
         return new Threat(attackers, reinforcements, first);
+    }
+
+    private static long incomingWithin(GameWorld world, Base target, double seconds) {
+        long count = 0;
+        for (Army army : world.getArmies()) {
+            if (army.getOwner()==Faction.ENEMY && army.getTargetBaseId()==target.getId())
+                count += army.getUnitsArrivingWithin(seconds);
+        }
+        return count;
     }
 
     private static boolean hasEnemyArmyHeadingTo(GameWorld world, Base target) {

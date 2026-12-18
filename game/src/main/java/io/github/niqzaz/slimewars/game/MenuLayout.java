@@ -1,33 +1,45 @@
 package io.github.niqzaz.slimewars.game;
 
+import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.campaign.*;
 import java.util.Objects;
 
-/** Drawing and action hit areas share one coordinate system. */
+/** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
     enum Page { HOME, LEVELS, SETTINGS }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION }
-    record Choice(Action action, CampaignLevel level) {}
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, PREVIOUS, NEXT, DIFFICULTY }
+    record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
+        Choice(Action action,CampaignLevel level){this(action,level,null);}
+    }
+    static final int CARDS_PER_PAGE=4;
     static final HudLayout.Area CONTINUE=new HudLayout.Area(65,305,435,86);
     static final HudLayout.Area LEVELS=new HudLayout.Area(65,201,435,86);
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(65,97,435,86);
     static final HudLayout.Area SETTINGS=new HudLayout.Area(65,20,435,60);
-    static final HudLayout.Area MUSIC=new HudLayout.Area(65,445,970,94);
-    static final HudLayout.Area EFFECTS=new HudLayout.Area(65,326,970,94);
-    static final HudLayout.Area MOTION=new HudLayout.Area(65,207,970,94);
+    static final HudLayout.Area MUSIC=new HudLayout.Area(65,470,970,86);
+    static final HudLayout.Area EFFECTS=new HudLayout.Area(65,370,970,86);
+    static final HudLayout.Area MOTION=new HudLayout.Area(65,270,970,86);
+    static final HudLayout.Area LANGUAGE=new HudLayout.Area(65,170,970,86);
     static final HudLayout.Area BACK=new HudLayout.Area(48,34,205,76);
+    static int pageCount(){return (CampaignLevel.values().length+CARDS_PER_PAGE-1)/CARDS_PER_PAGE;}
+    static int pageOf(CampaignLevel level){return level.ordinal()/CARDS_PER_PAGE;}
     static float contentWidth(float worldWidth){return Math.min(1400,Math.max(1100,worldWidth));}
     static float contentLeft(float worldWidth){return (1100-contentWidth(worldWidth))/2;}
     static HudLayout.Area back(float worldWidth){return new HudLayout.Area(contentLeft(worldWidth)+48,34,205,76);}
+    static HudLayout.Area previous(float worldWidth){return new HudLayout.Area(340,34,158,76);}
+    static HudLayout.Area next(float worldWidth){return new HudLayout.Area(602,34,158,76);}
+    static HudLayout.Area difficulty(Difficulty d,float worldWidth){
+        float right=contentLeft(worldWidth)+contentWidth(worldWidth)-45;
+        return new HudLayout.Area(right-468+d.ordinal()*158,582,152,68);
+    }
     static HudLayout.Area card(CampaignLevel level) {return card(level,1100);}
     static HudLayout.Area card(CampaignLevel level,float worldWidth) {
-        float width=(contentWidth(worldWidth)-90-54)/4;
-        return new HudLayout.Area(contentLeft(worldWidth)+45+level.ordinal()*(width+18),141,width,408);
+        float width=(contentWidth(worldWidth)-90-54)/CARDS_PER_PAGE;
+        return new HudLayout.Area(contentLeft(worldWidth)+45+(level.ordinal()%CARDS_PER_PAGE)*(width+18),141,width,408);
     }
-    static Choice pick(Page page,float x,float y,CampaignProgress progress) {
-        return pick(page,x,y,progress,1100);
-    }
-    static Choice pick(Page page,float x,float y,CampaignProgress progress,float worldWidth) {
+    static Choice pick(Page page,float x,float y,CampaignProgress progress) {return pick(page,x,y,progress,1100);}
+    static Choice pick(Page page,float x,float y,CampaignProgress progress,float width){return pick(page,x,y,progress,width,0);}
+    static Choice pick(Page page,float x,float y,CampaignProgress progress,float width,int levelPage) {
         Objects.requireNonNull(progress);
         if(page==Page.HOME) {
             if(CONTINUE.contains(x,y))return new Choice(Action.CONTINUE,progress.continueLevel());
@@ -39,9 +51,13 @@ final class MenuLayout {
             if(MUSIC.contains(x,y))return new Choice(Action.MUSIC,null);
             if(EFFECTS.contains(x,y))return new Choice(Action.EFFECTS,null);
             if(MOTION.contains(x,y))return new Choice(Action.MOTION,null);
+            if(LANGUAGE.contains(x,y))return new Choice(Action.LANGUAGE,null);
         } else {
-            if(back(worldWidth).contains(x,y))return new Choice(Action.BACK,null);
-            for(CampaignLevel l:CampaignLevel.values()) if(card(l,worldWidth).contains(x,y)&&progress.unlocked(l))
+            if(back(width).contains(x,y))return new Choice(Action.BACK,null);
+            if(levelPage>0&&previous(width).contains(x,y))return new Choice(Action.PREVIOUS,null);
+            if(levelPage<pageCount()-1&&next(width).contains(x,y))return new Choice(Action.NEXT,null);
+            for(Difficulty d:Difficulty.values())if(difficulty(d,width).contains(x,y))return new Choice(Action.DIFFICULTY,null,d);
+            for(CampaignLevel l:CampaignLevel.values()) if(pageOf(l)==levelPage&&card(l,width).contains(x,y)&&progress.unlocked(l))
                 return new Choice(Action.LEVEL,l);
         }
         return new Choice(Action.NONE,null);

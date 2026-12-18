@@ -110,6 +110,49 @@ class EnemyAiTest {
         assertEquals(BattleSession.Action.SELECTED, session.clickAt(justOutside, 55));
     }
 
+    @Test void difficultyTunesCadenceAndTacticsNotTroops(){
+        var standard=EnemyAi.Settings.standard();
+        var easy=Difficulty.EASY.tune(standard);
+        var hard=Difficulty.HARD.tune(standard);
+        assertTrue(easy.initialDelayTicks()>standard.initialDelayTicks());
+        assertTrue(easy.decisionIntervalTicks()>standard.decisionIntervalTicks());
+        assertEquals(standard,Difficulty.NORMAL.tune(standard));
+        assertTrue(hard.initialDelayTicks()<standard.initialDelayTicks());
+        assertTrue(hard.decisionIntervalTicks()<standard.decisionIntervalTicks());
+        assertTrue(hard.tactical());assertFalse(easy.tactical());
+    }
+    @Test void tacticalAiCanSupportAnInsufficientVisibleAttackButNotSpamASufficientOne(){
+        GameWorld world=new GameWorld();
+        add(world,1,0,Faction.ENEMY,50);
+        add(world,2,150,Faction.ENEMY,15);
+        add(world,3,300,Faction.PLAYER,25);
+        new SendArmyCommand(Faction.ENEMY,2,3,15).execute(world);
+        GameWorld classic=new GameWorld();
+        add(classic,1,0,Faction.ENEMY,50);add(classic,2,150,Faction.ENEMY,15);add(classic,3,300,Faction.PLAYER,25);
+        new SendArmyCommand(Faction.ENEMY,2,3,15).execute(classic);
+        Army basic=ai().update(classic,0);
+        assertTrue(basic==null||basic.getTargetBaseId()!=3); // classic may consolidate
+        EnemyAi tactical=new EnemyAi(new EnemyAi.Settings(0,40,8,2,true));
+        Army support=tactical.update(world,0);
+        assertNotNull(support);assertEquals(3,support.getTargetBaseId());
+        assertEquals(12,support.getSize());assertEquals(38,world.getBase(1).getGarrison());
+        assertNull(tactical.update(world,1)); // same decision interval
+
+        GameWorld sufficient=new GameWorld();
+        add(sufficient,1,0,Faction.ENEMY,50);
+        add(sufficient,2,150,Faction.ENEMY,40);
+        add(sufficient,3,300,Faction.PLAYER,25);
+        new SendArmyCommand(Faction.ENEMY,2,3,40).execute(sufficient);
+        Army extra=new EnemyAi(new EnemyAi.Settings(0,40,8,2,true)).update(sufficient,0);
+        assertTrue(extra==null||extra.getTargetBaseId()!=3);
+    }
+    @Test void tacticalModeRemainsDeterministicAcrossFrameSizes(){
+        var level=io.github.niqzaz.slimewars.campaign.CampaignLevel.HEART_OF_GEL;
+        BattleSession a=level.newSession(Difficulty.HARD),b=level.newSession(Difficulty.HARD);
+        a.update(20);
+        for(int i=0;i<1200;i++)b.update(1.0/60.0);
+        assertEquals(a.getTick(),b.getTick());assertEquals(snapshot(a),snapshot(b));
+    }
     private void add(GameWorld world, int id, double x, Faction owner, int garrison) {
         world.addBase(new Base(id, new Position(x, 0), owner, garrison, 0));
     }

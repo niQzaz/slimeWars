@@ -1,6 +1,7 @@
 package io.github.niqzaz.slimewars.campaign;
 
 import io.github.niqzaz.slimewars.match.*;
+import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.model.*;
 import org.junit.jupiter.api.Test;
 import java.util.HashSet;
@@ -39,30 +40,32 @@ final class CampaignTest {
     @Test void allMissionsClearedRemainReplayable(){
         CampaignProgress p=new CampaignProgress();
         for(CampaignLevel l:CampaignLevel.values())p=p.recordVictory(l,300);
-        assertEquals(4,p.completedCount());assertEquals(CampaignLevel.BLOOM_BASIN,p.continueLevel());
+        assertEquals(8,p.completedCount());assertEquals(CampaignLevel.HEART_OF_GEL,p.continueLevel());
         for(CampaignLevel l:CampaignLevel.values())assertTrue(p.unlocked(l));
     }
     @Test void versionedRoundTripPreservesStableIdsAndBestTimes(){
         CampaignProgress p=new CampaignProgress().recordVictory(FIRST,211).recordVictory(SECOND,530);
         String encoded=ProgressCodec.encode(p);
-        assertEquals("v1|first-contact:211|crossroads:530",encoded);
+        assertEquals("v2|first-contact:normal:211|crossroads:normal:530",encoded);
         ProgressCodec.Load result=ProgressCodec.decode(encoded);
         assertEquals(ProgressCodec.Status.READY,result.status());
         assertEquals(encoded,ProgressCodec.encode(result.progress()));
     }
     @Test void malformedOrNonContiguousSavesDoNotGrantProgress(){
         for(String invalid:new String[]{"v1|", "v1|first-contact:-1", "v1|first-contact:0", "v1|crossroads:100",
-            "v1|first-contact:5|first-contact:9", "v1|unknown:5","v1|first-contact:999999999999999999999","junk"}) {
+            "v1|first-contact:5|first-contact:9", "v1|unknown:5","v1|first-contact:999999999999999999999","junk",
+            "v2|first-contact:easy:100", "v2|first-contact:normal:0", "v2|crossroads:easy:100",
+            "v2|first-contact:normal:100|crossroads:unknown:500", "v2|first-contact:normal:100|first-contact:normal:200"}) {
             ProgressCodec.Load load=ProgressCodec.decode(invalid);
             assertEquals(ProgressCodec.Status.CORRUPT,load.status(),invalid);
             assertEquals(0,load.progress().completedCount());
         }
     }
     @Test void futureVersionPreservedEvenAfterVictory(){
-        Memory store=new Memory();store.data="v2|new-format";
+        Memory store=new Memory();store.data="v3|new-format";
         CampaignController c=new CampaignController(store);
         c.recordResult(FIRST,wonTutorial());
-        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v2|new-format",store.data);
+        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v3|new-format",store.data);
         assertFalse(c.warning().isEmpty());
     }
     @Test void victoryPersistsAndReloadOpensNextNotThird(){
@@ -127,6 +130,60 @@ final class CampaignTest {
         assertTrue(guide.hint(s.getWorld()).detail().contains("renew"));
         s.dispatchFrom(1,2);s.update(6);
         assertTrue(guide.hint(s.getWorld()).title().contains("Ride"));
+    }
+    @Test void v1SaveMigratesAndUnlocksFifthMission(){
+        var load=ProgressCodec.decode("v1|first-contact:211|crossroads:530|split-stream:900|bloom-basin:1200");
+        assertEquals(ProgressCodec.Status.READY,load.status());
+        CampaignProgress p=load.progress();
+        assertEquals(4,p.completedCount());assertEquals(CampaignLevel.LANTERN_RIDGE,p.continueLevel());
+        assertEquals(530L,p.bestTicks(SECOND,Difficulty.NORMAL));
+        assertNull(p.bestTicks(SECOND,Difficulty.HARD));
+        assertTrue(p.unlocked(CampaignLevel.LANTERN_RIDGE));
+        assertFalse(p.unlocked(CampaignLevel.TWIN_DELTA));
+        assertTrue(ProgressCodec.encode(p).startsWith("v2|first-contact:normal:211"));
+    }
+    @Test void recordsIndependentAndAnyDifficultyUnlocks(){
+        CampaignProgress p=new CampaignProgress().recordVictory(FIRST,Difficulty.HARD,300)
+            .recordVictory(SECOND,Difficulty.EASY,800)
+            .recordVictory(SECOND,Difficulty.HARD,1500);
+        assertTrue(p.unlocked(CampaignLevel.SPLIT_STREAM));
+        assertEquals(300L,p.bestTicks(FIRST,Difficulty.EASY)); // tutorial shared
+        assertEquals(800L,p.bestTicks(SECOND,Difficulty.EASY));
+        assertEquals(1500L,p.bestTicks(SECOND,Difficulty.HARD));assertNull(p.bestTicks(SECOND,Difficulty.NORMAL));
+        assertSame(p,p.recordVictory(SECOND,Difficulty.EASY,900));
+        CampaignProgress next=p.recordVictory(SECOND,Difficulty.HARD,1000);
+        assertEquals(800L,next.bestTicks(SECOND,Difficulty.EASY));assertEquals(1000L,next.bestTicks(SECOND,Difficulty.HARD));
+        assertEquals(ProgressCodec.encode(next),ProgressCodec.encode(ProgressCodec.decode(ProgressCodec.encode(next)).progress()));
+    }
+    @Test void starsDependOnExactActiveTicksAndNeverGateUnlock(){
+        for(CampaignLevel level:CampaignLevel.values()){
+            assertEquals(0,level.stars(0));assertEquals(3,level.stars(level.goldSeconds()*20L));
+            assertEquals(2,level.stars(level.goldSeconds()*20L+1));
+            assertEquals(2,level.stars(level.silverSeconds()*20L));
+            assertEquals(1,level.stars(level.silverSeconds()*20L+1));
+        }
+        CampaignProgress p=new CampaignProgress().recordVictory(FIRST,Difficulty.EASY,20000);
+        assertEquals(1,p.stars(FIRST,Difficulty.NORMAL));assertTrue(p.unlocked(SECOND));
+        assertEquals(0,p.stars(SECOND,Difficulty.NORMAL));
+    }
+    @Test void identicalTutorialAtAllDifficulties(){
+        for(Difficulty d:Difficulty.values()){
+            BattleSession s=FIRST.newSession(d);s.update(30);
+            assertTrue(s.getWorld().getArmies().isEmpty());assertEquals(12,s.getWorld().getBase(3).getGarrison());
+        }
+    }
+    @Test void difficultyNeverChangesMapResourcesOrMovementRules(){
+        for(CampaignLevel level:CampaignLevel.values()){
+            var base=level.newSession().getWorld();
+            for(Difficulty difficulty:Difficulty.values()){
+                var world=level.newSession(difficulty).getWorld();
+                for(Base b:base.getBases()){
+                    Base other=world.getBase(b.getId());
+                    assertEquals(b.getOwner(),other.getOwner());assertEquals(b.getGarrison(),other.getGarrison());
+                    assertEquals(b.getProductionRate(),other.getProductionRate());assertEquals(b.getPosition(),other.getPosition());
+                }
+            }
+        }
     }
     @Test void allMapsAreFreshReadableAndIncreasingDecisionCadence(){
         int previousInterval=Integer.MAX_VALUE;
