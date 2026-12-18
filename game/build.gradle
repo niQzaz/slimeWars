@@ -1,0 +1,21 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+    api "com.badlogicgames.gdx:gdx:${gdxVersion}"
+}
+
+dependencies {
+    testImplementation platform("org.junit:junit-bom:${junitVersion}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+// Media assets are classpath resources on desktop and native Android assets on mobile.
+sourceSets.main.resources.srcDir('src/main/assets')

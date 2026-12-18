@@ -1,0 +1,183 @@
+package io.github.niqzaz.slimewars.game;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import io.github.niqzaz.slimewars.ai.EnemyAi;
+import io.github.niqzaz.slimewars.ai.Difficulty;
+import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.LevelFactory;
+import io.github.niqzaz.slimewars.match.MatchState;
+import io.github.niqzaz.slimewars.campaign.*;
+
+/** A single match screen, with safe-area fit, explicit pause and a fresh opponent on restart. */
+public final class GameScreen extends ScreenAdapter {
+    private final ExtendViewport viewport = new ExtendViewport(LevelFactory.WORLD_WIDTH,
+        LevelFactory.WORLD_HEIGHT, 0, LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
+    private final WorldRenderer renderer;
+    private final BattleFx fx=new BattleFx();
+    private final SlimeWarsGame game;
+    private final CampaignController campaign;
+    private final Difficulty difficulty;
+    private final CampaignLevel level; // null = unchanged skirmish
+    private boolean livingTrails = true;
+    private BattleSession session;
+    private TutorialGuide tutorial;
+    private final BattleInputController input;
+    private boolean resultRecorded;
+    private String feedback = "Drag from a mint base to a target.";
+    private boolean discardNextDelta = true;
+    private boolean wasPaused;
+    private float resultAge;
+    private int safeLeft, safeRight, safeTop, safeBottom;
+
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level) {
+        this.game=game;
+        this.campaign=campaign;
+        this.level=level;
+        this.difficulty=game.settings().difficulty();
+        renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty);
+        session=newMatch();
+        fx.reset(session.getWorld());
+        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        input=new BattleInputController(viewport,session,this::restart,
+            level==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+    }
+
+    private boolean hasNext() {
+        return level!=null && session.getState()==MatchState.VICTORY &&
+            level.next()!=null && campaign.progress().unlocked(level.next());
+    }
+    private void exit() { game.openMenu(level!=null); }
+    private void resultPrimary() { if(hasNext()) game.openBattle(level.next()); else restart(); }
+
+    @Override
+    public void show() {
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        Gdx.input.setCatchKey(Input.Keys.BACK, true);
+        Gdx.input.setInputProcessor(input);
+    }
+
+    @Override
+    public void render(float delta) {
+        // Insets can settle after immersive bars appear/disappear without a resize callback.
+        if (insetsChanged()) resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        boolean hadSelection = session.getSelectedBase() != null;
+        if (!discardNextDelta && !(wasPaused && !session.isPaused())) {
+            // A long OS interruption must not simulate seconds of unseen battle in one render.
+            session.update(Math.min(delta, 0.25f));
+        }
+        discardNextDelta = false;
+        wasPaused = session.isPaused();
+        if (hadSelection && session.getSelectedBase() == null) {
+            feedback = "Source lost. Select another mint base.";
+        }
+        double clock=session.getTick()*.05+session.getRenderOffsetSeconds();
+        SoundCue cue=fx.observe(session.getWorld(),clock);
+        if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
+            cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
+            resultRecorded=true;
+            if(level!=null) campaign.recordResult(level,difficulty,session);
+        }
+        game.audio().play(cue);
+        if(session.getState()!=MatchState.RUNNING)resultAge=Math.min(2,resultAge+Math.max(0,Math.min(delta,.1f)));
+        ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
+        viewport.apply();
+        input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
+        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
+            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),resultAge,game.frameSummary());
+    }
+
+    private boolean insetsChanged() {
+        return safeLeft != Gdx.graphics.getSafeInsetLeft() || safeRight != Gdx.graphics.getSafeInsetRight()
+            || safeTop != Gdx.graphics.getSafeInsetTop() || safeBottom != Gdx.graphics.getSafeInsetBottom();
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        safeLeft = Gdx.graphics.getSafeInsetLeft();
+        safeRight = Gdx.graphics.getSafeInsetRight();
+        safeTop = Gdx.graphics.getSafeInsetTop();
+        safeBottom = Gdx.graphics.getSafeInsetBottom();
+        viewport.update(Math.max(1, width - safeLeft - safeRight),
+            Math.max(1, height - safeTop - safeBottom), true);
+        viewport.setScreenPosition(viewport.getScreenX() + safeLeft, viewport.getScreenY() + safeBottom);
+        // Keep the original map centered; wide phones gain usable space beside it, not stretched bases.
+        viewport.getCamera().position.set(LevelFactory.WORLD_WIDTH / 2f, LevelFactory.WORLD_HEIGHT / 2f, 0);
+        viewport.apply();
+        input.resetGesture();
+    }
+
+    @Override
+    public void pause() {
+        session.pause();
+        input.resetGesture();
+        discardNextDelta = true;
+    }
+
+    @Override
+    public void resume() {
+        // Remain visibly paused until the player taps Resume; never catch up background time.
+        discardNextDelta = true;
+    }
+
+    @Override
+    public void hide() {
+        if (Gdx.input.getInputProcessor() == input) {
+            Gdx.input.setInputProcessor(null);
+            Gdx.input.setCatchKey(Input.Keys.BACK, false);
+        }
+        input.resetGesture();
+    }
+
+    @Override
+    public void dispose() {
+        hide();
+        renderer.dispose();
+    }
+
+    private BattleSession newMatch() {
+        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
+            :level.newSession(difficulty);
+    }
+
+    private void restartWithOtherRules() {
+        livingTrails = !livingTrails;
+        restart();
+    }
+
+    private void restart() {
+        game.resetFrameProbe();
+        session = newMatch();
+        fx.reset(session.getWorld());
+        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        resultRecorded=false;
+        resultAge=0;
+        input.setSession(session);
+        feedback = "Drag from a mint base to a target.";
+        discardNextDelta = true;
+    }
+
+    private void onAction(BattleSession.Action action) {
+        if(tutorial!=null)tutorial.onAction(action);
+        game.audio().play(switch(action){
+            case SELECTED->SoundCue.SELECT;
+            case SENT->SoundCue.DISPATCH;
+            case SENT_BOOSTED->SoundCue.BOOST;
+            default->null;
+        });
+        feedback = switch (action) {
+            case SELECTED -> "Drag or tap a target to send.";
+            case SENT -> "Army dispatched";
+            case SENT_BOOSTED -> "Trail boost: army dispatched";
+            case NO_UNITS -> "Wait for production.";
+            case NOT_OWNED -> "Choose a mint base you own.";
+            case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";
+            case MATCH_OVER -> "Match finished.";
+            case PAUSED -> "Match paused.";
+        };
+    }
+}

@@ -1,0 +1,76 @@
+package io.github.niqzaz.slimewars.game;
+
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.Screen;
+import io.github.niqzaz.slimewars.campaign.*;
+import java.util.function.Supplier;
+
+/** Owns navigation and the one local progression snapshot; old screens are disposed. */
+public final class SlimeWarsGame extends Game {
+    private CampaignController campaign;
+    private boolean transitionPending;
+    private GelArt art;
+    private AudioDirector audio;
+    private PresentationSettings settings=PresentationSettings.DEFAULT;
+    private String settingsWarning="";
+    private final boolean logFrames=Boolean.getBoolean("slimewars.frameProbe");
+    private final FrameProbe frameProbe=new FrameProbe();
+    GelArt art(){return art;}
+    AudioDirector audio(){return audio;}
+    PresentationSettings settings(){return settings;}
+    String settingsWarning(){return settingsWarning;}
+    String frameSummary(){return settings.diagnostics()?frameProbe.summary():"";}
+    void resetFrameProbe(){frameProbe.reset();}
+    void changeSettings(PresentationSettings next){
+        if(settings.diagnostics()!=next.diagnostics())frameProbe.reset();
+        settings=next;
+        audio.apply(next);
+        try{
+            Preferences p=Gdx.app.getPreferences("slimewars-presentation");
+            p.putString("snapshot",next.encode());p.flush();settingsWarning="";
+        }catch(RuntimeException failure){settingsWarning="Settings could not be saved.";}
+    }
+    @Override public void create() {
+        try{settings=PresentationSettings.decode(Gdx.app.getPreferences("slimewars-presentation").getString("snapshot",""));}
+        catch(RuntimeException failure){settingsWarning="Settings unavailable. Defaults loaded.";}
+        art=new GelArt();audio=new AudioDirector();audio.apply(settings);
+        campaign=new CampaignController(new CampaignController.Storage() {
+            private Preferences preferences(){return Gdx.app.getPreferences("slimewars-campaign");}
+            public String read(){return preferences().getString("snapshot","");}
+            public void write(String snapshot){Preferences p=preferences();p.putString("snapshot",snapshot);p.flush();}
+        });
+        setScreen(new MenuScreen(this,campaign,MenuLayout.Page.HOME));
+    }
+    void openBattle(CampaignLevel level) {
+        if(level!=null&&!campaign.progress().unlocked(level))return;
+        navigate(()->new GameScreen(this,campaign,level));
+    }
+    void openMenu(boolean levels) {
+        navigate(()->new MenuScreen(this,campaign,levels?MenuLayout.Page.LEVELS:MenuLayout.Page.HOME));
+    }
+    private void navigate(Supplier<Screen> factory) {
+        if(transitionPending)return;
+        transitionPending=true;
+        Gdx.app.postRunnable(()->{
+            Screen old=getScreen();
+            try {frameProbe.reset();setScreen(factory.get());if(old!=null)old.dispose();}
+            finally {transitionPending=false;}
+        });
+    }
+    @Override public void render(){
+        if(!logFrames&&!settings.diagnostics()){super.render();return;}
+        Screen screen=getScreen();
+        long start=System.nanoTime();
+        super.render();
+        frameProbe.sample(screen,Gdx.graphics.getDeltaTime(),System.nanoTime()-start);
+    }
+    @Override public void pause(){frameProbe.reset();super.pause();if(audio!=null)audio.pause();}
+    @Override public void resume(){frameProbe.reset();super.resume();if(audio!=null)audio.resume();}
+    @Override public void dispose() {
+        if(getScreen()!=null)getScreen().dispose();
+        if(audio!=null)audio.dispose();
+        if(art!=null)art.dispose();
+    }
+}

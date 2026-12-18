@@ -8,26 +8,31 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CombatSystem {
-    /** Arrivals within the same simulation tick are resolved by ascending army ID. */
+    /** Within a tick, resolve by ascending army ID, then ascending wave index. */
     public void update(GameWorld world) {
-        List<Army> arrivals = new ArrayList<>();
+        List<Long> completed = null;
         for (Army army : world.getArmies()) {
-            if (army.hasArrived()) {
-                arrivals.add(army);
+            int units;
+            while ((units = army.takeArrivedWave()) != 0) {
+                Base target = world.getBase(army.getTargetBaseId());
+                // Ownership and garrison are read anew for every arrival.
+                if (target.getOwner() == army.getOwner()) {
+                    target.addUnits(units);
+                } else if (units > target.getGarrison()) {
+                    target.capture(army.getOwner(), units - target.getGarrison());
+                } else {
+                    target.removeUnits(units);
+                }
+                target.recordArrival(army.getOwner());
+            }
+            if (army.isComplete()) {
+                world.completeArmy(army);
+                if (completed == null) completed = new ArrayList<>();
+                completed.add(army.getId());
             }
         }
-        // GameWorld iterates in ID order. Apply each outcome before considering the next.
-        for (Army army : arrivals) {
-            Base target = world.getBase(army.getTargetBaseId());
-            if (target.getOwner() == army.getOwner()) {
-                target.addUnits(army.getSize());
-            } else if (army.getSize() > target.getGarrison()) {
-                target.capture(army.getOwner(), army.getSize() - target.getGarrison());
-            } else {
-                // Equality leaves the owner unchanged with a zero garrison.
-                target.removeUnits(army.getSize());
-            }
-            world.removeArmy(army.getId());
+        if (completed != null) {
+            for (long id : completed) world.removeArmy(id);
         }
     }
 }

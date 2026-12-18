@@ -8,10 +8,14 @@ public final class Base {
 
     private final int id;
     private final Position position;
-    private final double productionRate;
+    private final double baseProductionRate;
     private Faction owner;
     private int garrison;
     private double productionProgress;
+    private BaseLevel level;
+    private long arrivalSerial;
+    private long ownershipRevision;
+    private Faction lastArrivalFaction;
 
     public Base(int id, Position position, Faction owner, int garrison) {
         this(id, position, owner, garrison, DEFAULT_PRODUCTION_RATE);
@@ -25,15 +29,29 @@ public final class Base {
         this.position = Objects.requireNonNull(position, "position");
         this.owner = Objects.requireNonNull(owner, "owner");
         this.garrison = garrison;
-        this.productionRate = productionRate;
+        this.baseProductionRate = productionRate;
+        this.level = owner == Faction.NEUTRAL ? BaseLevel.ONE : BaseLevel.forGarrison(garrison);
     }
 
     public int getId() { return id; }
     public Position getPosition() { return position; }
     public Faction getOwner() { return owner; }
     public int getGarrison() { return garrison; }
-    public double getProductionRate() { return productionRate; }
+    public BaseLevel getLevel() { return level; }
+    public double getProductionRate() {
+        return owner == Faction.NEUTRAL ? 0
+            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier());
+    }
     public double getProductionProgress() { return productionProgress; }
+    public long getArrivalSerial() { return arrivalSerial; }
+    public long getOwnershipRevision() { return ownershipRevision; }
+    public Faction getLastArrivalFaction() { return lastArrivalFaction; }
+
+    /** Read-only presentation cue for a resolved wave; never changes combat strength. */
+    public void recordArrival(Faction faction) {
+        lastArrivalFaction = Objects.requireNonNull(faction, "faction");
+        arrivalSerial++;
+    }
 
     /** At the representational limit, additional units are discarded rather than overflowing. */
     public void addUnits(int units) {
@@ -41,6 +59,11 @@ public final class Base {
             throw new IllegalArgumentException("Cannot add a negative number of units");
         }
         garrison = (int) Math.min(Integer.MAX_VALUE, (long) garrison + units);
+        // Once earned, the level persists while this faction owns the base.
+        if (owner != Faction.NEUTRAL) {
+            BaseLevel earned = BaseLevel.forGarrison(garrison);
+            if (earned.ordinal() > level.ordinal()) level = earned;
+        }
     }
 
     public void removeUnits(int units) {
@@ -57,7 +80,10 @@ public final class Base {
             throw new IllegalArgumentException("Invalid capture");
         }
         owner = newOwner;
+        ownershipRevision++;
         garrison = survivors;
+        // Captured nests restart progression based only on the surviving attackers.
+        level = BaseLevel.forGarrison(survivors);
         productionProgress = 0.0;
     }
 
@@ -66,7 +92,8 @@ public final class Base {
         if (!Double.isFinite(seconds) || seconds < 0) {
             throw new IllegalArgumentException("Invalid production time");
         }
-        if (owner == Faction.NEUTRAL || productionRate == 0) {
+        double productionRate = getProductionRate();
+        if (productionRate == 0) {
             return;
         }
         double accumulated = productionProgress + seconds * productionRate;

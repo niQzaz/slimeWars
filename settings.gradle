@@ -1,2 +1,19 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'SlimeWars'
-include 'core', 'lwjgl3'
+include 'core', 'game', 'lwjgl3'
+
+// Keep core/desktop builds usable on machines without Android Studio or an SDK.
+// Android development: ./gradlew -Pandroid=true :android:assembleDebug
+def androidEnabled = providers.gradleProperty('android').map { it.toBoolean() }.getOrElse(
+    file('local.properties').exists() || System.getenv('ANDROID_HOME') != null || System.getenv('ANDROID_SDK_ROOT') != null
+)
+if (androidEnabled) {
+    include 'android'
+}

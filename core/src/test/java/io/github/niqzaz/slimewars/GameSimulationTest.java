@@ -96,14 +96,14 @@ class GameSimulationTest {
     private List<?> snapshot(GameSimulation simulation) {
         GameWorld world = simulation.getWorld();
         return List.of(
-            simulation.getTick(),
+            simulation.getTick(), world.getTrails(),
             world.getBases().stream().map(base -> List.of(
                 base.getId(), base.getPosition(), base.getOwner(), base.getGarrison(),
-                base.getProductionRate(), base.getProductionProgress())).toList(),
+                base.getLevel(), base.getProductionRate(), base.getProductionProgress(), base.getArrivalSerial(), base.getOwnershipRevision())).toList(),
             world.getArmies().stream().map(army -> List.of(
                 army.getId(), army.getOwner(), army.getSize(), army.getStartPosition(),
                 army.getPosition(), army.getTargetBaseId(), army.getTargetPosition(),
-                army.getSpeed(), army.hasArrived())).toList()
+                army.getSpeed(), army.hasArrived(), army.getElapsedSeconds(), army.getResolvedWaves(), army.getSourceBaseId(), army.isTrailBoosted())).toList()
         );
     }
 }

@@ -1,92 +1,194 @@
 # SlimeWars
 
-Original minimalist 2D RTS: capture stationary bases, automatically produce slimes,
-and dispatch groups of units. This initial foundation implements the headless game
-model and battle simulation, not a playable graphical match.
+Original offline 2D RTS: grow slime colonies, dispatch groups, capture bases and
+eliminate the opposing colony. Android-first sandbox, shared Java/libGDX game
+layer, desktop still supported.
 
-## Build and test
+## Android debug build
 
-Requirements: JDK 17 or newer. The project includes Gradle Wrapper 8.13 and uses
-libGDX 1.13.1 (LWJGL3 desktop backend) and JUnit Jupiter 5.11.4.
+Install JDK 17+ and Android SDK Platform 35 + Build Tools 35.0.0. Set
+`ANDROID_HOME` (or configure untracked `local.properties` with `sdk.dir`).
 
 ```sh
-./gradlew :core:compileJava :lwjgl3:compileJava :core:test
-./gradlew build
+./gradlew -Pandroid=true :android:assembleDebug
 ```
 
-On Windows use `gradlew.bat`. The core tests do not create an OpenGL context.
+Debug APK: `android/build/outputs/apk/debug/android-debug.apk`. Install on a
+connected test device using `adb install -r android/build/outputs/apk/debug/android-debug.apk`.
+The app has an offline landscape Activity, no accounts or online service, ARM
+64/32-bit and x86_64 native libraries, minimum API 26, target API 35. This is a
+debug build, not a Play-ready release. Release credentials are never committed.
 
-`./gradlew :lwjgl3:run` launches a blank desktop window with an empty simulation.
-Map setup, input, and visual rendering are deliberately not implemented yet.
+Desktop (no Android SDK needed):
 
-## Modules
-
-- `core`: pure Java, no libGDX dependencies. Includes model, army command,
-  production, movement, combat and simulation.
-- `lwjgl3`: minimal desktop integration. Depends on core, never the reverse.
-
-Package root: `io.github.niqzaz.slimewars`.
-
-## Simulation and rules
-
-One simulation tick is exactly 0.05 seconds (20 ticks/second). The simulation accumulates
-elapsed time, runs only complete ticks and carries the unused remainder. Each tick
-runs **production → movement → combat**. Production occurs before arrivals in the
-same tick. The simulation does not cap catch-up ticks or discard elapsed time. A one-picosecond floating-point boundary tolerance
-prevents small rounding errors from delaying a tick; the remainder is retained.
-
-- An active base produces one unit/second by default. Fractional production progress
-  is retained. A neutral base never produces; a zero production rate is valid.
-- An army order specifies the issuing faction, source and target IDs, size and
-  optional speed (default: 100 world units/second). Only PLAYER and ENEMY can issue
-  orders. The source must belong to the issuer, the target must exist and differ
-  from the source, and size must be positive and no greater than the current garrison.
-  Invalid orders throw `IllegalArgumentException` before changing the world or
-  consuming an army ID.
-- World-local army IDs start at 1 and increase monotonically. An army travels on a
-  straight segment at constant speed and stops at the exact target coordinates,
-  even when the last step exceeds the remaining distance.
-- Arrivals in the same tick resolve **in ascending army ID order**, independently of
-  base insertion order. Each later army sees the ownership and garrison resulting
-  from previous arrivals. Arrival at a friendly base adds the whole army to the
-  garrison; otherwise, the following rules apply:
-
-  | Attackers A vs defenders D | Result |
-  | --- | --- |
-  | A > D | Attacker captures the base; garrison = A − D |
-  | A < D | Defender retains ownership; garrison = D − A |
-  | A = D | Defender retains ownership; garrison = 0 |
-
-  All arriving armies are removed after resolution. Captures reset fractional
-  production progress; production by the new owner starts on the next tick.
-  Neutral defenders use the same combat rules.
-
-- Unit counts are nonnegative integers; at the representational limit,
-  `Integer.MAX_VALUE`, additional production/reinforcements are discarded to
-  prevent overflow. Base positions are immutable for this initial phase.
-
-## Headless usage
-
-```java
-GameWorld world = new GameWorld();
-world.addBase(new Base(1, new Position(0, 0), Faction.PLAYER, 20));
-world.addBase(new Base(2, new Position(100, 0), Faction.NEUTRAL, 5));
-GameSimulation simulation = new GameSimulation(world);
-new SendArmyCommand(Faction.PLAYER, 1, 2, 10).execute(world);
-simulation.update(1.0);
+```sh
+./gradlew -Pandroid=false :lwjgl3:run
+./gradlew -Pandroid=false :core:test build
 ```
 
-The example requires imports from the `model`, `command`, and `simulation` packages.
-After one second the neutral base is captured with five surviving units.
+On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
+JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
+available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
-The core is single-threaded: calls to commands and simulation updates must run on
-the same thread. Deterministic replay requires the same initial world and command
-sequence at the same tick boundaries. The renderer may call `update` with different
-frame partitions of the same elapsed time without changing tick results. There is
-no cross-platform lockstep protocol or command queue yet.
+## Beta stability (0.10.1-dev)
+- Tactical AI now forecasts individual wave arrivals, including visible friendly
+  reinforcements, to defend bases without hidden bonuses.
+- Settings → Beta tools: portable offline campaign code, best-record merging,
+  and optional FPS / p95 frame diagnostics. Existing progress format unchanged.
+- See [backup steps and beta QA](docs/beta-stability-qa.md). Preserve progress
+  before changing debug signing certificates.
 
-## Next phase
+## Living Trails 2.0 (0.10.0-dev)
+- Directed gel routes progress through I (+25%, 12 s), II (+40%, 16 s),
+  and III (+55%, 20 s). A successful order of 2+ units earns a new route;
+  reusing an active generation with 6+ units upgrades or refreshes it only
+  after the final wave. Parallel orders cannot advance the same generation twice.
+- Capturing a junction severs all its incident connections. Expired and severed
+  routes start over at I; committed movement is unaffected. No new buttons,
+  resources or automatic dispatches; Classic disables the entire feature.
+- AI values logistics junctions and uses the same dispatch speed, with modest
+  priorities for timely reinforcement and a tactical junction reserve.
+- Tier-dependent width, glow, directional beads, remaining-time bar and
+  gesture boost; reduced motion retains static feedback.
+- See [Living Trails 2.0 beta notes](docs/living-trails-beta-qa.md).
 
-Create an original small test map, a `GameScreen` with a read-only world view and
-simple base/army rendering, then connect source/target selection to commands.
-Add victory/defeat conditions and an input/command scheduling policy before AI.
+## Visual overhaul (0.9.0-dev)
+
+SlimeWars now has eight distinct painted microscopic biomes, organic colony and infantry atlases, tinted atmosphere, gel bursts and trail feedback, a full-screen illustrated front end, refreshed campaign previews and animated match results. Low, Medium and High graphics quality adjust visual budgets; reduced motion still turns off decorative motion. Campaign IDs, progression encoding and combat rules are unchanged. Graphics settings migrate v1/v2 to v3 without changing the campaign snapshot.
+
+See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for asset provenance, quality tiers and actual verification limits.
+
+## Campaign expansion (0.8.0-dev)
+- Eight original missions across two pages, preserving the original four maps.
+  The new ridge, delta, ring and finale increase multi-front and trail play.
+- Select Easy, Normal or Hard from the campaign browser; the selected mode also
+  applies to skirmish. Difficulty changes AI decision cadence, reserve, capture
+  margin and tactics, never production, damage, movement or starting resources.
+  Training is identical in all modes.
+- Up to three stars on victory according to mission time; best active time and
+  stars are stored independently for each difficulty (shared training record).
+  Any victory unlocks the next mission. v1 saves retain their old times as Normal
+  records and migrate to v2 on the next improved/new victory.
+- Russian UI by default (including upgraded settings), with English selectable
+  from Settings. The offline bitmap atlas includes Cyrillic and stars. No new
+  dependencies or online services.
+
+![Expanded campaign at wide layout](docs/expansion-levels.jpg)
+
+[Russian home](docs/expansion-home.jpg) · [Battle](docs/expansion-battle.jpg) ·
+[Victory stars](docs/expansion-victory.jpg) · [Settings](docs/expansion-settings.jpg) ·
+[Design, balance probe and QA](docs/campaign-expansion-qa.md)
+
+## Gel Garden (0.7.0-dev)
+- Original illustrated micro-garden home and subdued battlefield, living colony
+  atlas (four levels), and animated jade/coral swarm sprites. Shape, color and
+  numerical garrisons continue to distinguish factions and levels.
+- Capture, impact, reinforcement and upgrade effects reflect committed simulation
+  state. The original ambient loop and nine event cues are optional.
+- Settings stores music, sound effects and reduced motion independently on the
+  device. Reduced motion removes bounce and excess particles, and opens the share
+  menu instantly; actual movement and combat are unchanged.
+
+![Gel Garden home (actual desktop screenshot)](docs/gel-garden-home.jpg)
+
+![Gel Garden swarm battle (actual wide-layout desktop screenshot)](docs/gel-garden-battle.jpg)
+
+[Settings](docs/gel-garden-settings.jpg) · [Levels](docs/gel-garden-levels.jpg) ·
+[Living trail](docs/gel-garden-trail.jpg) · [Art manifest and QA](docs/gel-garden-polish-qa.md)
+
+## Original campaign slice (0.6.0-dev)
+- The home screen offers Start/Continue, Choose level and Skirmish. Four original
+  sequential missions teach capture, reinforcement, Living Trails, expansion and
+  multi-front strategy. Training has a passive rival; the three subsequent maps
+  use increasingly frequent deterministic AI decisions.
+- Victory unlocks the next level. Each mission can be replayed and its fastest
+  active simulation time is saved locally, offline. Defeat, draw, restart and
+  skirmish do not change campaign progress.
+- Training uses non-blocking contextual guidance. Skirmish preserves the previous
+  nine-base prototype and Trails/Classic comparison. Pause or results can return
+  to mission selection/home; only completed progress is saved, not an active match.
+
+[Campaign home](docs/campaign-home.png) · [Level select](docs/campaign-levels.png) ·
+[Training](docs/campaign-training.png) · [Campaign rules and QA](docs/campaign-qa.md)
+
+## Play
+- Hold a mint round nest, drag to any other nest and release. A route preview
+  marks the destination before an army is created. Tap source then target is
+  also supported.
+- The circular **SEND** control always shows the current share (50% by default).
+  Tap it to unfold 25%, 50%, 75% and 100% in the footer, then tap a share to
+  collapse it. The selected share persists within the match. The source's
+  current garrison determines the count, rounded down, minimum one for a
+  nonempty nest. Desktop shortcuts 1/2/3/4 select the same four shares.
+- Release off a destination, drag from an enemy/neutral nest, or return to the
+  source to cancel. A second touch cancels a pending gesture until all fingers
+  lift. A board tap while the share menu is open dismisses it without sending.
+- Each order reserves its units immediately and sends marching waves 0.15 s
+  apart. Actual arrivals subtract defenders or reinforce the current owner
+  wave by wave. Original animated mint/coral slime sprites depict the march.
+  Large armies use visual sampling, with 900 sprites maximum per frame.
+- Owned bases upgrade automatically when their garrison reaches 50, 100 or
+  180 units. No troops are consumed. Production multipliers are 1x, 1.5x, 2x,
+  and 2.5x. The level remains after sending troops or defending an attack.
+  Capture recalculates the level from surviving attackers. Neutral bases do
+  not upgrade or produce.
+- **Living Trails:** after the last wave of a successful order arrives, a temporary
+  directional gel trail connects two friendly nests if at least two units
+  were dispatched. Send again along it for a locked +25%, +40% or +55% bonus.
+  A completed 6+ unit reuse progresses the current generation or refreshes
+  its maximum tier. Arrows, tier pips and remaining time identify the route.
+  Capture breaks every connection at that base. Player and AI share the rule.
+- Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
+  In Skirmish choose "Restart: Classic" or "Restart: Trails" to compare.
+  Switching mode resets the match; campaign missions always use trails.
+  App background stays paused when it returns. Restart resets match, IDs and AI.
+- Coral diamonds are the active opponent; lavender hexagons are neutral.
+  Numbers show current base garrisons. P/E labels show the current base level;
+  successive outlines and pips provide visual cues.
+- Eliminate enemy bases and armies to win. Losing all player bases and armies
+  is defeat. A travelling or committed army keeps its faction alive.
+
+![Living trail and boosted dispatch (actual desktop preview)](docs/living-trail-preview.png)
+
+[Wide layout](docs/living-trails-wide.png) · [Classic comparison](docs/living-trails-pause.png) · [Living Trails rules and QA](docs/living-trails-qa.md)
+
+[Marching slimes](docs/swarm-march.png)
+
+[Expandable percent menu](docs/swarm-menu.png) · [Wave combat](docs/swarm-arrival.png)
+· [Rules and QA](docs/swarm-wave-qa.md)
+
+## Architecture
+`android` and `lwjgl3` → `game` (libGDX screen, renderer, touch input, HUD) →
+`core` (headless simulation, match controller, AI, level, rules and commands).
+
+`GameSimulation` runs fixed 0.05 s ticks: AI command hook → production → movement
+→ combat → expiry/tick advance. Every army is one bounded schedule of up to 24 nonempty waves.
+Combat resolves simultaneous arrivals by army ID, then wave index. Friendly
+waves reinforce; stronger hostile waves capture with survivors, weaker ones
+are defeated, equal forces keep the defender's owner with zero garrison.
+Ownership and count are read again for each wave; a later wave may reinforce
+a newly captured base. Invalid dispatches cannot mutate the world. The match
+freezes on the decisive tick.
+An automatic base upgrade is applied immediately when complete production or
+reinforcement reaches a threshold, and the next tick uses the increased rate.
+Fractional production carries across upgrades; capture resets it.
+Living trails are keyed by directed base pair and endpoint ownership revisions,
+with expiry measured in completed simulation ticks. The command locks the speed
+when dispatched; an already travelling army retains that speed. The AI forecasts
+using exactly the same dispatch-speed query.
+The presentation caps long frame deltas at 0.25 s and discards background time.
+
+`core/campaign` adds immutable level data, reactive tutorial hints, versioned
+progress, and a storage port. `game` owns screen transitions, menu hit testing,
+and a libGDX Preferences adapter. Only victories update campaign progress;
+the best time is stored in ticks. Replacing a screen disposes its graphics
+resources and removes its input processor. The combat model remains headless.
+
+The Android sandbox has deterministic AI, a responsive mobile HUD,
+original Gel Garden bases, animated slime infantry and original audio. Further
+human difficulty/balance evaluation, Living Trails playtest, in-progress match saves, multiplayer, iOS,
+store release and physical-device profiling remain separate future work.
+
+See [mobile product and production plan](docs/mobile-product-plan.md) for
+concept, differentiator, art and audio direction, architecture, milestone gates,
+performance budgets, and the device QA plan.

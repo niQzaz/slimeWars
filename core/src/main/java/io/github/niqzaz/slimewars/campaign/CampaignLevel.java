@@ -1,0 +1,78 @@
+package io.github.niqzaz.slimewars.campaign;
+
+import io.github.niqzaz.slimewars.ai.EnemyAi;
+import io.github.niqzaz.slimewars.ai.Difficulty;
+import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.model.*;
+import java.util.List;
+
+/** Hand-authored original maps. IDs are persistent; never reuse an old ID. */
+public enum CampaignLevel {
+    FIRST_CONTACT("first-contact", "First Contact", "TRAINING", "Capture, reinforce, then surf a trail.", null, 18, 32,
+        List.of(p(1,270,375,70), n(2,535,375,7), e(3,835,375,12,0))),
+    CROSSROADS("crossroads", "Crossroads", "EXPANSION", "Claim the center before your rival.", new EnemyAi.Settings(160,70,12,3), 35, 60,
+        List.of(p(1,155,370,50), n(2,370,470,9), n(3,545,270,12), n(4,730,470,9), e(5,945,370,35,1))),
+    SPLIT_STREAM("split-stream", "Split Stream", "TWO FRONTS", "Balance expansion on two fronts.", new EnemyAi.Settings(100,45,8,2), 45, 75,
+        List.of(p(1,150,465,55), p(2,150,230,43), n(3,420,475,12), n(4,550,350,16),
+            n(5,690,225,10), e(6,950,465,42,1), e(7,950,230,28,1))),
+    BLOOM_BASIN("bloom-basin", "Bloom Basin", "LIVING TRAILS", "Link colonies and push through the basin.", new EnemyAi.Settings(60,30,6,2), 55, 90,
+        List.of(p(1,150,375,73), p(2,310,195,52), n(3,280,510,9), n(4,550,500,18),
+            n(5,550,350,22), n(6,550,195,14), n(7,820,510,9), e(8,950,375,48,1), e(9,790,195,34,1))),
+    LANTERN_RIDGE("lantern-ridge", "Lantern Ridge", "RIDGE", "Capture the ridge before the rival links up.", new EnemyAi.Settings(55,26,6,2,true), 35, 65,
+        List.of(p(1,150,350,85), p(2,340,505,60), n(3,340,195,12), n(4,550,350,18),
+            n(5,750,505,13), n(6,750,195,14), e(7,950,350,48,1), e(8,950,515,26,1))),
+    TWIN_DELTA("twin-delta", "Twin Delta", "TWO WINGS", "Win both wings and reinforce the center.", new EnemyAi.Settings(50,24,6,2,true), 24, 55,
+        List.of(p(1,145,510,80), p(2,145,205,70), n(3,350,510,13), n(4,350,205,13),
+            n(5,550,360,22), n(6,750,510,15), n(7,750,205,15), e(8,950,510,47,1), e(9,950,205,45,1))),
+    SPORE_RING("spore-ring", "Spore Ring", "RING", "Expand around the ring; protect your rear.", new EnemyAi.Settings(45,22,5,2,true), 42, 75,
+        List.of(p(1,150,360,100), p(2,340,515,65), p(3,340,205,54), n(4,550,515,18),
+            n(5,550,205,18), n(6,550,360,26), n(7,760,515,16), n(8,760,205,16),
+            e(9,950,360,57,1), e(10,950,515,38,1), e(11,950,205,38,1))),
+    HEART_OF_GEL("heart-of-gel", "Heart of Gel", "FINALE", "Control the core and connect all fronts.", new EnemyAi.Settings(40,20,5,2,true), 55, 95,
+        List.of(p(1,140,510,85), p(2,140,205,75), p(3,320,350,72), n(4,470,510,17),
+            n(5,470,205,17), n(6,550,350,28), n(7,730,510,20), n(8,730,205,20),
+            e(9,950,510,55,1), e(10,950,205,50,1), e(11,950,350,50,1)));
+
+    public record Nest(int id, int x, int y, Faction owner, int garrison, double production) {}
+
+    private final String id, title, difficulty, description;
+    private final EnemyAi.Settings opponent;
+    private final int goldSeconds,silverSeconds;
+    private final List<Nest> nests;
+
+    CampaignLevel(String id, String title, String difficulty, String description, EnemyAi.Settings opponent, int goldSeconds, int silverSeconds, List<Nest> nests) {
+        this.id=id; this.title=title; this.difficulty=difficulty; this.description=description;
+        this.opponent=opponent; this.goldSeconds=goldSeconds;this.silverSeconds=silverSeconds;this.nests=List.copyOf(nests);
+    }
+    public String id() { return id; }
+    public String title() { return title; }
+    public String difficulty() { return difficulty; }
+    public String description() { return description; }
+    public List<Nest> nests() { return nests; }
+    public boolean isTutorial() { return this == FIRST_CONTACT; }
+    public EnemyAi.Settings opponentSettings() { return opponent; }
+    public CampaignLevel next() { return ordinal()+1 < values().length ? values()[ordinal()+1] : null; }
+
+    /** Training is intentionally identical at every difficulty. */
+    public Difficulty recordDifficulty(Difficulty difficulty) {
+        java.util.Objects.requireNonNull(difficulty);
+        return isTutorial()?Difficulty.NORMAL:difficulty;
+    }
+    public int goldSeconds() { return goldSeconds; }
+    public int silverSeconds() { return silverSeconds; }
+    public int stars(long ticks) {
+        if(ticks<=0) return 0;
+        return ticks<=goldSeconds()*20L?3:ticks<=silverSeconds()*20L?2:1;
+    }
+    public BattleSession newSession() { return newSession(Difficulty.NORMAL); }
+    public BattleSession newSession(Difficulty difficulty) {
+        java.util.Objects.requireNonNull(difficulty);
+        GameWorld world=new GameWorld(true);
+        for (Nest nest : nests) world.addBase(new Base(nest.id(), new Position(nest.x(),nest.y()),
+            nest.owner(),nest.garrison(),nest.production()));
+        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(opponent)));
+    }
+    private static Nest p(int id,int x,int y,int garrison) { return new Nest(id,x,y,Faction.PLAYER,garrison,1); }
+    private static Nest n(int id,int x,int y,int garrison) { return new Nest(id,x,y,Faction.NEUTRAL,garrison,1); }
+    private static Nest e(int id,int x,int y,int garrison,double production) { return new Nest(id,x,y,Faction.ENEMY,garrison,production); }
+}

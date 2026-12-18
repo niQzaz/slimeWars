@@ -32,3 +32,11 @@ replay_pid*
 .build-tools/
 .idea/
 *.iml
+
+# Local Android SDK and signing files
+local.properties
+*.jks
+*.keystore
+
+# Local generated-image originals (runtime exports live in game resources)
+generated_images/
