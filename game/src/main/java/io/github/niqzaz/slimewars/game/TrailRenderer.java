@@ -69,6 +69,8 @@ final class TrailRenderer {
             shapes.circle(end.x(),end.y(),glow/2,16);
             shapes.setColor(color.r,color.g,color.b,Math.min(1,alpha+(v.highlighted()?.25f:0)));
             shapes.rectLine(s.x(),s.y(),end.x(),end.y(),v.highlighted()?5.5f:3.7f);
+            shapes.setColor(.87f,.98f,1f,alpha*.44f);
+            shapes.rectLine(s.x(),s.y(),end.x(),end.y(),1.1f);
 
             // Repeated forward arrowheads and small moving gel beads distinguish the
             // earned channel from ordinary dashed army routes even without color.
@@ -82,7 +84,8 @@ final class TrailRenderer {
             for (int i=0;i<Math.min(5,Math.max(1,(int)(s.length()/46)));i++) {
                 float fraction=(float)((clock*.42+i*.21)%1);
                 TrailLayout.Point p = s.at(fraction,0);
-                shapes.circle(p.x(),p.y(),3.0f,10);
+                shapes.setColor(color.r,color.g,color.b,alpha*.29f);shapes.circle(p.x(),p.y(),6,12);
+                shapes.setColor(color.r,color.g,color.b,.28f+.47f*v.remaining());shapes.circle(p.x(),p.y(),3.0f,10);
             }
 
             if (v.label()!=null) {

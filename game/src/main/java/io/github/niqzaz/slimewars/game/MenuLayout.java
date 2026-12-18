@@ -7,7 +7,7 @@ import java.util.Objects;
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
     enum Page { HOME, LEVELS, SETTINGS }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, PREVIOUS, NEXT, DIFFICULTY }
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
@@ -20,6 +20,7 @@ final class MenuLayout {
     static final HudLayout.Area EFFECTS=new HudLayout.Area(65,370,970,86);
     static final HudLayout.Area MOTION=new HudLayout.Area(65,270,970,86);
     static final HudLayout.Area LANGUAGE=new HudLayout.Area(65,170,970,86);
+    static final HudLayout.Area QUALITY=new HudLayout.Area(280,34,755,76);
     static final HudLayout.Area BACK=new HudLayout.Area(48,34,205,76);
     static int pageCount(){return (CampaignLevel.values().length+CARDS_PER_PAGE-1)/CARDS_PER_PAGE;}
     static int pageOf(CampaignLevel level){return level.ordinal()/CARDS_PER_PAGE;}
@@ -52,6 +53,7 @@ final class MenuLayout {
             if(EFFECTS.contains(x,y))return new Choice(Action.EFFECTS,null);
             if(MOTION.contains(x,y))return new Choice(Action.MOTION,null);
             if(LANGUAGE.contains(x,y))return new Choice(Action.LANGUAGE,null);
+            if(QUALITY.contains(x,y))return new Choice(Action.QUALITY,null);
         } else {
             if(back(width).contains(x,y))return new Choice(Action.BACK,null);
             if(levelPage>0&&previous(width).contains(x,y))return new Choice(Action.PREVIOUS,null);

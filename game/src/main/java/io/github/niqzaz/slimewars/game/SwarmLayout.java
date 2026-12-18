@@ -9,9 +9,10 @@ final class SwarmLayout {
 
     static int samples(int waveSize) { return Math.min(waveSize, MAX_SPRITES_PER_WAVE); }
 
-    static int stride(long candidates) {
+    static int stride(long candidates) {return stride(candidates,FRAME_SPRITE_BUDGET);}
+    static int stride(long candidates,int budget) {
         return (int)Math.max(1, Math.min(Integer.MAX_VALUE,
-            (candidates + FRAME_SPRITE_BUDGET - 1) / FRAME_SPRITE_BUDGET));
+            (candidates + budget - 1) / budget));
     }
 
     /** At most five slimes per front rank; the rest form a following rank. */

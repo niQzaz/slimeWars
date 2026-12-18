@@ -30,6 +30,12 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Visual overhaul (0.9.0-dev)
+
+SlimeWars now has eight distinct painted microscopic biomes, organic colony and infantry atlases, tinted atmosphere, gel bursts and trail feedback, a full-screen illustrated front end, refreshed campaign previews and animated match results. Low, Medium and High graphics quality adjust visual budgets; reduced motion still turns off decorative motion. Campaign IDs, progression encoding and combat rules are unchanged. Graphics settings migrate v1/v2 to v3 without changing the campaign snapshot.
+
+See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for asset provenance, quality tiers and actual verification limits.
+
 ## Campaign expansion (0.8.0-dev)
 - Eight original missions across two pages, preserving the original four maps.
   The new ridge, delta, ring and finale increase multi-front and trail play.
