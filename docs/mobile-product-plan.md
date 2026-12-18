@@ -119,6 +119,15 @@ channel only after the final wave arrives with friendly endpoints and unchanged
 source ownership; the destination may have been captured by this order. A boost
 is locked at dispatch and never changes the wave launch interval or damage.
  
+## Campaign vertical slice (0.6.0-dev)
+
+See [campaign design, save schema and QA](campaign-qa.md). Main menu, level
+selection, contextual tutorial and four hand-authored maps provide the first
+offline progression loop. Progress persists through app restarts, fastest
+simulation time is recorded, and previously cleared missions can be replayed.
+Skirmish retains the experimental comparison mode. The ability to resume a
+partially played battle after process death is still deferred.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
@@ -127,7 +136,7 @@ is locked at dispatch and never changes the wave launch interval or damage.
 | S2b | Gesture input + automatic base levels | Validated drag dispatch, contextual slider, threshold rules, automated regressions, Android debug build | Current update |
 | S2c | Marching slime waves and percentage control | Gradual authoritative arrivals, original sprite atlas, expandable 25/50/75/100 control, desktop smoke and Android APK | Current update |
 | S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | Implementation complete, human A/B pending |
-| S4 | Tutorial, short levels, difficulty | First encounter teaches input, map progression, clear difficulty tuning; retry and pause | 4–8 days |
+| S4 | Tutorial, short levels, difficulty | Home, four missions, original maps, local progress, retry/pause, headless winning playthroughs | Implementation complete; human difficulty test pending |
 | S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |

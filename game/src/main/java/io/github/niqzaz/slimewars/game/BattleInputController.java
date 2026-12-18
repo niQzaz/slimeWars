@@ -12,12 +12,16 @@ import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.model.Position;
 
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 
 /** Single-finger drag/release or tap/tap. Multi-touch cancels until all fingers are lifted. */
 final class BattleInputController extends InputAdapter {
     private final Viewport viewport;
     private final Runnable restart;
     private final Runnable switchMode;
+    private final Runnable exit;
+    private final Runnable resultPrimary;
+    private final BooleanSupplier hasNext;
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
     private final IntSet pointers = new IntSet();
@@ -29,11 +33,14 @@ final class BattleInputController extends InputAdapter {
     private boolean menuGesture, cancelled;
 
     BattleInputController(Viewport viewport, BattleSession session, Runnable restart,
-                          Runnable switchMode, Consumer<BattleSession.Action> actionFeedback) {
+                          Runnable switchMode, Runnable exit, Runnable resultPrimary, BooleanSupplier hasNext, Consumer<BattleSession.Action> actionFeedback) {
         this.viewport = viewport;
         this.session = session;
         this.restart = restart;
         this.switchMode = switchMode;
+        this.exit=exit;
+        this.resultPrimary=resultPrimary;
+        this.hasNext=hasNext;
         this.actionFeedback = actionFeedback;
     }
 
@@ -153,13 +160,17 @@ final class BattleInputController extends InputAdapter {
 
     private void handleTap(float x, float y) {
         if (session.getState() != MatchState.RUNNING) {
-            if (HudLayout.PLAY_AGAIN.contains(x, y)) restart.run();
+            if (HudLayout.RESUME.contains(x, y)) resultPrimary.run();
+            else if (HudLayout.RESTART.contains(x,y)) exit.run();
+            else if (hasNext.getAsBoolean()&&HudLayout.MODE_RESTART.contains(x,y)) restart.run();
             return;
         }
         if (session.isPaused()) {
             if (HudLayout.RESUME.contains(x, y)) session.resume();
             else if (HudLayout.RESTART.contains(x, y)) restart.run();
-            else if (HudLayout.MODE_RESTART.contains(x, y)) switchMode.run();
+            else if (switchMode==null && HudLayout.MODE_RESTART.contains(x,y)) exit.run();
+            else if (switchMode!=null && HudLayout.MODE_HALF.contains(x,y)) switchMode.run();
+            else if (switchMode!=null && HudLayout.MENU_HALF.contains(x,y)) exit.run();
             return;
         }
         if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {
@@ -174,6 +185,7 @@ final class BattleInputController extends InputAdapter {
             boolean menuWasOpen = shareMenu.isOpen();
             resetGesture();
             if (menuWasOpen) return true;
+            if(session.getState()!=MatchState.RUNNING){exit.run();return true;}
             if (session.getSelectedBase() != null) cancel();
             else if (session.isPaused()) session.resume();
             else session.pause();

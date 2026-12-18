@@ -9,20 +9,43 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
+import io.github.niqzaz.slimewars.match.MatchState;
+import io.github.niqzaz.slimewars.campaign.*;
 
 /** A single match screen, with safe-area fit, explicit pause and a fresh opponent on restart. */
 public final class GameScreen extends ScreenAdapter {
     private final ExtendViewport viewport = new ExtendViewport(LevelFactory.WORLD_WIDTH,
         LevelFactory.WORLD_HEIGHT, 0, LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
     private final WorldRenderer renderer = new WorldRenderer();
+    private final SlimeWarsGame game;
+    private final CampaignController campaign;
+    private final CampaignLevel level; // null = unchanged skirmish
     private boolean livingTrails = true;
-    private BattleSession session = newMatch(livingTrails);
-    private final BattleInputController input = new BattleInputController(viewport, session,
-        this::restart, this::restartWithOtherRules, this::onAction);
+    private BattleSession session;
+    private TutorialGuide tutorial;
+    private final BattleInputController input;
+    private boolean resultRecorded;
     private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
     private int safeLeft, safeRight, safeTop, safeBottom;
+
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level) {
+        this.game=game;
+        this.campaign=campaign;
+        this.level=level;
+        session=newMatch();
+        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        input=new BattleInputController(viewport,session,this::restart,
+            level==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+    }
+
+    private boolean hasNext() {
+        return level!=null && session.getState()==MatchState.VICTORY &&
+            level.next()!=null && campaign.progress().unlocked(level.next());
+    }
+    private void exit() { game.openMenu(level!=null); }
+    private void resultPrimary() { if(hasNext()) game.openBattle(level.next()); else restart(); }
 
     @Override
     public void show() {
@@ -45,10 +68,15 @@ public final class GameScreen extends ScreenAdapter {
         if (hadSelection && session.getSelectedBase() == null) {
             feedback = "Source lost. Select another mint base.";
         }
+        if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
+            resultRecorded=true;
+            if(level!=null) campaign.recordResult(level,session);
+        }
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         input.advanceMenu(Math.min(delta, .1f));
-        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu());
+        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
+            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning());
     }
 
     private boolean insetsChanged() {
@@ -99,8 +127,9 @@ public final class GameScreen extends ScreenAdapter {
         renderer.dispose();
     }
 
-    private static BattleSession newMatch(boolean trailsEnabled) {
-        return new BattleSession(LevelFactory.createPrototype(trailsEnabled), new EnemyAi(EnemyAi.Settings.standard()));
+    private BattleSession newMatch() {
+        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(EnemyAi.Settings.standard()))
+            :level.newSession();
     }
 
     private void restartWithOtherRules() {
@@ -109,13 +138,16 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private void restart() {
-        session = newMatch(livingTrails);
+        session = newMatch();
+        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        resultRecorded=false;
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";
         discardNextDelta = true;
     }
 
     private void onAction(BattleSession.Action action) {
+        if(tutorial!=null)tutorial.onAction(action);
         feedback = switch (action) {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
