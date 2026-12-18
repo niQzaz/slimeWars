@@ -18,7 +18,7 @@ public final class GameScreen extends ScreenAdapter {
     private BattleSession session = newMatch();
     private final BattleInputController input = new BattleInputController(viewport, session,
         this::restart, this::onAction);
-    private String feedback = "Tap a mint base to select.";
+    private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
     private int safeLeft, safeRight, safeTop, safeBottom;
@@ -46,7 +46,7 @@ public final class GameScreen extends ScreenAdapter {
         }
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
-        renderer.render(viewport.getCamera(), session, feedback);
+        renderer.render(viewport.getCamera(), session, feedback, input.getGesture());
     }
 
     private boolean insetsChanged() {
@@ -104,17 +104,17 @@ public final class GameScreen extends ScreenAdapter {
     private void restart() {
         session = newMatch();
         input.setSession(session);
-        feedback = "Tap a mint base to select.";
+        feedback = "Drag from a mint base to a target.";
         discardNextDelta = true;
     }
 
     private void onAction(BattleSession.Action action) {
         feedback = switch (action) {
-            case SELECTED -> "Tap another base to send.";
+            case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
             case NO_UNITS -> "Wait for production.";
             case NOT_OWNED -> "Choose a mint base you own.";
-            case NO_BASE, CANCELLED -> "Tap a mint base to select.";
+            case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";
             case MATCH_OVER -> "Match finished.";
             case PAUSED -> "Match paused.";
         };

@@ -4,26 +4,28 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.IntSet;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.DispatchShare;
 import io.github.niqzaz.slimewars.match.MatchState;
+import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.model.Position;
 
 import java.util.function.Consumer;
 
-/** Tap on release; ignore drags, secondary touches, letterbox and input hidden behind dialogs. */
+/** Single-finger drag/release or tap/tap. Multi-touch cancels until all fingers are lifted. */
 final class BattleInputController extends InputAdapter {
-    private static final double BASE_TOUCH_RADIUS = 55;
-    private static final float TAP_SLOP_WORLD = 22;
     private final Viewport viewport;
     private final Runnable restart;
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
+    private final IntSet pointers = new IntSet();
     private BattleSession session;
+    private DispatchGesture gesture;
+    private Position origin;
     private int activePointer = -1;
-    private int downX, downY;
-    private boolean cancelledGesture;
+    private boolean sliderGesture, cancelled;
 
     BattleInputController(Viewport viewport, BattleSession session, Runnable restart,
                           Consumer<BattleSession.Action> actionFeedback) {
@@ -38,59 +40,98 @@ final class BattleInputController extends InputAdapter {
         resetGesture();
     }
 
+    DispatchGesture getGesture() { return gesture; }
+
     void resetGesture() {
-        activePointer = -1;
-        cancelledGesture = false;
+        pointers.clear();
+        clearActive();
+        cancelled = false;
     }
+
+    private void clearActive() {
+        activePointer = -1;
+        gesture = null;
+        origin = null;
+        sliderGesture = false;
+    }
+
+    private boolean playing() { return session.getState() == MatchState.RUNNING && !session.isPaused(); }
 
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (button == Input.Buttons.RIGHT) {
+            clearActive();
+            cancelled = true;
             cancel();
             return true;
         }
         if (button != Input.Buttons.LEFT) return false;
-        if (activePointer != -1) {
-            cancelledGesture = true; // multitouch cannot accidentally send an army
+        pointers.add(pointer);
+        if (pointers.size > 1 || cancelled) {
+            clearActive();
+            cancelled = true;
             return true;
         }
-        if (!insideViewport(screenX, screenY)) return false;
+        if (!insideViewport(screenX, screenY)) {
+            cancelled = true;
+            return true;
+        }
         activePointer = pointer;
-        downX = screenX;
-        downY = screenY;
-        cancelledGesture = false;
+        origin = position(screenX, screenY);
+        if (playing()) {
+            if (DispatchGesture.onBoard(origin)) gesture = new DispatchGesture(session, origin);
+            else sliderGesture = session.getSelectedBase() != null
+                && HudLayout.amountSlider(viewport.getWorldWidth()).contains((float)origin.x(), (float)origin.y());
+        }
         return true;
     }
 
     @Override
     public boolean touchDragged(int screenX, int screenY, int pointer) {
-        if (pointer == activePointer && movedTooFar(screenX, screenY)) {
-            cancelledGesture = true;
-        }
-        return activePointer != -1;
+        if (pointer == activePointer && gesture != null) gesture.move(position(screenX, screenY));
+        return pointers.contains(pointer);
     }
 
     @Override
     public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-        if (pointer != activePointer || button != Input.Buttons.LEFT) return false;
-        boolean tap = !cancelledGesture && !movedTooFar(screenX, screenY) && insideViewport(screenX, screenY);
-        resetGesture();
-        if (tap) {
-            viewport.unproject(worldPointer.set(screenX, screenY));
-            handleTap(worldPointer.x, worldPointer.y);
+        if (button == Input.Buttons.RIGHT) {
+            if (pointers.size == 0) cancelled = false;
+            return true;
         }
+        if (button != Input.Buttons.LEFT || !pointers.remove(pointer)) return false;
+        if (pointer == activePointer && !cancelled && insideViewport(screenX, screenY)) {
+            Position point = position(screenX, screenY);
+            if (sliderGesture && playing()) {
+                Base selected = session.getSelectedBase();
+                if (selected != null && selected.getGarrison() > 0) {
+                    HudLayout.Area area = HudLayout.amountSlider(viewport.getWorldWidth());
+                    // Releasing outside the slider cancels; no board dispatch is possible.
+                    if (area.expanded(12, 12).contains((float)point.x(), (float)point.y())) {
+                        session.setSelectedSendSize(HudLayout.sliderUnits(area, (float)point.x(), selected.getGarrison()));
+                    }
+                }
+            } else if (gesture != null) {
+                if (playing()) actionFeedback.accept(gesture.release(point));
+            } else if (origin != null && origin.distanceTo(point) <= DispatchGesture.DRAG_SLOP) {
+                handleTap((float)point.x(), (float)point.y());
+            }
+        }
+        clearActive();
+        if (pointers.size == 0) cancelled = false;
         return true;
     }
 
     @Override
     public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
-        if (pointer == activePointer) resetGesture();
+        pointers.remove(pointer);
+        clearActive();
+        cancelled = pointers.size != 0;
         return true;
     }
 
-    private boolean movedTooFar(int screenX, int screenY) {
-        float slop = TAP_SLOP_WORLD * viewport.getScreenWidth() / viewport.getWorldWidth();
-        return Math.hypot(screenX - downX, screenY - downY) > slop;
+    private Position position(int screenX, int screenY) {
+        viewport.unproject(worldPointer.set(screenX, screenY));
+        return new Position(worldPointer.x, worldPointer.y);
     }
 
     private boolean insideViewport(int screenX, int screenY) {
@@ -109,24 +150,13 @@ final class BattleInputController extends InputAdapter {
             else if (HudLayout.RESTART.contains(x, y)) restart.run();
             return;
         }
-        if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {
-            session.pause();
-            return;
-        }
-        for (DispatchShare share : DispatchShare.values()) {
-            if (HudLayout.shareButton(share, viewport.getWorldWidth()).expanded(4, 8).contains(x, y)) {
-                session.setShare(share);
-                return;
-            }
-        }
-        if (y >= HudLayout.BOARD_BOTTOM && y <= HudLayout.BOARD_TOP) {
-            actionFeedback.accept(session.clickAt(new Position(x, y), BASE_TOUCH_RADIUS));
-        }
+        if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) session.pause();
     }
 
     @Override
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
+            resetGesture();
             if (session.getSelectedBase() != null) cancel();
             else if (session.isPaused()) session.resume();
             else session.pause();
@@ -136,7 +166,8 @@ final class BattleInputController extends InputAdapter {
             restart.run();
             return true;
         }
-        if (session.getState() != MatchState.RUNNING || session.isPaused()) return false;
+        if (!playing()) return false;
+        // Optional desktop shortcuts; no permanent proportion buttons on mobile.
         return switch (keycode) {
             case Input.Keys.NUM_1, Input.Keys.NUMPAD_1 -> { session.setShare(DispatchShare.QUARTER); yield true; }
             case Input.Keys.NUM_2, Input.Keys.NUMPAD_2 -> { session.setShare(DispatchShare.HALF); yield true; }
@@ -146,7 +177,7 @@ final class BattleInputController extends InputAdapter {
     }
 
     private void cancel() {
-        if (session.isPaused() || session.getState() != MatchState.RUNNING) return;
+        if (!playing()) return;
         session.cancelSelection();
         actionFeedback.accept(BattleSession.Action.CANCELLED);
     }

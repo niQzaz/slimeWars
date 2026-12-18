@@ -31,20 +31,31 @@ JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
 ## Play
-- Tap a mint round nest, then another nest to send the selected 25%, 50%, or
-  100% (default 50%). On desktop click and use keys 1/2/3.
-- Tap the same base or empty board to cancel. Right-click also cancels on desktop.
+- Hold a mint round nest, drag to any other nest and release. A route preview
+  marks the destination before an army is created. By default, half the
+  garrison is sent, rounded down (at least one if the garrison is nonempty).
+- Alternatively, tap your base to select it, adjust the contextual **Send**
+  slider to a chosen unit count, and tap or drag to a target. The exact amount
+  is scoped to the selection, stays fixed as production grows and cannot exceed
+  the remaining garrison. Desktop shortcuts 1/2/3 are optional.
+- Release off a destination, drag from an enemy/neutral nest, or return to the
+  source to cancel. A second touch cancels the gesture until all fingers lift.
+- Owned bases upgrade automatically when their garrison reaches 50, 100 or
+  180 units. No troops are consumed. Production multipliers are 1x, 1.5x, 2x,
+  and 2.5x. The level remains after sending troops or defending an attack.
+  Capture recalculates the level from surviving attackers. Neutral bases do
+  not upgrade or produce. See the [rules and QA](docs/gesture-upgrade-qa.md).
 - Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
   App background stays paused when it returns. Restart resets match, IDs and AI.
 - Coral diamonds are the active opponent; lavender hexagons are neutral.
-  Numbers show current garrison and moving group size. The AI has the same
-  production and rules as the player, with a four-second opening delay.
+  Numbers show current garrison and moving group size. P/E labels show the
+  current base level; successive outlines and pips provide visual cues.
 - Eliminate enemy bases and armies to win. Losing all player bases and armies
   is defeat. A travelling army keeps its faction alive.
 
-![Current mobile HUD, 20:9 desktop preview](docs/mobile-preview.png)
+![Current gesture preview (desktop, 1100x700)](docs/gesture-preview.png)
 
-[Pause dialog preview](docs/mobile-pause.png) · [Validation report](docs/mobile-qa.md)
+[Base level 2](docs/base-level-preview.png) · [Wide 20:9 preview](docs/gesture-wide-preview.png)
 
 ## Architecture
 `android` and `lwjgl3` → `game` (libGDX screen, renderer, touch input, HUD) →
@@ -55,8 +66,9 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 reinforce; larger attacking army captures with survivors, smaller is defeated,
 equal forces keep the defender's ownership and leave zero garrison. Neutral
 bases never produce. Invalid dispatches cannot mutate the world. Captures reset
-production progress. The match freezes on the decisive tick. A fractional
-dispatch rounds down, but a nonempty base can always send at least one.
+production progress. The match freezes on the decisive tick. An automatic base upgrade is applied immediately when complete production or
+reinforcement reaches a threshold, and the next tick uses the increased rate.
+Fractional production carries across upgrades; capture resets it.
 The presentation caps long frame deltas at 0.25 s and discards background time.
 
 The first Android sandbox has deterministic AI, a responsive mobile HUD and

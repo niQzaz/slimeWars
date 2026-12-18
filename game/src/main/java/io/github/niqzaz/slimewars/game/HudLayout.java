@@ -1,7 +1,5 @@
 package io.github.niqzaz.slimewars.game;
 
-import io.github.niqzaz.slimewars.match.DispatchShare;
-
 /** Mobile-first drawing and touch bounds in the same design coordinate space. */
 final class HudLayout {
     static final float BOARD_BOTTOM = 115;
@@ -19,8 +17,18 @@ final class HudLayout {
         return new Area(right(worldWidth) - 140, 600, 125, 92);
     }
 
-    static Area shareButton(DispatchShare share, float worldWidth) {
-        return new Area(right(worldWidth) - 375 + share.ordinal() * 121, 8, 112, 99);
+    static Area amountSlider(float worldWidth) {
+        return new Area(right(worldWidth) - 400, 15, 365, 85);
+    }
+
+    static int sliderUnits(Area area, float x, int garrison) {
+        if (garrison <= 0) return 0;
+        double fraction = Math.max(0, Math.min(1, (x - area.x) / area.width));
+        return 1 + (int) Math.round(fraction * (garrison - 1L));
+    }
+
+    static float sliderFraction(int units, int garrison) {
+        return garrison <= 1 ? 0f : (float)((units - 1.0) / (garrison - 1.0));
     }
 
     record Area(float x, float y, float width, float height) {
