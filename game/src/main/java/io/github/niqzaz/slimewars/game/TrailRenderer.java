@@ -18,11 +18,31 @@ final class TrailRenderer {
     private final List<Visual> visuals = new ArrayList<>();
     private final List<TrailLayout.Point> labels = new ArrayList<>();
     private boolean playerTrail;
+    private GameWorld lastWorld;
+    private final List<Fade> fades = new ArrayList<>();
+    private static final double FADE_SECONDS = .42;
+    private record Fade(Visual visual, double start, boolean severed) {}
 
     record Visual(LivingTrail trail, TrailLayout.Segment segment, TrailLayout.Point label,
                   int secondsLeft, float remaining, boolean highlighted) {}
 
-    void prepare(GameWorld world, Base selected, Base target) {
+    void prepare(GameWorld world, Base selected, Base target, double clock, boolean reducedMotion) {
+        if (world != lastWorld) {
+            visuals.clear();
+            fades.clear();
+            lastWorld = world;
+        }
+        if (reducedMotion) fades.clear();
+        else {
+            fades.removeIf(f -> clock - f.start() >= FADE_SECONDS);
+            // Presentation-only snapshot of disappearing routes, bounded for large maps.
+            for (Visual v : visuals) {
+                LivingTrail old = v.trail();
+                if (world.getTrail(old.sourceBaseId(), old.targetBaseId()) == null && fades.size() < 24) {
+                    fades.add(new Fade(v, clock, old.remainingTicks(world.getTick()) > 0));
+                }
+            }
+        }
         visuals.clear();
         labels.clear();
         playerTrail = false;
@@ -48,7 +68,7 @@ final class TrailRenderer {
             }
             long ticks = trail.remainingTicks(world.getTick());
             int secondsLeft = (int)Math.ceil(ticks * GameSimulation.FIXED_STEP_SECONDS);
-            float strength = (float)ticks / LivingTrail.LIFETIME_TICKS;
+            float strength = (float)ticks / trail.lifetimeTicks();
             visuals.add(new Visual(trail,segment,label,secondsLeft,strength,highlight));
         }
     }
@@ -56,19 +76,40 @@ final class TrailRenderer {
     List<Visual> visuals() { return visuals; }
     boolean hasPlayerTrail() { return playerTrail; }
 
-    void draw(ShapeRenderer shapes, Color player, Color enemy, Color board, double clock) {
+    void draw(ShapeRenderer shapes, Color player, Color enemy, Color board, double clock,
+              boolean reducedMotion, GraphicsQuality quality) {
+        for (Fade fade : fades) {
+            Visual v = fade.visual();
+            TrailLayout.Segment s = v.segment();
+            Color color = v.trail().owner() == Faction.PLAYER ? player : enemy;
+            float left = Math.max(0, 1f - (float)((clock - fade.start()) / FADE_SECONDS));
+            shapes.setColor(color.r,color.g,color.b,left*.55f);
+            // A capture breaks the line at its center; expiry simply dissolves.
+            if (fade.severed()) {
+                TrailLayout.Point a=s.at(.5f*left,0), b=s.at(1-.5f*left,0), end=s.at(1,0);
+                shapes.rectLine(s.x(),s.y(),a.x(),a.y(),4*left);
+                shapes.rectLine(b.x(),b.y(),end.x(),end.y(),4*left);
+            } else {
+                TrailLayout.Point end=s.at(1,0);
+                shapes.rectLine(s.x(),s.y(),end.x(),end.y(),4*left);
+            }
+        }
         for (Visual v : visuals) {
             TrailLayout.Segment s = v.segment();
             Color color = v.trail().owner() == Faction.PLAYER ? player : enemy;
             TrailLayout.Point end = s.at(1,0);
-            float alpha = .20f + .50f * v.remaining();
-            float glow = v.highlighted() ? 18 : 13;
+            int level = v.trail().level();
+            double age = Math.max(0, clock - v.trail().createdTick() * GameSimulation.FIXED_STEP_SECONDS);
+            float upgrade = reducedMotion || level == 1 ? 0 : (float)Math.max(0,1-age/.5);
+            float pulse = reducedMotion ? 0 : (float)(.5+.5*Math.sin(clock*(2+level)));
+            float alpha = Math.min(.95f,.20f+.42f*v.remaining()+.08f*(level-1)+.10f*pulse);
+            float glow = (v.highlighted() ? 18 : 13) + 3*(level-1)+5*upgrade;
             shapes.setColor(color.r,color.g,color.b,alpha*.29f);
             shapes.rectLine(s.x(),s.y(),end.x(),end.y(),glow);
             shapes.circle(s.x(),s.y(),glow/2,16);
             shapes.circle(end.x(),end.y(),glow/2,16);
             shapes.setColor(color.r,color.g,color.b,Math.min(1,alpha+(v.highlighted()?.25f:0)));
-            shapes.rectLine(s.x(),s.y(),end.x(),end.y(),v.highlighted()?5.5f:3.7f);
+            shapes.rectLine(s.x(),s.y(),end.x(),end.y(),(v.highlighted()?5.5f:3.7f)+1.4f*(level-1)+2*upgrade);
             shapes.setColor(.87f,.98f,1f,alpha*.44f);
             shapes.rectLine(s.x(),s.y(),end.x(),end.y(),1.1f);
 
@@ -81,11 +122,13 @@ final class TrailRenderer {
                     p.x()-s.ux()*6+s.uy()*5,p.y()-s.uy()*6-s.ux()*5);
             }
             shapes.setColor(color.r,color.g,color.b,.28f+.47f*v.remaining());
-            for (int i=0;i<Math.min(5,Math.max(1,(int)(s.length()/46)));i++) {
-                float fraction=(float)((clock*.42+i*.21)%1);
+            int beadCap = switch (quality) { case LOW -> 2; case MEDIUM -> 4; case HIGH -> 6; };
+            int beads = Math.min(beadCap,Math.max(1,(int)(s.length()/46)));
+            for (int i=0;!reducedMotion && i<beads;i++) {
+                float fraction=(float)((clock*(.32+.10*level)+i/(double)beads)%1);
                 TrailLayout.Point p = s.at(fraction,0);
                 shapes.setColor(color.r,color.g,color.b,alpha*.29f);shapes.circle(p.x(),p.y(),6,12);
-                shapes.setColor(color.r,color.g,color.b,.28f+.47f*v.remaining());shapes.circle(p.x(),p.y(),3.0f,10);
+                shapes.setColor(color.r,color.g,color.b,.28f+.47f*v.remaining());shapes.circle(p.x(),p.y(),2.5f+.5f*level,10);
             }
 
             if (v.label()!=null) {
@@ -97,6 +140,7 @@ final class TrailRenderer {
                 shapes.rect(x,y,TrailLayout.LABEL_WIDTH,2);
                 shapes.setColor(color);
                 shapes.rect(x,y,TrailLayout.LABEL_WIDTH*v.remaining(),2);
+                for (int i=0;i<level;i++) shapes.circle(p.x()+(i-(level-1)*.5f)*7,y+TrailLayout.LABEL_HEIGHT-3,2,8);
             }
         }
     }

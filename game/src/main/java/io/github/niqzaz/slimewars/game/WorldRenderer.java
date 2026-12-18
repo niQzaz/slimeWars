@@ -80,11 +80,13 @@ final class WorldRenderer implements Disposable {
         boolean dragging = gesture != null && gesture.isDragging();
         Base source = dragging ? gesture.source() : selected;
         Base hover = dragging ? gesture.hover() : null;
-        trails.prepare(session.getWorld(), source, hover);
-        trails.draw(shapes, PLAYER, ENEMY, BOARD, reducedMotion?0:clock);
+        trails.prepare(session.getWorld(), source, hover, clock, reducedMotion);
+        trails.draw(shapes, PLAYER, ENEMY, BOARD, clock, reducedMotion, quality);
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
-        boolean boosted = source != null && hover != null
-            && session.getWorld().hasTrail(Faction.PLAYER, source.getId(), hover.getId());
+        LivingTrail preview = source != null && hover != null
+            ? session.getWorld().getTrail(source.getId(), hover.getId()) : null;
+        int bonus = preview != null && preview.owner() == Faction.PLAYER ? preview.speedBonusPercent() : 0;
+        boolean boosted = bonus > 0;
         if (hint!=null && !dragging && session.getState()==MatchState.RUNNING && !session.isPaused())
             drawTutorialCue(session,hint,reducedMotion?0:clock);
         if (dragging) drawGesture(gesture, worldWidth, boosted);
@@ -116,11 +118,11 @@ final class WorldRenderer implements Disposable {
         }
         for (TrailRenderer.Visual v : trails.visuals()) {
             if (v.label() != null) {
-                centered("+25% " + v.secondsLeft()+(ui==UiText.RU?"с":"s"), v.label().x(), v.label().y()+1,
+                centered("+"+v.trail().speedBonusPercent()+"% " + v.secondsLeft()+(ui==UiText.RU?"с":"s"), v.label().x(), v.label().y()+1,
                     19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
             }
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, boosted, hint);
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint);
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion);
@@ -319,7 +321,7 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
-                            DispatchGesture gesture, ShareMenu menu, boolean boosted, TutorialGuide.Hint tutorial) {
+                            DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
@@ -332,14 +334,14 @@ final class WorldRenderer implements Disposable {
                 left+30,39,25,worldWidth-445,PLAYER);
             if (!menu.isVisible()) {
                 String amount=t(gesture!=null?"Release to send ":"Send ")+session.sendSizeFrom(source);
-                fitCenter(amount,right-250,boosted?73:58,28,225,WHITE);
-                if (boosted) centered(t("TRAIL +25% SPEED"), right-250, 37, 20, PLAYER);
+                fitCenter(amount,right-250,bonus>0?73:58,28,225,WHITE);
+                if (bonus>0) fitCenter((ui==UiText.RU?"ТРОПА +":"TRAIL +")+bonus+"%", right-250, 37, 20, 225, PLAYER);
             }
         } else {
             fitLeft(t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(menu.isVisible()?555:150),WHITE);
             String hint = menu.isOpen() ? "Choose how much to send"
                 : tutorial!=null? tutorial.detail()
-                : trails.hasPlayerTrail() ? "Gel trail: send again for +25% speed"
+                : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap the send circle to change the share";
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(menu.isVisible()?555:150),FADED);
         }

@@ -28,9 +28,27 @@ sleep .2
 xdotool mouseup 1
 sleep .6
 capture march-1100x700
+# The tutorial starts with enough units for three meaningful transfers.
+# Wait past the final wave, not merely the leading wave. Capture each tier
+# and a real boosted drag preview before resizing; no simulation shortcuts.
+sleep 5
+capture trail-I
+send_again() {
+  xdotool mousemove --window "$window" 270 325 mousedown 1 mousemove --window "$window" 535 325
+  sleep .3
+  capture "$1-preview"
+  xdotool mouseup 1
+  sleep 4.5
+  capture "$1"
+}
+send_again trail-II
+send_again trail-III
+xdotool windowmove "$window" 0 0
 xdotool windowsize "$window" 1440 648
 sleep 1
 capture battle-wide
+# Verify capture geometry itself so a clipped X11 screenshot cannot pass.
+test "$(identify -format '%wx%h' visual-evidence/battle-wide.png)" = '1440x648'
 xdotool windowsize "$window" 800 450
 sleep 1
 capture battle-small
