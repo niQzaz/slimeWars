@@ -118,7 +118,7 @@ class EnemyAiTest {
         return List.of(
             session.getState(),
             session.getWorld().getBases().stream().map(base -> List.of(base.getId(), base.getOwner(),
-                base.getGarrison(), base.getProductionProgress())).toList(),
+                base.getGarrison(), base.getLevel(), base.getProductionProgress())).toList(),
             session.getWorld().getArmies().stream().map(army -> List.of(army.getId(), army.getOwner(),
                 army.getSize(), army.getPosition(), army.getTargetBaseId())).toList()
         );

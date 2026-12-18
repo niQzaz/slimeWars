@@ -28,7 +28,7 @@ without the mechanic. Verify exact tick timing, expiration, capture invalidation
 no stacking and no unfair hidden AI benefit. Tune 12 s / 25% only after observing
 players; neither distinctness in the market nor balance is asserted.
 
-## Current slice (Android sandbox)
+## Earlier slice (Android sandbox, 0.2.0-dev)
 - Existing deterministic core: fixed tick 0.05 s, no libGDX in domain code.
 - One original nine-base board, equal combat rules for player and AI.
 - AI: first choice at tick 80 (4 s), then one order opportunity every 40 ticks
@@ -94,11 +94,19 @@ chime), capture (rising chord), defeat of army (muted pop), win/loss. Limit
 concurrency, separate effects/music/master, respect audio focus and background.
 No audio dependency/service or live recordings are added in this slice.
 
+## Gesture and progression update (0.3.0-dev)
+
+See [gesture and automatic base upgrade rules](gesture-upgrade-qa.md). This
+update replaces persistent troop-share buttons with drag-to-target and a
+selection-only exact-count slider, and adds four automatically earned levels.
+The earlier interface description above documents the 0.2.0-dev baseline.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
 | S1 | Simulation + desktop prototype | Fixed-tick tests, complete map loop | Completed before this slice |
 | S2 | Android sandbox + deterministic AI + touch HUD | Debug APK, core regression; desktop mobile-layout interaction smoke; actual Android device gate outstanding | Current slice |
+| S2b | Gesture input + automatic base levels | Validated drag dispatch, contextual slider, threshold rules, automated regressions, Android debug build | Current update |
 | S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | 2–4 development days |
 | S4 | Tutorial, short levels, difficulty | First encounter teaches input, map progression, clear difficulty tuning; retry and pause | 4–8 days |
 | S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |

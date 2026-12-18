@@ -26,6 +26,7 @@ public final class BattleSession {
     private boolean paused;
     private Integer selectedBaseId;
     private DispatchShare share = DispatchShare.HALF;
+    private Integer exactSendSize;
 
     /** Passive session remains available for deterministic fixtures and training scenarios. */
     public BattleSession(GameWorld world) {
@@ -59,6 +60,7 @@ public final class BattleSession {
 
     public void setShare(DispatchShare share) {
         this.share = Objects.requireNonNull(share, "share");
+        exactSendSize = null;
     }
 
     public Base getSelectedBase() {
@@ -68,11 +70,28 @@ public final class BattleSession {
 
     public int getSelectedSendSize() {
         Base selected = getSelectedBase();
-        return selected == null ? 0 : share.unitsFrom(selected.getGarrison());
+        return selected == null ? 0 : sendSizeFrom(selected);
+    }
+
+    /** Exact count is scoped to the current selection; growth never silently increases it. */
+    public void setSelectedSendSize(int units) {
+        Base selected = getSelectedBase();
+        if (selected == null || units <= 0 || units > selected.getGarrison()) {
+            throw new IllegalArgumentException("Invalid selected dispatch size");
+        }
+        exactSendSize = units;
+    }
+
+    /** Preview the count for a given source, including a selection-specific override. */
+    public int sendSizeFrom(Base source) {
+        if (source == null || source.getOwner() != Faction.PLAYER) return 0;
+        return exactSendSize != null && Objects.equals(selectedBaseId, source.getId())
+            ? Math.min(exactSendSize, source.getGarrison()) : share.unitsFrom(source.getGarrison());
     }
 
     public void cancelSelection() {
         selectedBaseId = null;
+        exactSendSize = null;
     }
 
     /** Active match time ends on the exact decisive tick, not on the next render frame. */
@@ -105,6 +124,20 @@ public final class BattleSession {
             return Action.MATCH_OVER;
         }
         if (paused) return Action.PAUSED;
+        Base closest = findBaseAt(position, hitRadius);
+        if (closest == null) {
+            cancelSelection();
+            return Action.NO_BASE;
+        }
+        return clickBase(closest.getId());
+    }
+
+    /** Shared hit testing for tap and drag; equal distances resolve by stable base ID. */
+    public Base findBaseAt(Position position, double hitRadius) {
+        Objects.requireNonNull(position, "position");
+        if (!Double.isFinite(hitRadius) || hitRadius <= 0) {
+            throw new IllegalArgumentException("Invalid hit radius");
+        }
         Base closest = null;
         double closestDistance = hitRadius;
         // Ties use the first base in stable ID order.
@@ -116,11 +149,7 @@ public final class BattleSession {
                 closestDistance = distance;
             }
         }
-        if (closest == null) {
-            cancelSelection();
-            return Action.NO_BASE;
-        }
-        return clickBase(closest.getId());
+        return closest;
     }
 
     public Action clickBase(int baseId) {
@@ -148,7 +177,19 @@ public final class BattleSession {
             return Action.CANCELLED;
         }
 
-        int units = share.unitsFrom(source.getGarrison());
+        return dispatchFrom(source.getId(), target.getId());
+    }
+
+    /** A gesture names its actual source; a previous tap selection cannot redirect it. */
+    public Action dispatchFrom(int sourceId, int targetId) {
+        if (state != MatchState.RUNNING) return Action.MATCH_OVER;
+        if (paused) return Action.PAUSED;
+        Base source = world.getBase(sourceId);
+        Base target = world.getBase(targetId);
+        if (source == null || target == null) return Action.NO_BASE;
+        if (source.getOwner() != Faction.PLAYER) return Action.NOT_OWNED;
+        if (sourceId == targetId) return Action.CANCELLED;
+        int units = sendSizeFrom(source);
         if (units == 0) {
             return Action.NO_UNITS;
         }
