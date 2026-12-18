@@ -40,11 +40,11 @@ final class CampaignDifficultyPlaythroughTest {
                 if(world.getArmies().stream().anyMatch(a->a.getOwner()==Faction.PLAYER&&a.getTargetBaseId()==to.getId()))continue;
                 int hostileAtSource=world.getArmies().stream().filter(a->a.getOwner()==Faction.ENEMY&&a.getTargetBaseId()==from.getId()).mapToInt(Army::getSize).sum();
                 int incoming=world.getArmies().stream().filter(a->a.getOwner()==Faction.ENEMY&&a.getTargetBaseId()==to.getId()).mapToInt(Army::getSize).sum();
-                int need=to.getGarrison()+incoming+(int)Math.ceil(to.getProductionRate()*(eta+2))+2+(cautious?3:0);
+                long need=to.rawForDamage(to.getGarrison()+incoming+(int)Math.ceil(to.getProductionRate()*(eta+2))+2+(cautious?3:0));
                 DispatchShare chosen=null;
                 for(DispatchShare sh:DispatchShare.values()){
                     int units=sh.unitsFrom(from.getGarrison());
-                    if(units>=need&&from.getGarrison()-units>=hostileAtSource-2){chosen=sh;break;}
+                    if(units>=need&&from.getGarrison()-units>=from.previewHostileDamage(hostileAtSource)-2){chosen=sh;break;}
                 }
                 if(chosen==null)continue;
                 int units=chosen.unitsFrom(from.getGarrison());

@@ -187,7 +187,7 @@ final class MenuScreen extends ScreenAdapter {
             boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
             text(String.format(Locale.ROOT,"%02d",level.ordinal()+1),a.x()+15,a.y()+390,28,unlocked?MINT:MUTED);
             centerFit(t(level.title()),mid,a.y()+342,28,a.width()-20,unlocked?WHITE:MUTED);
-            centerFit(t(Biome.forLevel(level).title),mid,a.y()+303,21,a.width()-20,unlocked?MINT:MUTED);
+            centerFit(t(level.hasSpecializations()?level.difficulty():Biome.forLevel(level).title),mid,a.y()+303,21,a.width()-20,unlocked?MINT:MUTED);
             Long best=progress.bestTicks(level,game.settings().difficulty());
             int stars=progress.stars(level,game.settings().difficulty());
             String small=best!=null?UiText.stars(stars)+"  "+preciseTime(best)

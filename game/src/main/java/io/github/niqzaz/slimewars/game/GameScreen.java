@@ -88,7 +88,7 @@ public final class GameScreen extends ScreenAdapter {
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),resultAge,game.frameSummary());
+            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),resultAge,game.frameSummary());
     }
 
     private boolean insetsChanged() {

@@ -11,7 +11,7 @@ public class VisualProbe {
         var seen=EnumSet.noneOf(Biome.class);
         for(var level:CampaignLevel.values()){
             var b=Biome.forLevel(level);
-            check(seen.add(b),"unique biome");check(!UiText.RU.t(b.title).equals(b.title),"translation");
+            check(level.hasSpecializations()?seen.contains(b):seen.add(b),"valid biome");check(!UiText.RU.t(b.title).equals(b.title),"translation");
             check(b.row()<4&&b.column()<2,"atlas cell");
         }
         check(seen.size()==8,"eight missions");
