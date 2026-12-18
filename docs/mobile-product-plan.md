@@ -1,0 +1,141 @@
+# SlimeWars — Android-first product brief and production plan
+
+## Product direction
+**Fantasy:** command a living colony of luminous slimes, grow it, and outmaneuver
+an opposing colony across small hand-authored battlefields. An original,
+offline-first, landscape 2D RTS for short touch sessions. Android first; iOS after
+a stable vertical slice. No accounts, ads, microtransactions, live service, or
+multiplayer in this slice. No copied maps, characters, sound or interface.
+
+**Loop:** inspect the map → select a producing nest → choose 25%, 50%, or 100% →
+tap a destination → read the travel path and projected conflict → capture,
+reinforce, or recover → eliminate opposing forces → retry or progress.
+Aim for 2–5 minute matches in the eventual tuned game; this is a design target,
+not observed playtest evidence. New players should understand dispatch and
+ownership in a single short encounter. Experienced players optimize expansion,
+timing, reserves, and reinforcement.
+
+**Differentiator hypothesis: Living Trails (candidate next experiment, not yet
+implemented).** After an army successfully arrives, the faction leaves a
+temporary gel trail on that directed base-to-base route. A subsequent army
+dispatched on the same faction/route within 12 seconds travels +25% faster; the
+boost does not create units or stack, and a route charge is refreshed only by a
+successful arrival. A capture by another faction invalidates the old connection.
+The trail is visible as a fading colored strand and must communicate its
+remaining lifetime independently of color. It creates a meaningful choice:
+rapid successive waves on a known route versus new expansion. Test with and
+without the mechanic. Verify exact tick timing, expiration, capture invalidation,
+no stacking and no unfair hidden AI benefit. Tune 12 s / 25% only after observing
+players; neither distinctness in the market nor balance is asserted.
+
+## Current slice (Android sandbox)
+- Existing deterministic core: fixed tick 0.05 s, no libGDX in domain code.
+- One original nine-base board, equal combat rules for player and AI.
+- AI: first choice at tick 80 (4 s), then one order opportunity every 40 ticks
+  (2 s). Reserve 8, capture margin 2. Defend visible threatened nests first,
+  target affordable neutral or hostile nests second, consolidate toward a frontline
+  third. Forecast production and friendly reinforcements using arrival estimates.
+  No additional troops or hidden game state. Heuristic is fallible by design.
+- Session: win/lose/draw, pause, restart. App background pauses match;
+  foreground remains paused until explicit resume. UI frame delta is capped
+  at 0.25 s to avoid unseen catch-up after an interruption; core tick semantics
+  remain unchanged.
+- Single-touch source → target taps, tap release commits; drag and multitouch
+  cancel the pending gesture. Same-base or empty-board taps deselect.
+  Enlarged base hit radius 55 world units; geometry remains unchanged.
+- Adaptive landscape viewport preserves the board and expands horizontally on
+  wider phones. Controls anchor to safe edges. Phone cutout insets are read from
+  libGDX; physical-device verification remains a gate.
+- No save during process death yet. Offline Android debug APK; iOS deferred.
+
+## Architecture / data flow
+```
+AndroidLauncher ─┐
+Lwjgl3Launcher ─┴─> game (GameScreen, BattleInputController, WorldRenderer, HUD)
+                     │
+                     v
+                    core (BattleSession → EnemyAi / SendArmyCommand
+                          → GameSimulation → Production / Movement / Combat
+                          → GameWorld)
+```
+Only the domain can mutate the world. Input emits validated commands; rendering
+reads state. The AI runs on the same tick boundary as the simulation and uses
+the same dispatch command. Match reset constructs a fresh world and AI.
+Target Java 17, existing libGDX 1.13.1 and Gradle 8.13. Android module is optional
+for desktop builds with no SDK; AGP 8.11.1, min SDK 26, compile/target 35 for
+this debug build. Recheck current store policy and native library requirements
+before any release; these settings are not a Play compliance declaration.
+
+## Visual identity: Gel Garden
+Original low-clutter, luminous gel forms against navy. Friendly nests rounded
+and mint; foe nests diamond and coral; neutral nests hexagonal and lavender.
+Owner prefixes P/E/N reinforce color. White count inside base, dark moving
+markers with faction fill, dashed route, bright selection ring. The board
+remains primary; header only ownership counters, timer, pause, bottom bar only
+command feedback and send share. No decorative badges or permanent extra panels.
+UI is English in this slice; Russian localization and expansion testing are
+planned. Palette: #101A27 navy, #142331 board, #1C2A3A panel,
+#73E9BA player, #FF9588 enemy, #B8B8D3 neutral, #F3F7F9 text.
+Use a high-resolution single bitmap-font atlas, linear filtering for text.
+Touch controls target at least 48 dp on common landscape phone sizes; actual
+safe-area-adjusted dp targets and contrast require device measurements.
+
+### Asset manifest
+| ID / source | Role | Format / size | Rights / import |
+|---|---|---|---|
+| Procedural base/army/routes | Gameplay readability | ShapeRenderer geometry; world coordinates | Original project code, no external sprites |
+| ui/slime-ui | HUD and counts | 512×512 RGBA atlas + BMFont .fnt, ASCII | DejaVu Sans, license retained beside atlas; linear filter |
+| ic_launcher | Debug app icon | 192×192 PNG, drawable-nodpi | Original procedural drawing; generator in tools |
+| UI transitions | Next polish pass | Selection pulse 120 ms, arrival ripple ~240 ms, capture flash <=350 ms | Presentation-only; no damage or gameplay on animation events |
+| SFX/music | Next polish pass | Short mono OGG/WAV cues, optional looping music | Original/cleared audio only; none shipped in current slice |
+
+Audio map for later: tap/select, dispatch (short plop), reinforcement (soft
+chime), capture (rising chord), defeat of army (muted pop), win/loss. Limit
+concurrency, separate effects/music/master, respect audio focus and background.
+No audio dependency/service or live recordings are added in this slice.
+
+## Roadmap / stage gates
+| ID | Deliverable | Definition of done | Effort (conditional) |
+|---|---|---|---|
+| S1 | Simulation + desktop prototype | Fixed-tick tests, complete map loop | Completed before this slice |
+| S2 | Android sandbox + deterministic AI + touch HUD | Debug APK, core regression; desktop mobile-layout interaction smoke; actual Android device gate outstanding | Current slice |
+| S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | 2–4 development days |
+| S4 | Tutorial, short levels, difficulty | First encounter teaches input, map progression, clear difficulty tuning; retry and pause | 4–8 days |
+| S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |
+| S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
+| S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
+
+## Quality / performance gates
+Automated: same initial state and command tick sequence produce identical
+results; valid and invalid dispatches; AI order cadence, forecast, reserve,
+reinforcement, frame partitioning, pause and enlarged touch selection; no
+negative counts; win/loss/restart. Benchmark informational core tick percentiles
+with tools/CorePerfProbe.java; this is a host JVM CPU probe, not GPU/frame data.
+Performance targets (not measurements): stable 60 FPS (16.7 ms/frame), fallback
+30 FPS on low-tier phones if profiling warrants it; P95 sim-tick CPU <2 ms under
+normal match conditions, no steady heap growth; aim <150 MiB process memory
+after 10 minutes, app download <30 MB before content packs. Warm load <3 s on
+mid-tier device. Measure CPU/GPU, frame P50/P95/P99, memory and thermal behavior
+after 10-minute repeated matches. Do not equate 20-Hz simulation with FPS.
+Single font texture, primitive geometry, no physics engine, backend, ad SDK,
+or per-slime simulation. Reduce allocations/overdraw only after profiling.
+
+Required handheld checks (not implied by desktop preview):
+- Low-tier Android 8/9 arm64 or 32-bit ARM, modern mid-tier Android 13/14,
+  Android 15/16 with camera cutout, 16:9 and 20:9 landscape, wide tablet.
+- Fresh install via debug APK, source/target taps, double taps, two fingers,
+  accidental drag, right/left landscape, safe insets and system gestures.
+- Background/resume and screen lock; explicit pause, no background time
+  advance, restart, win and loss, process death (currently fresh match).
+- Airplane mode; no online service needed. Capture logs, actual screenshots,
+  CPU/GPU timings, allocations/GC, memory and heating; check 16 KB native pages
+  and package alignment before distribution.
+- No public release/signing key, monetization or account creation without
+  explicit owner approval. Establish production signing and privacy
+  disclosures when store distribution is requested.
+
+Reference docs (checked for this implementation): Android Gradle Plugin
+8.11 compatibility (Gradle 8.13/JDK 17):
+https://developer.android.com/build/releases/agp-8-11-0-release-notes
+libGDX starter activity:
+https://libgdx.com/wiki/app/starter-classes-and-configuration
