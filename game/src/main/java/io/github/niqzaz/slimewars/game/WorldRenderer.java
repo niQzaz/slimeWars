@@ -11,6 +11,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 import io.github.niqzaz.slimewars.match.*;
+import io.github.niqzaz.slimewars.campaign.CampaignLevel;
+import io.github.niqzaz.slimewars.campaign.TutorialGuide;
 import io.github.niqzaz.slimewars.model.*;
 
 import java.util.Locale;
@@ -48,7 +50,8 @@ final class WorldRenderer implements Disposable {
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
-    void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu) {
+    void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
+                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning) {
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -70,6 +73,8 @@ final class WorldRenderer implements Disposable {
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         boolean boosted = source != null && hover != null
             && session.getWorld().hasTrail(Faction.PLAYER, source.getId(), hover.getId());
+        if (hint!=null && !dragging && session.getState()==MatchState.RUNNING && !session.isPaused())
+            drawTutorialCue(session,hint,clock);
         if (dragging) drawGesture(gesture, worldWidth, boosted);
         for (Base base : session.getWorld().getBases()) {
             drawArrivalPulse(base, clock);
@@ -81,7 +86,7 @@ final class WorldRenderer implements Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
         swarms.draw(batch, session);
-        drawHeader(session, worldWidth);
+        drawHeader(session, worldWidth, level);
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
             String number = Integer.toString(base.getGarrison());
@@ -99,10 +104,33 @@ final class WorldRenderer implements Disposable {
                     19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
             }
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, boosted);
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, boosted, hint);
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
-        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth);
+        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning);
+    }
+
+    private void drawTutorialCue(BattleSession session,TutorialGuide.Hint hint,double clock) {
+        Base from=session.getWorld().getBase(hint.sourceId()),to=session.getWorld().getBase(hint.targetId());
+        Position a=from.getPosition(),b=to.getPosition();
+        float dx=(float)(b.x()-a.x()),dy=(float)(b.y()-a.y()),len=(float)Math.hypot(dx,dy);
+        if(len<112)return;
+        float ux=dx/len,uy=dy/len;
+        float pulse=(float)(.6+.25*Math.sin(clock*4));
+        shapes.setColor(PLAYER.r,PLAYER.g,PLAYER.b,pulse);
+        for(float d=62;d<len-65;d+=33) {
+            float x=(float)a.x()+ux*d,y=(float)a.y()+uy*d;
+            shapes.triangle(x+ux*7,y+uy*7,x-ux*5-uy*5,y-uy*5+ux*5,x-ux*5+uy*5,y-uy*5-ux*5);
+        }
+        for(Base base:new Base[]{from,to}) {
+            float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
+            for(int i=0;i<4;i++) {
+                double ang=Math.toRadians(i*90+45);
+                float cx=(float)Math.cos(ang),cy=(float)Math.sin(ang);
+                shapes.rectLine(x+cx*50-cy*8,y+cy*50+cx*8,x+cx*58,y+cy*58,3);
+                shapes.rectLine(x+cx*58,y+cy*58,x+cx*50+cy*8,y+cy*50-cx*8,3);
+            }
+        }
     }
 
     private void drawBackground(BattleSession session, float worldWidth) {
@@ -262,10 +290,11 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawHeader(BattleSession session, float worldWidth) {
+    private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         left("SLIMEWARS", left+29, 664, 34, WHITE);
-        left(session.getWorld().isLivingTrailsEnabled() ? "TRAILS  /  VS AI" : "CLASSIC  /  VS AI",
+        left(level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.difficulty())
+            :session.getWorld().isLivingTrailsEnabled() ? "TRAILS  /  VS AI" : "CLASSIC  /  VS AI",
             left+30, 629, 22, FADED);
         counter("YOU", countBases(session, Faction.PLAYER), left+worldWidth*.273f+18, PLAYER);
         counter("RIVAL", countBases(session, Faction.ENEMY), left+worldWidth*.445f+18, ENEMY);
@@ -283,7 +312,7 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
-                            DispatchGesture gesture, ShareMenu menu, boolean boosted) {
+                            DispatchGesture gesture, ShareMenu menu, boolean boosted, TutorialGuide.Hint tutorial) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
@@ -300,52 +329,54 @@ final class WorldRenderer implements Disposable {
                 if (boosted) centered("TRAIL +25% SPEED", right-250, 37, 20, PLAYER);
             }
         } else {
-            left(feedback, left+30, 80, 30, WHITE);
+            left(tutorial==null?feedback:tutorial.title(), left+30, 80, 30, WHITE);
             String hint = menu.isOpen() ? "Choose how much to send"
+                : tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send again for +25% speed"
                 : "Tap the send circle to change the share";
-            left(hint, left+30, 39, 25, FADED);
+            left(hint, left+30, 39, tutorial==null?25:22, FADED);
         }
     }
 
-    private void drawOverlay(BattleSession session, float worldWidth) {
-        MatchState state = session.getState();
-        boolean paused = state == MatchState.RUNNING && session.isPaused();
-        Color color = paused ? WHITE : state == MatchState.VICTORY ? PLAYER
-            : state == MatchState.DEFEAT ? ENEMY : NEUTRAL;
+    private void drawOverlay(BattleSession session, float worldWidth, CampaignLevel level, boolean hasNext, String warning) {
+        MatchState state=session.getState();
+        boolean paused=state==MatchState.RUNNING && session.isPaused(), sandbox=level==null;
+        Color color=paused?WHITE:state==MatchState.VICTORY?PLAYER:state==MatchState.DEFEAT?ENEMY:NEUTRAL;
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0.025f, 0.045f, 0.07f, 0.83f);
+        shapes.setColor(.025f,.045f,.07f,.83f);
         shapes.rect(HudLayout.left(worldWidth),0,worldWidth,700);
-        rounded(BORDER, 280, paused ? 162 : 220, 540, paused ? 334 : 276, 24);
-        rounded(PANEL, 283, paused ? 165 : 223, 534, paused ? 328 : 270, 21);
-        if (paused) {
-            button(HudLayout.RESUME, PLAYER, true);
-            button(HudLayout.RESTART, BORDER, false);
-            button(HudLayout.MODE_RESTART, BORDER, false);
-        } else {
-            button(HudLayout.PLAY_AGAIN, color, true);
-        }
+        rounded(BORDER,280,149,540,347,24);
+        rounded(PANEL,283,152,534,341,21);
+        button(HudLayout.RESUME,paused?PLAYER:color,true);
+        button(HudLayout.RESTART,BORDER,false);
+        if(paused && sandbox) {
+            button(HudLayout.MODE_HALF,BORDER,false);
+            button(HudLayout.MENU_HALF,BORDER,false);
+        } else if(paused || hasNext) button(HudLayout.MODE_RESTART,BORDER,false);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
-        centered(paused ? "Paused" : state.name(), 550, 444, 49, color);
-        String description = paused ? "The battlefield is frozen."
-            : switch (state) {
-                case VICTORY -> "Enemy forces eliminated";
-                case DEFEAT -> "You lost your last base and army";
-                case DRAW -> "Both factions eliminated";
-                default -> "";
-            };
-        centered(description, 550, 397, 23, FADED);
-        if (paused) {
-            centered("Resume", HudLayout.RESUME.centerX(), HudLayout.RESUME.centerY(), 29, INK);
-            centered("Restart", HudLayout.RESTART.centerX(), HudLayout.RESTART.centerY(), 29, WHITE);
-            centered(session.getWorld().isLivingTrailsEnabled() ? "Restart without trails" : "Restart with trails",
-                HudLayout.MODE_RESTART.centerX(), HudLayout.MODE_RESTART.centerY(), 25, WHITE);
-        } else {
-            centered("Play again", HudLayout.PLAY_AGAIN.centerX(), HudLayout.PLAY_AGAIN.centerY(), 29, INK);
+        centered(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw",550,444,49,color);
+        String description=paused?(sandbox?"Skirmish":level.title())
+            : state==MatchState.VICTORY && !sandbox
+                ? (level.next()==null?"Campaign complete!":"Mission cleared. Next level unlocked.")
+                : switch(state){case VICTORY->"Enemy forces eliminated";case DEFEAT->"You lost your last base and army";case DRAW->"Both factions eliminated";default->"";};
+        centered(description,550,397,23,FADED);
+        if(paused){
+            centered("Resume",HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            centered("Restart",HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            if(sandbox) {
+                centered(session.getWorld().isLivingTrailsEnabled()?"Restart: Classic":"Restart: Trails",HudLayout.MODE_HALF.centerX(),HudLayout.MODE_HALF.centerY(),23,WHITE);
+                centered("Home",HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
+            } else centered("Level select",HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+        }else{
+            centered(hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry",HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            centered(sandbox?"Home":"Levels",HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            if(hasNext)centered("Replay mission",HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
+            else centered("Time  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
+            if(!sandbox&&!warning.isEmpty())centered(warning,550,169,18,ENEMY);
         }
         batch.end();
     }

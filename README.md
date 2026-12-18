@@ -30,6 +30,21 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Campaign (0.6.0-dev)
+- The home screen offers Start/Continue, Choose level and Skirmish. Four original
+  sequential missions teach capture, reinforcement, Living Trails, expansion and
+  multi-front strategy. Training has a passive rival; the three subsequent maps
+  use increasingly frequent deterministic AI decisions.
+- Victory unlocks the next level. Each mission can be replayed and its fastest
+  active simulation time is saved locally, offline. Defeat, draw, restart and
+  skirmish do not change campaign progress.
+- Training uses non-blocking contextual guidance. Skirmish preserves the previous
+  nine-base prototype and Trails/Classic comparison. Pause or results can return
+  to mission selection/home; only completed progress is saved, not an active match.
+
+[Campaign home](docs/campaign-home.png) · [Level select](docs/campaign-levels.png) ·
+[Training](docs/campaign-training.png) · [Campaign rules and QA](docs/campaign-qa.md)
+
 ## Play
 - Hold a mint round nest, drag to any other nest and release. A route preview
   marks the destination before an army is created. Tap source then target is
@@ -57,8 +72,8 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
   The trail shows arrows and remaining time. It does not stack; capture by a
   different faction breaks it. Both player and AI use the same rule.
 - Tap Pause or Back/Esc when nothing is selected. Resume or Restart in the dialog.
-  Choose "Restart without trails" for a fresh classic match, or "Restart with
-  trails" to compare. Switching mode resets the match.
+  In Skirmish choose "Restart: Classic" or "Restart: Trails" to compare.
+  Switching mode resets the match; campaign missions always use trails.
   App background stays paused when it returns. Restart resets match, IDs and AI.
 - Coral diamonds are the active opponent; lavender hexagons are neutral.
   Numbers show current base garrisons. P/E labels show the current base level;
@@ -96,9 +111,15 @@ when dispatched; an already travelling army retains that speed. The AI forecasts
 using exactly the same dispatch-speed query.
 The presentation caps long frame deltas at 0.25 s and discards background time.
 
+`core/campaign` adds immutable level data, reactive tutorial hints, versioned
+progress, and a storage port. `game` owns screen transitions, menu hit testing,
+and a libGDX Preferences adapter. Only victories update campaign progress;
+the best time is stored in ticks. Replacing a screen disposes its graphics
+resources and removes its input processor. The combat model remains headless.
+
 The Android sandbox has deterministic AI, a responsive mobile HUD,
 original procedural bases and original animated slime infantry. Further art polish,
-sound, tutorial/campaign, Living Trails playtest and balance, process-death saves, multiplayer, iOS,
+sound, campaign expansion and balance, Living Trails playtest, in-progress match saves, multiplayer, iOS,
 store release and physical-device profiling remain separate future work.
 
 See [mobile product and production plan](docs/mobile-product-plan.md) for
