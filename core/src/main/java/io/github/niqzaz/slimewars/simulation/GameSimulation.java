@@ -34,7 +34,13 @@ public final class GameSimulation {
      * If stopped (for example after a match ends), discard the remaining frame time.
      */
     public void updateWhile(double elapsedSeconds, BooleanSupplier keepRunning) {
+        updateWhile(elapsedSeconds, keepRunning, () -> {});
+    }
+
+    /** A deterministic command hook runs once, before each complete simulation tick. */
+    public void updateWhile(double elapsedSeconds, BooleanSupplier keepRunning, Runnable beforeTick) {
         Objects.requireNonNull(keepRunning, "keepRunning");
+        Objects.requireNonNull(beforeTick, "beforeTick");
         if (!Double.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
             throw new IllegalArgumentException("Elapsed time must be finite and non-negative");
         }
@@ -52,6 +58,7 @@ public final class GameSimulation {
                 accumulator = 0.0;
                 break;
             }
+            beforeTick.run();
             step();
         }
     }

@@ -2,20 +2,34 @@ package io.github.niqzaz.slimewars.game;
 
 import io.github.niqzaz.slimewars.match.DispatchShare;
 
-/** Shared drawing/input bounds, expressed in world units. */
+/** Mobile-first drawing and touch bounds in the same design coordinate space. */
 final class HudLayout {
-    static final Area RESTART = new Area(938, 628, 138, 47);
-    static final Area PLAY_AGAIN = new Area(454, 284, 192, 46);
+    static final float BOARD_BOTTOM = 115;
+    static final float BOARD_TOP = 590;
+    static final Area RESUME = new Area(322, 267, 213, 92);
+    static final Area RESTART = new Area(565, 267, 213, 92);
+    static final Area PLAY_AGAIN = new Area(427, 256, 246, 94);
 
     private HudLayout() {}
 
-    static Area shareButton(DispatchShare share) {
-        return new Area(790 + share.ordinal() * 95, 31, 87, 42);
+    static float left(float worldWidth) { return (1100 - worldWidth) / 2f; }
+    static float right(float worldWidth) { return 1100 - left(worldWidth); }
+
+    static Area pause(float worldWidth) {
+        return new Area(right(worldWidth) - 140, 600, 125, 92);
+    }
+
+    static Area shareButton(DispatchShare share, float worldWidth) {
+        return new Area(right(worldWidth) - 375 + share.ordinal() * 121, 8, 112, 99);
     }
 
     record Area(float x, float y, float width, float height) {
         boolean contains(float px, float py) {
             return px >= x && px <= x + width && py >= y && py <= y + height;
+        }
+
+        Area expanded(float horizontal, float vertical) {
+            return new Area(x-horizontal, y-vertical, width+horizontal*2, height+vertical*2);
         }
 
         float centerX() { return x + width / 2; }

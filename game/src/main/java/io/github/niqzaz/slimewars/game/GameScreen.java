@@ -1,51 +1,94 @@
 package io.github.niqzaz.slimewars.game;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
 
-/** One gameplay screen with a fixed design viewport and a replaceable match session. */
+/** A single match screen, with safe-area fit, explicit pause and a fresh opponent on restart. */
 public final class GameScreen extends ScreenAdapter {
-    private final FitViewport viewport = new FitViewport(LevelFactory.WORLD_WIDTH,
-        LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
+    private final ExtendViewport viewport = new ExtendViewport(LevelFactory.WORLD_WIDTH,
+        LevelFactory.WORLD_HEIGHT, 0, LevelFactory.WORLD_HEIGHT, new OrthographicCamera());
     private final WorldRenderer renderer = new WorldRenderer();
-    private BattleSession session = new BattleSession(LevelFactory.createPrototype());
+    private BattleSession session = newMatch();
     private final BattleInputController input = new BattleInputController(viewport, session,
         this::restart, this::onAction);
-    private String feedback = "Select one of your green bases.";
+    private String feedback = "Tap a mint base to select.";
+    private boolean discardNextDelta = true;
+    private boolean wasPaused;
+    private int safeLeft, safeRight, safeTop, safeBottom;
 
     @Override
     public void show() {
-        viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        Gdx.input.setCatchKey(Input.Keys.BACK, true);
         Gdx.input.setInputProcessor(input);
     }
 
     @Override
     public void render(float delta) {
+        // Insets can settle after immersive bars appear/disappear without a resize callback.
+        if (insetsChanged()) resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         boolean hadSelection = session.getSelectedBase() != null;
-        session.update(delta);
-        if (hadSelection && session.getSelectedBase() == null) {
-            feedback = "Source lost. Select another green base.";
+        if (!discardNextDelta && !(wasPaused && !session.isPaused())) {
+            // A long OS interruption must not simulate seconds of unseen battle in one render.
+            session.update(Math.min(delta, 0.25f));
         }
-        ScreenUtils.clear(0.026f, 0.050f, 0.064f, 1f);
+        discardNextDelta = false;
+        wasPaused = session.isPaused();
+        if (hadSelection && session.getSelectedBase() == null) {
+            feedback = "Source lost. Select another mint base.";
+        }
+        ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         renderer.render(viewport.getCamera(), session, feedback);
     }
 
+    private boolean insetsChanged() {
+        return safeLeft != Gdx.graphics.getSafeInsetLeft() || safeRight != Gdx.graphics.getSafeInsetRight()
+            || safeTop != Gdx.graphics.getSafeInsetTop() || safeBottom != Gdx.graphics.getSafeInsetBottom();
+    }
+
     @Override
     public void resize(int width, int height) {
-        viewport.update(width, height, true);
+        safeLeft = Gdx.graphics.getSafeInsetLeft();
+        safeRight = Gdx.graphics.getSafeInsetRight();
+        safeTop = Gdx.graphics.getSafeInsetTop();
+        safeBottom = Gdx.graphics.getSafeInsetBottom();
+        viewport.update(Math.max(1, width - safeLeft - safeRight),
+            Math.max(1, height - safeTop - safeBottom), true);
+        viewport.setScreenPosition(viewport.getScreenX() + safeLeft, viewport.getScreenY() + safeBottom);
+        // Keep the original map centered; wide phones gain usable space beside it, not stretched bases.
+        viewport.getCamera().position.set(LevelFactory.WORLD_WIDTH / 2f, LevelFactory.WORLD_HEIGHT / 2f, 0);
+        viewport.apply();
+        input.resetGesture();
+    }
+
+    @Override
+    public void pause() {
+        session.pause();
+        input.resetGesture();
+        discardNextDelta = true;
+    }
+
+    @Override
+    public void resume() {
+        // Remain visibly paused until the player taps Resume; never catch up background time.
+        discardNextDelta = true;
     }
 
     @Override
     public void hide() {
         if (Gdx.input.getInputProcessor() == input) {
             Gdx.input.setInputProcessor(null);
+            Gdx.input.setCatchKey(Input.Keys.BACK, false);
         }
+        input.resetGesture();
     }
 
     @Override
@@ -54,20 +97,26 @@ public final class GameScreen extends ScreenAdapter {
         renderer.dispose();
     }
 
+    private static BattleSession newMatch() {
+        return new BattleSession(LevelFactory.createPrototype(), new EnemyAi(EnemyAi.Settings.standard()));
+    }
+
     private void restart() {
-        session = new BattleSession(LevelFactory.createPrototype());
+        session = newMatch();
         input.setSession(session);
-        feedback = "Select one of your green bases.";
+        feedback = "Tap a mint base to select.";
+        discardNextDelta = true;
     }
 
     private void onAction(BattleSession.Action action) {
         feedback = switch (action) {
-            case SELECTED -> "Click a different base to dispatch.";
-            case SENT -> "Army dispatched. Select another source.";
-            case NO_UNITS -> "No slimes available yet. Wait for production.";
-            case NOT_OWNED -> "Only green bases can be selected as sources.";
-            case NO_BASE, CANCELLED -> "Select one of your green bases.";
-            case MATCH_OVER -> "Match finished. Restart to play again.";
+            case SELECTED -> "Tap another base to send.";
+            case SENT -> "Army dispatched";
+            case NO_UNITS -> "Wait for production.";
+            case NOT_OWNED -> "Choose a mint base you own.";
+            case NO_BASE, CANCELLED -> "Tap a mint base to select.";
+            case MATCH_OVER -> "Match finished.";
+            case PAUSED -> "Match paused.";
         };
     }
 }

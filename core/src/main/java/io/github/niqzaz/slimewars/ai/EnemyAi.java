@@ -1,0 +1,186 @@
+package io.github.niqzaz.slimewars.ai;
+
+import io.github.niqzaz.slimewars.command.SendArmyCommand;
+import io.github.niqzaz.slimewars.model.Army;
+import io.github.niqzaz.slimewars.model.Base;
+import io.github.niqzaz.slimewars.model.Faction;
+import io.github.niqzaz.slimewars.model.GameWorld;
+
+import java.util.Objects;
+
+/**
+ * Deterministic, fully visible-state opponent. One validated order per decision interval;
+ * no extra production, hidden bonuses, frame-time dependence, or random cheating.
+ */
+public final class EnemyAi {
+    public record Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin) {
+        public Settings {
+            if (initialDelayTicks < 0 || decisionIntervalTicks <= 0 || reserve < 0 || captureMargin <= 0) {
+                throw new IllegalArgumentException("Invalid AI settings");
+            }
+        }
+        // 4 seconds to orient the player, then an order opportunity every 2 seconds.
+        public static Settings standard() { return new Settings(80, 40, 8, 2); }
+    }
+
+    private record Order(int sourceId, int targetId, int units, double score) {}
+    private record Threat(long attackers, long reinforcements, double firstArrival) {}
+
+    private final Settings settings;
+    private long nextDecisionTick;
+
+    public EnemyAi(Settings settings) {
+        this.settings = Objects.requireNonNull(settings, "settings");
+        nextDecisionTick = settings.initialDelayTicks();
+    }
+
+    /** Called before each fixed tick. Returns the dispatched army or null if no legal order is useful. */
+    public Army update(GameWorld world, long tick) {
+        Objects.requireNonNull(world, "world");
+        if (tick < nextDecisionTick) {
+            return null;
+        }
+        nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
+            ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
+        Order order = defend(world);
+        if (order == null) {
+            order = attack(world);
+        }
+        if (order == null) {
+            order = consolidate(world);
+        }
+        return order == null ? null : new SendArmyCommand(Faction.ENEMY, order.sourceId(),
+            order.targetId(), order.units()).execute(world);
+    }
+
+    private Order defend(GameWorld world) {
+        Order best = null;
+        for (Base target : world.getBases()) {
+            if (target.getOwner() != Faction.ENEMY) continue;
+            Threat threat = threatTo(world, target);
+            if (threat.attackers() == 0) continue;
+            double defenders = target.getGarrison() + threat.reinforcements()
+                + Math.floor(target.getProductionProgress() + target.getProductionRate() * threat.firstArrival());
+            double need = threat.attackers() + (double) settings.captureMargin() - defenders;
+            if (need <= 0) continue;
+            for (Base source : world.getBases()) {
+                if (source == target || source.getOwner() != Faction.ENEMY) continue;
+                int available = available(world, source);
+                double eta = travelTime(source, target);
+                if (available == 0 || eta >= threat.firstArrival()) continue;
+                int units = (int) Math.min(available, Math.ceil(need));
+                // Prefer covering a larger deficit and getting there sooner.
+                best = better(best, new Order(source.getId(), target.getId(), units, units * 4.0 - eta));
+            }
+        }
+        return best;
+    }
+
+    private Order attack(GameWorld world) {
+        Order best = null;
+        for (Base source : world.getBases()) {
+            if (source.getOwner() != Faction.ENEMY) continue;
+            int available = available(world, source);
+            if (available < settings.captureMargin()) continue;
+            for (Base target : world.getBases()) {
+                if (target.getOwner() == Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
+                double eta = travelTime(source, target);
+                // Estimate production during travel and visible friendly reinforcements.
+                double defenders = target.getGarrison();
+                if (target.getOwner() != Faction.NEUTRAL) {
+                    defenders += Math.ceil(target.getProductionProgress() + target.getProductionRate() * eta);
+                }
+                for (Army army : world.getArmies()) {
+                    if (army.getTargetBaseId() == target.getId() && army.getOwner() == target.getOwner()
+                        && arrivalTime(army) <= eta) {
+                        defenders += army.getSize();
+                    }
+                }
+                double required = Math.ceil(defenders) + settings.captureMargin();
+                if (!Double.isFinite(required) || required > available) continue;
+                int units = (int) required;
+                // Cheap nearby neutral territory is attractive, but a feasible attack on a
+                // player base also removes production. Stable ties use ascending base IDs.
+                double strategicValue = target.getOwner() == Faction.PLAYER ? 125 : 95;
+                double score = strategicValue - units * 1.6 - eta * 7.0;
+                best = better(best, new Order(source.getId(), target.getId(), units, score));
+            }
+        }
+        return best;
+    }
+
+    private Order consolidate(GameWorld world) {
+        Order best = null;
+        // Transfer spare units toward a friendly frontline base only when no attack is affordable.
+        for (Base source : world.getBases()) {
+            if (source.getOwner() != Faction.ENEMY) continue;
+            int available = available(world, source);
+            if (available < Math.max(4, settings.reserve())) continue;
+            double sourceFront = nearestPlayerBase(world, source);
+            for (Base target : world.getBases()) {
+                if (target == source || target.getOwner() != Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
+                double targetFront = nearestPlayerBase(world, target);
+                if (!Double.isFinite(sourceFront) || sourceFront - targetFront < 100) continue;
+                int units = Math.max(1, available / 2);
+                double score = (sourceFront - targetFront) * 0.1 - travelTime(source, target) + units;
+                best = better(best, new Order(source.getId(), target.getId(), units, score));
+            }
+        }
+        return best;
+    }
+
+    private int available(GameWorld world, Base base) {
+        Threat threat = threatTo(world, base);
+        // Keep enough units to withstand visible hostile arrivals; do not strip a threatened base.
+        long reserve = Math.max(settings.reserve(),
+            Math.max(0, threat.attackers() - threat.reinforcements()) + (long) settings.captureMargin());
+        return (int) Math.max(0, base.getGarrison() - reserve);
+    }
+
+    private static Threat threatTo(GameWorld world, Base target) {
+        long attackers = 0, reinforcements = 0;
+        double first = Double.POSITIVE_INFINITY;
+        for (Army army : world.getArmies()) {
+            if (army.getTargetBaseId() == target.getId() && army.getOwner() == Faction.PLAYER) {
+                attackers += army.getSize();
+                first = Math.min(first, arrivalTime(army));
+            }
+        }
+        for (Army army : world.getArmies()) {
+            if (army.getTargetBaseId() == target.getId() && army.getOwner() == Faction.ENEMY
+                && arrivalTime(army) <= first) {
+                reinforcements += army.getSize();
+            }
+        }
+        return new Threat(attackers, reinforcements, first);
+    }
+
+    private static boolean hasEnemyArmyHeadingTo(GameWorld world, Base target) {
+        for (Army army : world.getArmies()) {
+            if (army.getOwner() == Faction.ENEMY && army.getTargetBaseId() == target.getId()) return true;
+        }
+        return false;
+    }
+
+    private static double nearestPlayerBase(GameWorld world, Base source) {
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Base base : world.getBases()) {
+            if (base.getOwner() == Faction.PLAYER) {
+                nearest = Math.min(nearest, source.getPosition().distanceTo(base.getPosition()));
+            }
+        }
+        return nearest;
+    }
+
+    private static double travelTime(Base source, Base target) {
+        return source.getPosition().distanceTo(target.getPosition()) / SendArmyCommand.DEFAULT_ARMY_SPEED;
+    }
+
+    private static double arrivalTime(Army army) {
+        return army.getPosition().distanceTo(army.getTargetPosition()) / army.getSpeed();
+    }
+
+    private static Order better(Order current, Order candidate) {
+        return current == null || candidate.score() > current.score() ? candidate : current;
+    }
+}
