@@ -90,7 +90,12 @@ enum UiText {
         e("Both factions eliminated","Обе стороны уничтожены"),e("Resume","Продолжить"),e("Restart","Заново"),
         e("Restart: Classic","Бой: классика"),e("Restart: Trails","Бой: тропы"),e("Home","Меню"),
         e("Level select","Выбрать миссию"),e("Next level","Далее"),e("Retry","Повторить"),e("Levels","Миссии"),
-        e("Replay mission","Повторить миссию"),e("Time","Время")
+        e("Replay mission","Повторить миссию"),e("Time","Время"),
+        e("Graphics quality","Качество графики"),e("Low","Низкое"),e("Medium","Среднее"),e("High","Высокое"),
+        e("Glowing forest","Светящийся лес"),e("Crystal caverns","Кристальные пещеры"),
+        e("Mushroom valley","Грибная долина"),e("Flooded ruins","Затопленные руины"),
+        e("Frozen lands","Ледяные земли"),e("Volcanic wastes","Вулканические земли"),
+        e("Luminous swamp","Светящееся болото"),e("Colony heart","Сердце колонии")
     );
     private static Map.Entry<String,String> e(String en,String ru){return new AbstractMap.SimpleImmutableEntry<>(en,ru);}
 }

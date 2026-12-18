@@ -34,8 +34,9 @@ final class BattleFx {
         Kind best=null;
         for(Base base:current.getBases()){
             Seen old=seen.get(base.getId());
+            if(old!=null && old.arrival()==base.getArrivalSerial() && old.ownership()==base.getOwnershipRevision()
+                && old.level()==base.getLevel().getNumber() && old.owner()==base.getOwner())continue;
             Seen next=Seen.of(base);
-            if(next.equals(old))continue;
             seen.put(base.getId(),next);
             if(old==null)continue;
             Kind kind=null;
@@ -51,5 +52,6 @@ final class BattleFx {
         }
         return best==null?null:best.sound;
     }
+    Cue cueFor(int baseId){return cues.get(baseId);}
     Collection<Cue> active(){return cues.values();}
 }

@@ -22,6 +22,13 @@ final class MenuScreen extends ScreenAdapter {
     private final SlimeWarsGame game;
     private final CampaignController campaign;
     private final GelArt art;
+    private final Atmosphere atmosphere;
+    private static final Color DEEP=Color.valueOf("0B1828"), GLASS=Color.valueOf("243E4A"),
+        SHINE=Color.valueOf("527D7E"), MINT_TOP=Color.valueOf("C2FFE1"), MINT_BOTTOM=Color.valueOf("55C9A1"),
+        GOLD=Color.valueOf("FFE3A0"), DARK_GLASS=new Color(.025f,.055f,.09f,.88f);
+    private float pageAge,clock;
+    private MenuLayout.Page lastPage;
+    private int lastLevelPage=-1;
     private final ExtendViewport viewport=new ExtendViewport(1100,700,0,700,new OrthographicCamera());
     private final ShapeRenderer shapes=new ShapeRenderer();
     private final SpriteBatch batch=new SpriteBatch();
@@ -32,7 +39,7 @@ final class MenuScreen extends ScreenAdapter {
     private int levelPage;
     private int leftInset,rightInset,topInset,bottomInset;
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
-        this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
+        this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.atmosphere=new Atmosphere(art);this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
 
@@ -56,8 +63,24 @@ final class MenuScreen extends ScreenAdapter {
         viewport.apply();
         shapes.setProjectionMatrix(viewport.getCamera().combined);batch.setProjectionMatrix(viewport.getCamera().combined);
         CampaignProgress progress=campaign.progress();
+        boolean reduced=game.settings().reducedMotion();
+        float step=Math.max(0,Math.min(delta,.075f));
+        clock=(clock+step)%3600;
+        if(page!=lastPage||levelPage!=lastLevelPage){pageAge=0;lastPage=page;lastLevelPage=levelPage;}
+        pageAge=Math.min(1,pageAge+step);
+        float width=viewport.getWorldWidth(),left=HudLayout.left(width);
+        batch.begin();
+        batch.setColor(page==MenuLayout.Page.HOME?.86f:.36f,page==MenuLayout.Page.HOME?.86f:.41f,page==MenuLayout.Page.HOME?.86f:.48f,1);
+        art.hero(batch,left,0,width,700);
+        batch.setColor(1,1,1,1);
+        atmosphere.draw(batch,Biome.FOREST,game.settings().quality(),reduced,clock,left,0,width,700);
+        batch.end();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(BG);shapes.rect(HudLayout.left(viewport.getWorldWidth()),0,viewport.getWorldWidth(),700);
+        if(page!=MenuLayout.Page.HOME){
+            shapes.setColor(.02f,.045f,.075f,.68f);shapes.rect(left,0,width,700);
+        }
         switch(page){
             case HOME->homeShapes(progress);
             case LEVELS->levelShapes(progress);
@@ -66,7 +89,12 @@ final class MenuScreen extends ScreenAdapter {
         shapes.end();
         batch.begin();batch.setColor(Color.WHITE);
         switch(page){
-            case HOME->{art.hero(batch,560,345,465,295);batch.draw(art.slime(Faction.PLAYER),65,505,70,70);homeText(progress);}
+            case HOME->{
+                float bob=reduced?0:(float)Math.abs(Math.sin(clock*3.2));
+                batch.draw(art.slime(Faction.PLAYER,1),66,507+bob*8,72-bob*7,72+bob*6);
+                batch.draw(art.slime(Faction.PLAYER,3),146,515-bob*5,50+bob*4,50-bob*4);
+                homeText(progress);
+            }
             case LEVELS->{levelArt();levelText(progress);}
             case SETTINGS->settingsText();
         }
@@ -75,20 +103,29 @@ final class MenuScreen extends ScreenAdapter {
         else if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.HOME)
             fit(t(campaign.warning()),562,81,18,465,CORAL);
         batch.end();
+        if(!reduced&&pageAge<.24f){
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.begin(ShapeRenderer.ShapeType.Filled);
+            shapes.setColor(.025f,.055f,.09f,.5f*(1-VisualMotion.ease(pageAge/.24f)));
+            shapes.rect(left,0,width,700);shapes.end();
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+        }
     }
     private void homeShapes(CampaignProgress progress) {
+        panel(42,8,481,684,DARK_GLASS);
+        panel(548,97,489,247,DARK_GLASS);
+        shapes.setColor(SHINE);shapes.rect(568,338,449,2);
         button(MenuLayout.CONTINUE,MINT,true);
         button(MenuLayout.LEVELS,BORDER,false);
         button(MenuLayout.SKIRMISH,BORDER,false);
         button(MenuLayout.SETTINGS,BORDER,false);
-        panel(548,97,489,555,BORDER);
-        panel(550,99,485,551,PANEL);
-        panel(560,345,465,295,BOARD);
         float fraction=progress.completedCount()/(float)CampaignLevel.values().length;
         panel(578,155,429,11,BORDER);
         if(fraction>0){shapes.setColor(MINT);shapes.rect(578,155,429*fraction,11);}
     }
     private void homeText(CampaignProgress progress) {
+        text("SLIMEWARS",68,644,64,INK);
         text("SLIME",65,649,64,WHITE);
         glyph.setText(font,"SLIME");
         text("WARS",65+glyph.width,649,64,MINT);
@@ -146,12 +183,12 @@ final class MenuScreen extends ScreenAdapter {
             boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
             text(String.format(Locale.ROOT,"%02d",level.ordinal()+1),a.x()+15,a.y()+390,28,unlocked?MINT:MUTED);
             centerFit(t(level.title()),mid,a.y()+342,28,a.width()-20,unlocked?WHITE:MUTED);
-            centerFit(t(level.difficulty()),mid,a.y()+303,20,a.width()-20,unlocked?MINT:MUTED);
+            centerFit(t(Biome.forLevel(level).title),mid,a.y()+303,21,a.width()-20,unlocked?MINT:MUTED);
             Long best=progress.bestTicks(level,game.settings().difficulty());
             int stars=progress.stars(level,game.settings().difficulty());
             String small=best!=null?UiText.stars(stars)+"  "+preciseTime(best)
                 :unlocked?"3★ ≤ "+formatTime(level.goldSeconds()*20L):t("Win previous level");
-            centerFit(small,mid,a.y()+106,20,a.width()-18,best!=null?MINT:MUTED);
+            centerFit(small,mid,a.y()+106,20,a.width()-18,best!=null?GOLD:MUTED);
             centerFit(t(cleared?"Replay":unlocked?"Play":"Locked"),unlocked?mid:mid+9,a.y()+52,unlocked?27:23,a.width()-56,unlocked?INK:MUTED);
         }
         HudLayout.Area back=MenuLayout.back(viewport.getWorldWidth());
@@ -172,7 +209,9 @@ final class MenuScreen extends ScreenAdapter {
             if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());
             float x=a.x()+15,y=a.y()+129,w=a.width()-30,h=147;
-            art.floor(batch,x,y,w,h);
+            batch.setColor(1,1,1,campaign.progress().unlocked(level)?1:.67f);
+            art.floor(batch,Biome.forLevel(level),x,y,w,h);
+            batch.setColor(1,1,1,1);
             float symbol=Math.min(33,w/7);
             for(CampaignLevel.Nest n:level.nests()) {
                 float px=x+12+n.x()/1100f*(w-24),py=y+8+(n.y()-115)/475f*(h-16);
@@ -186,6 +225,7 @@ final class MenuScreen extends ScreenAdapter {
         settingsRow(MenuLayout.EFFECTS,options.effects());
         settingsRow(MenuLayout.MOTION,options.reducedMotion());
         settingsRow(MenuLayout.LANGUAGE,true);
+        settingsRow(MenuLayout.QUALITY,true);
         button(MenuLayout.BACK,BORDER,false);
     }
     private void settingsRow(HudLayout.Area a,boolean on){
@@ -201,8 +241,11 @@ final class MenuScreen extends ScreenAdapter {
         settingsRowText(MenuLayout.EFFECTS,"Sound effects","Dispatch, impact, capture and victory cues",options.effects());
         settingsRowText(MenuLayout.MOTION,"Reduced motion","Less bounce and particles; instant share menu",options.reducedMotion());
         settingsRowText(MenuLayout.LANGUAGE,"Language","Interface language",true,options.language()==UiText.RU?"RU":"EN");
+        text(t("Graphics quality"),MenuLayout.QUALITY.x()+25,MenuLayout.QUALITY.y()+54,28,WHITE);
+        centerFit(t(options.quality().label()),MenuLayout.QUALITY.x()+MenuLayout.QUALITY.width()-92,
+            MenuLayout.QUALITY.centerY(),25,125,INK);
         center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
-        if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,80,22,740,CORAL);
+        if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,580,19,740,CORAL);
     }
     private void settingsRowText(HudLayout.Area a,String title,String description,boolean on){
         settingsRowText(a,title,description,on,t(on?"ON":"OFF"));
@@ -215,14 +258,25 @@ final class MenuScreen extends ScreenAdapter {
     private void button(HudLayout.Area a,Color color,boolean filled) {
         panel(a.x(),a.y()-3,a.width(),a.height(),INK);
         panel(a.x(),a.y(),a.width(),a.height(),color);
-        if(!filled)panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,BOARD);
-        else{shapes.setColor(Color.valueOf("B2F7D8"));shapes.rect(a.x()+17,a.y()+a.height()-5,a.width()-34,2);}
+        if(!filled){
+            panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,DEEP);
+            shapes.rect(a.x()+11,a.y()+4,a.width()-22,a.height()-8,DEEP,DEEP,GLASS,GLASS);
+        } else {
+            panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,MINT_BOTTOM);
+            shapes.rect(a.x()+11,a.y()+4,a.width()-22,a.height()-8,MINT_BOTTOM,MINT_BOTTOM,MINT_TOP,MINT_TOP);
+        }
+        shapes.setColor(filled?MINT_TOP:SHINE);
+        boolean pressed=input.active>=0&&!input.cancelled&&a.contains(input.origin.x,input.origin.y);
+        float highlight=game.settings().reducedMotion()?1:.88f+.12f*(float)Math.sin(clock*2.6);
+        if(pressed){shapes.setColor(.02f,.06f,.09f,.27f);shapes.rect(a.x()+9,a.y()+7,a.width()-18,a.height()-14);shapes.setColor(filled?MINT_TOP:SHINE);}
+        shapes.rect(a.x()+17,a.y()+a.height()-5,(a.width()-34)*highlight,1.5f);
     }
     private void panel(float x,float y,float w,float h,Color color) {
         float r=Math.min(16,Math.min(w,h)/2);
-        shapes.setColor(color);shapes.rect(x+r,y,w-2*r,h);shapes.rect(x,y+r,w,h-2*r);
-        shapes.circle(x+r,y+r,r,20);shapes.circle(x+w-r,y+r,r,20);
-        shapes.circle(x+r,y+h-r,r,20);shapes.circle(x+w-r,y+h-r,r,20);
+        shapes.setColor(color);shapes.rect(x+r,y,w-2*r,h);
+        shapes.rect(x,y+r,r,h-2*r);shapes.rect(x+w-r,y+r,r,h-2*r);
+        shapes.arc(x+r,y+r,r,180,90,8);shapes.arc(x+w-r,y+r,r,270,90,8);
+        shapes.arc(x+r,y+h-r,r,90,90,8);shapes.arc(x+w-r,y+h-r,r,0,90,8);
     }
     private UiText ui(){return game.settings().language();}
     private String t(String english){return ui().t(english);}
@@ -250,6 +304,7 @@ final class MenuScreen extends ScreenAdapter {
             case EFFECTS -> game.changeSettings(game.settings().toggleEffects());
             case MOTION -> game.changeSettings(game.settings().toggleMotion());
             case LANGUAGE -> game.changeSettings(game.settings().toggleLanguage());
+            case QUALITY -> game.changeSettings(game.settings().cycleQuality());
             case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
             case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
             case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);

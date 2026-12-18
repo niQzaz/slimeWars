@@ -15,6 +15,7 @@ public final class SlimeWarsGame extends Game {
     private AudioDirector audio;
     private PresentationSettings settings=PresentationSettings.DEFAULT;
     private String settingsWarning="";
+    private final FrameProbe frameProbe=Boolean.getBoolean("slimewars.frameProbe")?new FrameProbe():null;
     GelArt art(){return art;}
     AudioDirector audio(){return audio;}
     PresentationSettings settings(){return settings;}
@@ -53,6 +54,13 @@ public final class SlimeWarsGame extends Game {
             try {setScreen(factory.get());if(old!=null)old.dispose();}
             finally {transitionPending=false;}
         });
+    }
+    @Override public void render(){
+        if(frameProbe==null){super.render();return;}
+        Screen screen=getScreen();
+        long start=System.nanoTime();
+        super.render();
+        frameProbe.sample(screen,Gdx.graphics.getDeltaTime(),System.nanoTime()-start);
     }
     @Override public void pause(){super.pause();if(audio!=null)audio.pause();}
     @Override public void resume(){super.resume();if(audio!=null)audio.resume();}
