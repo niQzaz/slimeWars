@@ -47,9 +47,12 @@ final class DefenseForecast {
         }
         events.sort(ORDER);
         long net=0, required=0, first=Long.MAX_VALUE;
+        int carry=target.getArmorCarry();
         for (Arrival a : events) {
-            net += a.delta();
-            if (a.delta()>=0) continue;
+            if (a.delta()>=0) {net+=a.delta();continue;}
+            long raw=-a.delta();
+            net-=target.getRole().hostileDamage(raw,carry);
+            carry=target.getRole().nextArmorCarry(raw,carry);
             long produced=(long)Math.min(Integer.MAX_VALUE, Math.floor(target.getProductionProgress()
                 + target.getProductionRate() * (a.tick()*GameSimulation.FIXED_STEP_SECONDS) + 1e-12));
             long atRisk=Math.max(0, (long)margin-net-produced);

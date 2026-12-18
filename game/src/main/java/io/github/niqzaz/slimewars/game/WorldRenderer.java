@@ -30,6 +30,7 @@ final class WorldRenderer implements Disposable {
     private static final Color ENEMY = Color.valueOf("FF9C88");
     private static final Color NEUTRAL = Color.valueOf("C5BFE3");
     private static final Color INK = Color.valueOf("122733");
+    private static final Color NURSERY=Color.valueOf("FFE4A6"), FORTRESS=Color.valueOf("D7C8FF"), RELAY=Color.valueOf("9EE6F2");
 
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final SpriteBatch batch = new SpriteBatch();
@@ -104,6 +105,18 @@ final class WorldRenderer implements Disposable {
         swarms.draw(batch, session,reducedMotion,quality);
         if(!reducedMotion)for(Base base:session.getWorld().getBases())drawProduction(base);
         batch.setColor(1,1,1,1);
+        // All role badges are drawn in one bounded pass, above the faction sprites.
+        if(level==null) {
+            batch.end();
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            shapes.begin(ShapeRenderer.ShapeType.Filled);
+            for(Base base:session.getWorld().getBases())drawRoleBadge(base);
+            shapes.end();
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+            batch.begin();
+            batch.setColor(1,1,1,1);
+        }
         drawHeader(session, worldWidth, level,fx,clock,reducedMotion,frameSummary);
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
@@ -115,6 +128,8 @@ final class WorldRenderer implements Disposable {
                 case NEUTRAL -> ui==UiText.RU?"Н":"N";
             } + base.getId() + (base.getOwner() == Faction.NEUTRAL ? "" : (ui==UiText.RU?"  У":"  L") + base.getLevel().getNumber()),
                 (float)p.x(), (float)p.y() - 54, 22, FADED);
+            if(base.getRole()!=BaseRole.STANDARD)
+                fitCenter(BaseRolePresentation.name(base.getRole(),ui),(float)p.x(),(float)p.y()-77,18,142,roleColor(base.getRole()));
         }
         for (TrailRenderer.Visual v : trails.visuals()) {
             if (v.label() != null) {
@@ -122,7 +137,7 @@ final class WorldRenderer implements Disposable {
                     19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
             }
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint);
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null);
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion);
@@ -262,6 +277,31 @@ final class WorldRenderer implements Disposable {
                 x+(float)Math.cos(b)*52,y+(float)Math.sin(b)*52,2.4f);
         }
     }
+    private static Color roleColor(BaseRole role) {
+        return switch(role){case NURSERY->NURSERY;case FORTRESS->FORTRESS;case RELAY->RELAY;default->WHITE;};
+    }
+
+    /** Original, static non-color cues: buds, shield, and linked nodes. */
+    private void drawRoleBadge(Base base) {
+        BaseRole role=base.getRole();
+        if(role==BaseRole.STANDARD)return;
+        float x=(float)base.getPosition().x()+43,y=(float)base.getPosition().y()+37;
+        Color accent=roleColor(role);
+        shapes.setColor(INK);shapes.circle(x,y,17,28);
+        shapes.setColor(accent);shapes.circle(x,y,15,28);
+        shapes.setColor(INK);shapes.circle(x,y,13,28);
+        shapes.setColor(accent);
+        switch(role){
+            case NURSERY -> {shapes.circle(x,y+5,4.2f,16);shapes.circle(x-5,y-4,4.2f,16);shapes.circle(x+5,y-4,4.2f,16);}
+            case FORTRESS -> {shapes.rect(x-7,y,14,7);shapes.triangle(x-7,y,x+7,y,x,y-9);}
+            case RELAY -> {
+                shapes.rectLine(x-7,y-5,x+7,y+5,3);
+                shapes.circle(x-7,y-5,4,16);shapes.circle(x+7,y+5,4,16);
+            }
+            default -> {}
+        }
+    }
+
     private void drawBaseGlow(Base base,double clock,boolean reduced) {
         Color color=factionColor(base.getOwner());
         float size=VisualMotion.colonySize(base.getLevel().getNumber())*1.35f;
@@ -321,17 +361,20 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
-                            DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial) {
+                            DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial,boolean specialized) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
         if (source != null) {
-            fitLeft(t("Base")+" "+source.getId()+(ui==UiText.RU?"  -  У":"  -  L")+source.getLevel().getNumber()
+            fitLeft((specialized?BaseRolePresentation.name(source.getRole(),ui):t("Base"))+" "+source.getId()+(ui==UiText.RU?"  -  У":"  -  L")+source.getLevel().getNumber()
                 +"  /  "+source.getGarrison()+" "+t("slimes"),left+30,80,31,worldWidth-445,WHITE);
             BaseLevel next = source.getLevel().next();
-            String rate = String.format(Locale.ROOT, "%s/%s", source.getProductionRate(),ui==UiText.RU?"с":"s");
-            fitLeft("+"+rate+"  |  "+(next==null?t("Max level"):t("Next level: ")+next.getThreshold()),
-                left+30,39,25,worldWidth-445,PLAYER);
+            String rate = String.format(Locale.ROOT, "%.2f/%s", source.getProductionRate(),ui==UiText.RU?"с":"s");
+            Base info=gesture!=null&&gesture.hover()!=null?gesture.hover():source;
+            String detail="+"+rate+"  |  "+(next==null?t("Max level"):t("Next level: ")+next.getThreshold());
+            if(specialized&&info.getRole()!=BaseRole.STANDARD)
+                detail=BaseRolePresentation.effect(info.getRole(),ui,session.getWorld().isLivingTrailsEnabled())+"  |  "+detail;
+            fitLeft(detail,left+30,39,25,worldWidth-445,PLAYER);
             if (!menu.isVisible()) {
                 String amount=t(gesture!=null?"Release to send ":"Send ")+session.sendSizeFrom(source);
                 fitCenter(amount,right-250,bonus>0?73:58,28,225,WHITE);
@@ -343,6 +386,8 @@ final class WorldRenderer implements Disposable {
                 : tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap the send circle to change the share";
+            if(specialized&&!menu.isVisible()&&!trails.hasPlayerTrail())
+                hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(menu.isVisible()?555:150),FADED);
         }
     }

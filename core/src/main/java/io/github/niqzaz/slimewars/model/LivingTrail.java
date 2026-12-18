@@ -22,7 +22,7 @@ public record LivingTrail(int sourceBaseId, int targetBaseId, Faction owner,
     }
 
     public double speedMultiplier() { return 1.0 + speedBonusPercent() / 100.0; }
-    public long lifetimeTicks() { return lifetimeTicks(level); }
+    public long lifetimeTicks() { return expiresTick-createdTick; }
 
     static long lifetimeTicks(int level) { return 240L + 80L * (level - 1); }
 

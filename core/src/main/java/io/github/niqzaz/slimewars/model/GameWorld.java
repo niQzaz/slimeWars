@@ -151,7 +151,7 @@ public final class GameWorld {
                     || army.getInitialSize() < LivingTrail.MIN_PROGRESS_UNITS) return;
                 level = Math.min(LivingTrail.MAX_LEVEL, previous.level() + 1);
             }
-            long lifetime = LivingTrail.lifetimeTicks(level);
+            long lifetime = LivingTrail.lifetimeTicks(level) + source.getRole().trailExtensionTicks();
             long expires = created > Long.MAX_VALUE - lifetime ? Long.MAX_VALUE : created + lifetime;
             LivingTrail trail = new LivingTrail(source.getId(), target.getId(), army.getOwner(),
                 created, expires, source.getOwnershipRevision(), target.getOwnershipRevision(), level);

@@ -30,6 +30,13 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Base specialization (0.11.0-dev)
+- The skirmish offers Standard, Nursery (+35% production), Fortress (blocks every
+  third hostile unit, -15% production), and Relay (+4 s outgoing trails).
+- Static role badges and localized hints; AI respects role rules; no new
+  controls or dependencies. Existing eight missions and best records unchanged.
+- See [base roles and QA](docs/base-specialization-qa.md).
+
 ## Beta stability (0.10.1-dev)
 - Tactical AI now forecasts individual wave arrivals, including visible friendly
   reinforcements, to defend bases without hidden bonuses.

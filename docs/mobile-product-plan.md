@@ -173,7 +173,8 @@ separate signing and handheld validation gate.
 | S5c | Visual overhaul | Eight biomes, quality tiers and reduced motion, desktop and APK CI | Implemented; physical-device profiling pending |
 | S6a | Living Trails 2.0 gameplay beta | Tier progression and anti-spam, shared AI rules, bounded visual cues, JUnit and debug APK | First beta increment |
 | S6b | Balance and handheld stability | Wave-aware AI, save transfer, diagnostics, A/B playtest on all 8 maps, signing continuity and device FPS/memory/thermal | 0.10.1-dev implementation; handheld metrics pending |
-| S6c | Base roles and campaign expansion | Prototype Nursery/Fortress/Relay, then 4 original tutorial maps if balance is proven | Deferred |
+| S6c | Base specialization | Playable Standard/Nursery/Fortress/Relay skirmish, deterministic role and AI tests, unchanged campaign | 0.11.0-dev role-map beta |
+| S6d | Campaign expansion | Four original missions teaching roles and network tactics, preserve all original records | Next increment after role-map QA |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
 

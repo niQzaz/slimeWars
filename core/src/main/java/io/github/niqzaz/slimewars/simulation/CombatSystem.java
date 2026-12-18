@@ -18,10 +18,10 @@ public final class CombatSystem {
                 // Ownership and garrison are read anew for every arrival.
                 if (target.getOwner() == army.getOwner()) {
                     target.addUnits(units);
-                } else if (units > target.getGarrison()) {
-                    target.capture(army.getOwner(), units - target.getGarrison());
                 } else {
-                    target.removeUnits(units);
+                    int damage=target.absorbHostileWave(units);
+                    if (damage > target.getGarrison()) target.capture(army.getOwner(), damage-target.getGarrison());
+                    else target.removeUnits(damage);
                 }
                 target.recordArrival(army.getOwner());
             }

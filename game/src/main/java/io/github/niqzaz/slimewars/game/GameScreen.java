@@ -22,7 +22,7 @@ public final class GameScreen extends ScreenAdapter {
     private final SlimeWarsGame game;
     private final CampaignController campaign;
     private final Difficulty difficulty;
-    private final CampaignLevel level; // null = unchanged skirmish
+    private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
     private TutorialGuide tutorial;
@@ -140,7 +140,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
-        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
+        return level==null?new BattleSession(LevelFactory.createSpecializedSkirmish(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
             :level.newSession(difficulty);
     }
 

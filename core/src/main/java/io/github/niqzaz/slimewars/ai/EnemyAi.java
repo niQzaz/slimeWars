@@ -3,6 +3,7 @@ package io.github.niqzaz.slimewars.ai;
 import io.github.niqzaz.slimewars.command.SendArmyCommand;
 import io.github.niqzaz.slimewars.model.Army;
 import io.github.niqzaz.slimewars.model.Base;
+import io.github.niqzaz.slimewars.model.BaseRole;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
 import io.github.niqzaz.slimewars.model.LivingTrail;
@@ -92,7 +93,7 @@ public final class EnemyAi {
             if (threat.attackers() == 0) continue;
             double defenders = target.getGarrison() + threat.reinforcements()
                 + Math.floor(target.getProductionProgress() + target.getProductionRate() * threat.firstArrival());
-            double need = threat.attackers() + (double) settings.captureMargin() - defenders;
+            double need = target.previewHostileDamage(threat.attackers()) + (double) settings.captureMargin() - defenders;
             if (need <= 0) continue;
             for (Base source : world.getBases()) {
                 if (source == target || source.getOwner() != Faction.ENEMY) continue;
@@ -120,7 +121,7 @@ public final class EnemyAi {
                 double eta = travelTime(world, source, target);
                 // Estimate production during travel and visible friendly reinforcements.
                 // Iterate a conservative estimate until the number of waves fits its own arrival horizon.
-                double required = settings.captureMargin() + (double)target.getGarrison();
+                double required = target.rawForDamage((long)settings.captureMargin()+target.getGarrison());
                 // Tactical mode can support an existing order when visible defenders
                 // have grown or received reinforcements. Credit only waves arriving
                 // by the new order's horizon; never count a distant army as already there.
@@ -137,7 +138,7 @@ public final class EnemyAi {
                             defenders += army.getUnitsArrivingWithin(tailEta);
                         }
                     }
-                    double next = Math.ceil(defenders) + settings.captureMargin()
+                    double next = target.rawForDamage((long)Math.min(Long.MAX_VALUE,Math.ceil(defenders)+settings.captureMargin()))
                         - (incoming ? incomingWithin(world,target,tailEta) : 0);
                     if (next <= 0) { needed = false; break; }
                     if (next <= required) break;
@@ -152,6 +153,7 @@ public final class EnemyAi {
                 // Taking a logistics hub severs its active connections. Cap the
                 // preference so opportunistic captures remain viable.
                 score += Math.min(15, world.networkImportance(target.getId()) * 2.5);
+                score += roleValue(world,target);
                 if (settings.tactical()) {
                     // High-output colonies and affordable focused attacks are valuable.
                     score += 12 * target.getProductionRate() + (incoming ? 18 : 0);
@@ -177,7 +179,8 @@ public final class EnemyAi {
                 int units = available / 2;
                 if (world.isLivingTrailsEnabled() && units < LivingTrail.MIN_PROGRESS_UNITS) continue;
                 double eta = travelTime(world, source, target);
-                double score = (sourceFront - targetFront) * 0.1 - eta + units;
+                double score = (sourceFront - targetFront) * 0.1 - eta + units
+                    + (world.isLivingTrailsEnabled() && target.getRole()==BaseRole.RELAY?5:0);
                 LivingTrail trail = world.getTrail(source.getId(), target.getId());
                 if (trail != null) {
                     double tailTicks = (eta + (Army.waveCountFor(units) - 1) * Army.WAVE_INTERVAL_SECONDS) * 20;
@@ -197,12 +200,21 @@ public final class EnemyAi {
         if (settings.tactical()) {
             reserve=Math.max(Math.max(settings.reserve(),settings.captureMargin()),pressures.get(base.getId()).reserve());
             reserve+=Math.min(4,world.networkImportance(base.getId()));
+            if(world.isLivingTrailsEnabled()&&base.getRole()==BaseRole.RELAY)reserve+=2;
         } else {
             Threat threat = threatTo(world,base);
             reserve=Math.max(settings.reserve(),
-                Math.max(0,threat.attackers()-threat.reinforcements())+(long)settings.captureMargin());
+                Math.max(0,base.previewHostileDamage(threat.attackers())-threat.reinforcements())+(long)settings.captureMargin());
         }
         return (int) Math.max(0, base.getGarrison() - reserve);
+    }
+
+    private static int roleValue(GameWorld world,Base target) {
+        return switch(target.getRole()){
+            case STANDARD,FORTRESS -> 0;
+            case NURSERY -> 8;
+            case RELAY -> world.isLivingTrailsEnabled()?7:0;
+        };
     }
 
     private static Threat threatTo(GameWorld world, Base target) {

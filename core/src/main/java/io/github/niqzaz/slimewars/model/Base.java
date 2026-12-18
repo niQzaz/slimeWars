@@ -9,6 +9,8 @@ public final class Base {
     private final int id;
     private final Position position;
     private final double baseProductionRate;
+    private final BaseRole role;
+    private int armorCarry;
     private Faction owner;
     private int garrison;
     private double productionProgress;
@@ -22,15 +24,33 @@ public final class Base {
     }
 
     public Base(int id, Position position, Faction owner, int garrison, double productionRate) {
+        this(id,position,owner,garrison,productionRate,BaseRole.STANDARD);
+    }
+
+    public Base(int id, Position position, Faction owner, int garrison, double productionRate, BaseRole role) {
         if (id <= 0 || garrison < 0 || !Double.isFinite(productionRate) || productionRate < 0) {
             throw new IllegalArgumentException("Invalid base configuration");
         }
         this.id = id;
+        this.role = Objects.requireNonNull(role,"role");
         this.position = Objects.requireNonNull(position, "position");
         this.owner = Objects.requireNonNull(owner, "owner");
         this.garrison = garrison;
         this.baseProductionRate = productionRate;
         this.level = owner == Faction.NEUTRAL ? BaseLevel.ONE : BaseLevel.forGarrison(garrison);
+    }
+
+    public BaseRole getRole(){return role;}
+    public int getArmorCarry(){return armorCarry;}
+    public long previewHostileDamage(long attackers){return role.hostileDamage(attackers,armorCarry);}
+    public long rawForDamage(long damage){return role.rawForDamage(damage,armorCarry);}
+
+    /** Called only by combat, after confirming the arrival is hostile. */
+    public int absorbHostileWave(int units){
+        if(units<=0)throw new IllegalArgumentException("Invalid wave");
+        int effective=(int)previewHostileDamage(units);
+        armorCarry=role.nextArmorCarry(units,armorCarry);
+        return effective;
     }
 
     public int getId() { return id; }
@@ -40,7 +60,7 @@ public final class Base {
     public BaseLevel getLevel() { return level; }
     public double getProductionRate() {
         return owner == Faction.NEUTRAL ? 0
-            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier());
+            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier());
     }
     public double getProductionProgress() { return productionProgress; }
     public long getArrivalSerial() { return arrivalSerial; }
@@ -85,6 +105,7 @@ public final class Base {
         // Captured nests restart progression based only on the surviving attackers.
         level = BaseLevel.forGarrison(survivors);
         productionProgress = 0.0;
+        armorCarry = 0;
     }
 
     /** Update a fractional-unit accumulator; only complete units enter the garrison. */
