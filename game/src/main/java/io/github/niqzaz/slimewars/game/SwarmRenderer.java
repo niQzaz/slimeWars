@@ -1,26 +1,17 @@
 package io.github.niqzaz.slimewars.game;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.utils.Disposable;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.model.Army;
-import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.Position;
 
 /** Draws an original, animated slime formation directly from the simulation wave clock. */
-final class SwarmRenderer implements Disposable {
-    private final Texture texture = new Texture(Gdx.files.classpath("units/swarm.png"));
-    private final TextureRegion friendly = new TextureRegion(texture, 0, 0, 64, 64);
-    private final TextureRegion hostile = new TextureRegion(texture, 64, 0, 64, 64);
+final class SwarmRenderer {
+    private final GelArt art;
+    SwarmRenderer(GelArt art){this.art=art;}
 
-    SwarmRenderer() {
-        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-    }
-
-    void draw(SpriteBatch batch, BattleSession session) {
+    void draw(SpriteBatch batch, BattleSession session, boolean reducedMotion) {
         double offset = session.getRenderOffsetSeconds();
         double time = session.getTick() * .05 + offset;
         long candidates = 0;
@@ -41,7 +32,7 @@ final class SwarmRenderer implements Disposable {
             double length = Math.hypot(dx, dy);
             if (length <= 0) continue;
             float ux = (float)(dx / length), uy = (float)(dy / length);
-            TextureRegion region = army.getOwner() == Faction.PLAYER ? friendly : hostile;
+            TextureRegion region = art.slime(army.getOwner());
             for (int wave = army.getResolvedWaves(); wave < army.getWaveCount(); wave++) {
                 if (army.getElapsedSeconds() + offset < army.getLaunchDelay(wave)) break;
                 double travel = army.getWaveProgress(wave, offset) * length;
@@ -53,14 +44,14 @@ final class SwarmRenderer implements Disposable {
                     float fore = SwarmLayout.longitudinal(slot, count);
                     double localTravel = travel + fore;
                     // Bases conceal the troop's origin and arrival without covering garrison text.
-                    if (localTravel < 30 || localTravel > length - 26) continue;
+                    if (localTravel < 39 || localTravel > length - 37) continue;
                     double phase = time * 13.0 + wave * 1.27 + slot * 1.9 + (army.getId() % 11);
-                    float bob = (float)Math.abs(Math.sin(phase));
-                    float side = SwarmLayout.lateral(slot, count) + (float)Math.sin(phase*.55)*1.5f;
+                    float bob = reducedMotion?0:(float)Math.abs(Math.sin(phase));
+                    float side = SwarmLayout.lateral(slot, count) + (reducedMotion?0:(float)Math.sin(phase*.55)*1.7f);
                     float x = cx + ux*fore - uy*side;
                     float y = cy + uy*fore + ux*side + bob*2.7f;
-                    float width = 20.5f - bob*2.0f;
-                    float height = 22f + bob*2.8f;
+                    float width = 24f - bob*2.6f;
+                    float height = 25f + bob*3.4f;
                     batch.draw(region, x-width/2, y-height/2, width, height);
                     rendered++;
                 }
@@ -68,5 +59,4 @@ final class SwarmRenderer implements Disposable {
         }
     }
 
-    @Override public void dispose() { texture.dispose(); }
 }

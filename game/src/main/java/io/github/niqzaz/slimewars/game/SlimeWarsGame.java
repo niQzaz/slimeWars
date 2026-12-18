@@ -11,7 +11,26 @@ import java.util.function.Supplier;
 public final class SlimeWarsGame extends Game {
     private CampaignController campaign;
     private boolean transitionPending;
+    private GelArt art;
+    private AudioDirector audio;
+    private PresentationSettings settings=PresentationSettings.DEFAULT;
+    private String settingsWarning="";
+    GelArt art(){return art;}
+    AudioDirector audio(){return audio;}
+    PresentationSettings settings(){return settings;}
+    String settingsWarning(){return settingsWarning;}
+    void changeSettings(PresentationSettings next){
+        settings=next;
+        audio.apply(next);
+        try{
+            Preferences p=Gdx.app.getPreferences("slimewars-presentation");
+            p.putString("snapshot",next.encode());p.flush();settingsWarning="";
+        }catch(RuntimeException failure){settingsWarning="Settings could not be saved.";}
+    }
     @Override public void create() {
+        try{settings=PresentationSettings.decode(Gdx.app.getPreferences("slimewars-presentation").getString("snapshot",""));}
+        catch(RuntimeException failure){settingsWarning="Settings unavailable. Defaults loaded.";}
+        art=new GelArt();audio=new AudioDirector();audio.apply(settings);
         campaign=new CampaignController(new CampaignController.Storage() {
             private Preferences preferences(){return Gdx.app.getPreferences("slimewars-campaign");}
             public String read(){return preferences().getString("snapshot","");}
@@ -35,7 +54,11 @@ public final class SlimeWarsGame extends Game {
             finally {transitionPending=false;}
         });
     }
+    @Override public void pause(){super.pause();if(audio!=null)audio.pause();}
+    @Override public void resume(){super.resume();if(audio!=null)audio.resume();}
     @Override public void dispose() {
         if(getScreen()!=null)getScreen().dispose();
+        if(audio!=null)audio.dispose();
+        if(art!=null)art.dispose();
     }
 }

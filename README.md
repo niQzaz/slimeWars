@@ -30,6 +30,23 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Gel Garden (0.7.0-dev)
+- Original illustrated micro-garden home and subdued battlefield, living colony
+  atlas (four levels), and animated jade/coral swarm sprites. Shape, color and
+  numerical garrisons continue to distinguish factions and levels.
+- Capture, impact, reinforcement and upgrade effects reflect committed simulation
+  state. The original ambient loop and nine event cues are optional.
+- Settings stores music, sound effects and reduced motion independently on the
+  device. Reduced motion removes bounce and excess particles, and opens the share
+  menu instantly; actual movement and combat are unchanged.
+
+![Gel Garden home (actual desktop screenshot)](docs/gel-garden-home.jpg)
+
+![Gel Garden swarm battle (actual wide-layout desktop screenshot)](docs/gel-garden-battle.jpg)
+
+[Settings](docs/gel-garden-settings.jpg) · [Levels](docs/gel-garden-levels.jpg) ·
+[Living trail](docs/gel-garden-trail.jpg) · [Art manifest and QA](docs/gel-garden-polish-qa.md)
+
 ## Campaign (0.6.0-dev)
 - The home screen offers Start/Continue, Choose level and Skirmish. Four original
   sequential missions teach capture, reinforcement, Living Trails, expansion and
@@ -118,8 +135,8 @@ the best time is stored in ticks. Replacing a screen disposes its graphics
 resources and removes its input processor. The combat model remains headless.
 
 The Android sandbox has deterministic AI, a responsive mobile HUD,
-original procedural bases and original animated slime infantry. Further art polish,
-sound, campaign expansion and balance, Living Trails playtest, in-progress match saves, multiplayer, iOS,
+original Gel Garden bases, animated slime infantry and original audio. Further
+localization, campaign expansion and balance, Living Trails playtest, in-progress match saves, multiplayer, iOS,
 store release and physical-device profiling remain separate future work.
 
 See [mobile product and production plan](docs/mobile-product-plan.md) for

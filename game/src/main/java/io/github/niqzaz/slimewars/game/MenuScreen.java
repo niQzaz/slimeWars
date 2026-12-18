@@ -15,11 +15,12 @@ import java.util.Locale;
 
 /** Original landscape campaign front end; hit targets are the actual rendered cards. */
 final class MenuScreen extends ScreenAdapter {
-    private static final Color BG=Color.valueOf("101A27"), PANEL=Color.valueOf("1C2A3A"), BOARD=Color.valueOf("142331"),
-        BORDER=Color.valueOf("34485A"), WHITE=Color.valueOf("F3F7F9"), MUTED=Color.valueOf("A9BDC8"),
-        MINT=Color.valueOf("73E9BA"), CORAL=Color.valueOf("FF9588"), LILAC=Color.valueOf("B8B8D3"), INK=Color.valueOf("122733");
+    private static final Color BG=Color.valueOf("0C1C24"), PANEL=Color.valueOf("162D36"), BOARD=Color.valueOf("10272E"),
+        BORDER=Color.valueOf("35555B"), WHITE=Color.valueOf("F3F7F9"), MUTED=Color.valueOf("A9BDC8"),
+        MINT=Color.valueOf("83F1C0"), CORAL=Color.valueOf("FF9C88"), LILAC=Color.valueOf("C5BFE3"), INK=Color.valueOf("122733");
     private final SlimeWarsGame game;
     private final CampaignController campaign;
+    private final GelArt art;
     private final ExtendViewport viewport=new ExtendViewport(1100,700,0,700,new OrthographicCamera());
     private final ShapeRenderer shapes=new ShapeRenderer();
     private final SpriteBatch batch=new SpriteBatch();
@@ -29,7 +30,7 @@ final class MenuScreen extends ScreenAdapter {
     private MenuLayout.Page page;
     private int leftInset,rightInset,topInset,bottomInset;
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
-        this.game=game;this.campaign=campaign;this.page=page;
+        this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
 
@@ -55,42 +56,53 @@ final class MenuScreen extends ScreenAdapter {
         CampaignProgress progress=campaign.progress();
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(BG);shapes.rect(HudLayout.left(viewport.getWorldWidth()),0,viewport.getWorldWidth(),700);
-        if(page==MenuLayout.Page.HOME) homeShapes(progress); else levelShapes(progress);
+        switch(page){
+            case HOME->homeShapes(progress);
+            case LEVELS->levelShapes(progress);
+            case SETTINGS->settingsShapes();
+        }
         shapes.end();
-        batch.begin();
-        if(page==MenuLayout.Page.HOME) homeText(progress); else levelText(progress);
-        if(!campaign.warning().isEmpty()) text(campaign.warning(),page==MenuLayout.Page.HOME?65:MenuLayout.contentLeft(viewport.getWorldWidth())+284,72,21,CORAL);
+        batch.begin();batch.setColor(Color.WHITE);
+        switch(page){
+            case HOME->{art.hero(batch,560,345,465,295);batch.draw(art.slime(Faction.PLAYER),65,505,70,70);homeText(progress);}
+            case LEVELS->{levelArt();levelText(progress);}
+            case SETTINGS->settingsText();
+        }
+        if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
+            text(campaign.warning(),MenuLayout.contentLeft(viewport.getWorldWidth())+284,72,21,CORAL);
+        else if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.HOME)
+            text(campaign.warning(),562,81,18,CORAL);
         batch.end();
     }
     private void homeShapes(CampaignProgress progress) {
         button(MenuLayout.CONTINUE,MINT,true);
         button(MenuLayout.LEVELS,BORDER,false);
         button(MenuLayout.SKIRMISH,BORDER,false);
-        panel(550,97,485,507,PANEL);
-        panel(570,222,445,200,BOARD);
-        diagram(progress.continueLevel(),590,230,405,184);
+        button(MenuLayout.SETTINGS,BORDER,false);
+        panel(548,97,489,555,BORDER);
+        panel(550,99,485,551,PANEL);
+        panel(560,345,465,295,BOARD);
         float fraction=progress.completedCount()/(float)CampaignLevel.values().length;
-        panel(583,155,419,11,BORDER);
-        if(fraction>0){shapes.setColor(MINT);shapes.rect(583,155,419*fraction,11);}
-        // Small slime with two eyes, built from original game primitives.
-        shapes.setColor(MINT);shapes.circle(94,549,29,32);
-        shapes.setColor(INK);shapes.circle(85,552,4,12);shapes.circle(103,552,4,12);
-        shapes.setColor(WHITE);shapes.circle(82,561,3,10);
+        panel(578,155,429,11,BORDER);
+        if(fraction>0){shapes.setColor(MINT);shapes.rect(578,155,429*fraction,11);}
     }
     private void homeText(CampaignProgress progress) {
-        text("SLIMEWARS",65,649,64,WHITE);
-        text("Grow. Connect. Conquer.",65,502,31,MINT);
-        text("Offline colony strategy",65,453,25,MUTED);
+        text("SLIME",65,649,64,WHITE);
+        glyph.setText(font,"SLIME");
+        text("WARS",65+glyph.width,649,64,MINT);
+        text("Capture. Connect. Conquer.",65,492,28,MINT);
+        text("Offline colony strategy",65,448,25,MUTED);
         center(progress.completedCount()==0?"Start campaign":progress.completedCount()==CampaignLevel.values().length?"Replay final mission":"Continue campaign",
             MenuLayout.CONTINUE.centerX(),MenuLayout.CONTINUE.centerY(),34,INK);
         center("Choose level",MenuLayout.LEVELS.centerX(),MenuLayout.LEVELS.centerY(),31,WHITE);
         center("Skirmish",MenuLayout.SKIRMISH.centerX(),MenuLayout.SKIRMISH.centerY(),31,WHITE);
-        text(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION",583,573,22,MINT);
-        text(progress.continueLevel().title(),583,533,40,WHITE);
-        text(progress.continueLevel().difficulty(),583,489,20,MINT);
-        text(progress.continueLevel().description(),583,451,21,MUTED);
-        text(progress.completedCount()+" / "+CampaignLevel.values().length+" missions cleared",583,200,25,WHITE);
-        text("Best times saved on this device",583,131,21,MUTED);
+        center("Settings",MenuLayout.SETTINGS.centerX(),MenuLayout.SETTINGS.centerY(),26,WHITE);
+        text(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION",578,325,20,MINT);
+        center(progress.continueLevel().difficulty(),952,315,20,MUTED);
+        text(progress.continueLevel().title(),578,294,39,WHITE);
+        text(progress.continueLevel().description(),578,245,21,MUTED);
+        text(progress.completedCount()+" / "+CampaignLevel.values().length+" missions cleared",578,199,25,WHITE);
+        text("Best times saved on this device",578,131,21,MUTED);
     }
     private void levelShapes(CampaignProgress progress) {
         for(CampaignLevel level:CampaignLevel.values()) {
@@ -99,7 +111,6 @@ final class MenuScreen extends ScreenAdapter {
             panel(a.x(),a.y(),a.width(),a.height(),cleared?MINT:unlocked?BORDER:BOARD);
             panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,PANEL);
             panel(a.x()+12,a.y()+125,a.width()-24,155,BOARD);
-            diagram(level,a.x()+19,a.y()+135,a.width()-38,135);
             HudLayout.Area status=new HudLayout.Area(a.x()+12,a.y()+13,a.width()-24,78);
             button(status,unlocked?MINT:BORDER,unlocked);
             if(!unlocked) {
@@ -132,21 +143,50 @@ final class MenuScreen extends ScreenAdapter {
         long seconds=ticks/20;
         return String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
     }
-    private void diagram(CampaignLevel level,float x,float y,float w,float h) {
-        for(CampaignLevel.Nest n:level.nests()) {
-            float px=x+n.x()/1100f*w,py=y+(n.y()-115)/475f*h;
-            // Deliberately schematic: preview layout, not a second gameplay renderer.
-            Color c=n.owner()==Faction.PLAYER?MINT:n.owner()==Faction.ENEMY?CORAL:LILAC;
-            int sides=n.owner()==Faction.PLAYER?24:n.owner()==Faction.ENEMY?4:6;
-            float radius=w>350?15:9;
-            shapes.setColor(c);shapes.circle(px,py,radius,sides);
-            shapes.setColor(INK);shapes.circle(px,py,radius-3,sides);
-            shapes.setColor(c);shapes.circle(px,py,radius*.29f,12);
+    private void levelArt(){
+        for(CampaignLevel level:CampaignLevel.values()){
+            HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());
+            float x=a.x()+15,y=a.y()+129,w=a.width()-30,h=147;
+            art.floor(batch,x,y,w,h);
+            float symbol=Math.min(33,w/7);
+            for(CampaignLevel.Nest n:level.nests()) {
+                float px=x+12+n.x()/1100f*(w-24),py=y+8+(n.y()-115)/475f*(h-16);
+                batch.draw(art.nest(n.owner(),1),px-symbol/2,py-symbol/2,symbol,symbol);
+            }
         }
     }
+    private void settingsShapes(){
+        PresentationSettings options=game.settings();
+        settingsRow(MenuLayout.MUSIC,options.music());
+        settingsRow(MenuLayout.EFFECTS,options.effects());
+        settingsRow(MenuLayout.MOTION,options.reducedMotion());
+        button(MenuLayout.BACK,BORDER,false);
+    }
+    private void settingsRow(HudLayout.Area a,boolean on){
+        panel(a.x(),a.y(),a.width(),a.height(),BORDER);
+        panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,PANEL);
+        panel(a.x()+a.width()-160,a.y()+17,136,60,on?MINT:BOARD);
+    }
+    private void settingsText(){
+        text("Settings",65,659,52,WHITE);
+        text("Sound and animation",65,605,27,MUTED);
+        PresentationSettings options=game.settings();
+        settingsRowText(MenuLayout.MUSIC,"Music","Ambient Gel Garden soundtrack",options.music());
+        settingsRowText(MenuLayout.EFFECTS,"Sound effects","Dispatch, impact, capture and victory cues",options.effects());
+        settingsRowText(MenuLayout.MOTION,"Reduced motion","Less bounce and particles; instant share menu",options.reducedMotion());
+        center("Back",MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
+        if(!game.settingsWarning().isEmpty())text(game.settingsWarning(),285,80,22,CORAL);
+    }
+    private void settingsRowText(HudLayout.Area a,String title,String description,boolean on){
+        text(title,a.x()+25,a.y()+80,30,WHITE);
+        text(description,a.x()+25,a.y()+37,22,MUTED);
+        center(on?"ON":"OFF",a.x()+a.width()-92,a.centerY(),28,on?INK:WHITE);
+    }
     private void button(HudLayout.Area a,Color color,boolean filled) {
+        panel(a.x(),a.y()-3,a.width(),a.height(),INK);
         panel(a.x(),a.y(),a.width(),a.height(),color);
         if(!filled)panel(a.x()+2,a.y()+2,a.width()-4,a.height()-4,BOARD);
+        else{shapes.setColor(Color.valueOf("B2F7D8"));shapes.rect(a.x()+17,a.y()+a.height()-5,a.width()-34,2);}
     }
     private void panel(float x,float y,float w,float h,Color color) {
         float r=Math.min(16,Math.min(w,h)/2);
@@ -162,10 +202,15 @@ final class MenuScreen extends ScreenAdapter {
         font.draw(batch,glyph,x-glyph.width/2,y+glyph.height/2);
     }
     private void choose(MenuLayout.Choice choice) {
+        if(choice.action()!=MenuLayout.Action.NONE)game.audio().play(SoundCue.SELECT);
         switch(choice.action()) {
             case CONTINUE,LEVEL -> game.openBattle(choice.level());
             case SKIRMISH -> game.openBattle(null);
             case LEVELS -> page=MenuLayout.Page.LEVELS;
+            case SETTINGS -> page=MenuLayout.Page.SETTINGS;
+            case MUSIC -> game.changeSettings(game.settings().toggleMusic());
+            case EFFECTS -> game.changeSettings(game.settings().toggleEffects());
+            case MOTION -> game.changeSettings(game.settings().toggleMotion());
             case BACK -> page=MenuLayout.Page.HOME;
             case NONE -> {}
         }
@@ -213,7 +258,7 @@ final class MenuScreen extends ScreenAdapter {
         }
         @Override public boolean keyDown(int keycode){
             if(keycode==Input.Keys.BACK||keycode==Input.Keys.ESCAPE){
-                if(page==MenuLayout.Page.LEVELS)page=MenuLayout.Page.HOME;
+                if(page!=MenuLayout.Page.HOME)page=MenuLayout.Page.HOME;
                 else Gdx.app.exit();
                 return true;
             }

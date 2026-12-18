@@ -128,6 +128,14 @@ simulation time is recorded, and previously cleared missions can be replayed.
 Skirmish retains the experimental comparison mode. The ability to resume a
 partially played battle after process death is still deferred.
 
+## Gel Garden polish (0.7.0-dev)
+
+See [art, sound, resource budgets and QA](gel-garden-polish-qa.md). Original
+art and sound assets are integrated; audio and reduced motion settings persist.
+The desktop visual and audio initialization smoke and APK build are verified.
+Actual device frame timing, memory, audio focus, thermal testing, and localization
+remain outstanding.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
@@ -137,7 +145,7 @@ partially played battle after process death is still deferred.
 | S2c | Marching slime waves and percentage control | Gradual authoritative arrivals, original sprite atlas, expandable 25/50/75/100 control, desktop smoke and Android APK | Current update |
 | S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | Implementation complete, human A/B pending |
 | S4 | Tutorial, short levels, difficulty | Home, four missions, original maps, local progress, retry/pause, headless winning playthroughs | Implementation complete; human difficulty test pending |
-| S5 | Art, sound, performance polish | Approved sprite/FX/audio manifests, measured device budgets, localization and accessibility | 1–2 weeks |
+| S5 | Art, sound, performance polish | Original art/audio/FX, persisted accessibility settings, device budgets, localization | Presentation implementation complete; physical-device profiling and localization pending |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
 
