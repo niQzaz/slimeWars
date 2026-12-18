@@ -152,6 +152,13 @@ Route tiers, junction disruption, meaningful reinforcement, tier feedback and
 fair AI logistics are the first gameplay beta increment; no new base types or
 missions until this mechanic is tested on Android.
 
+## Balance and stability — 0.10.1-dev
+
+Owner confirmed 0.10.0-dev runs. Tactical wave-aware defense, offline save-code
+transfer, and opt-in frame diagnostics strengthen the beta before new content.
+See [beta stability QA](beta-stability-qa.md). Same-key upgrade is still a
+separate signing and handheld validation gate.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
@@ -165,7 +172,7 @@ missions until this mechanic is tested on Android.
 | S5b | Campaign expansion, difficulty, stars and Russian UI | Eight maps, migrated save, independent records, all 21 active combinations pass a legal-command feasibility probe | Implemented; human balance and device review pending |
 | S5c | Visual overhaul | Eight biomes, quality tiers and reduced motion, desktop and APK CI | Implemented; physical-device profiling pending |
 | S6a | Living Trails 2.0 gameplay beta | Tier progression and anti-spam, shared AI rules, bounded visual cues, JUnit and debug APK | First beta increment |
-| S6b | Balance and handheld stability | A/B playtest, all 8 maps, save upgrade with same key, device FPS/memory/thermal | Before content expansion |
+| S6b | Balance and handheld stability | Wave-aware AI, save transfer, diagnostics, A/B playtest on all 8 maps, signing continuity and device FPS/memory/thermal | 0.10.1-dev implementation; handheld metrics pending |
 | S6c | Base roles and campaign expansion | Prototype Nursery/Fortress/Relay, then 4 original tutorial maps if balance is proven | Deferred |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |

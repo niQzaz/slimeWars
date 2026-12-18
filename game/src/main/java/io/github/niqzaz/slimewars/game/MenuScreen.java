@@ -37,6 +37,8 @@ final class MenuScreen extends ScreenAdapter {
     private final MenuInput input=new MenuInput();
     private MenuLayout.Page page;
     private int levelPage;
+    private String toolsStatus="";
+    private boolean toolsError;
     private int leftInset,rightInset,topInset,bottomInset;
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
         this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.atmosphere=new Atmosphere(art);this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
@@ -85,6 +87,7 @@ final class MenuScreen extends ScreenAdapter {
             case HOME->homeShapes(progress);
             case LEVELS->levelShapes(progress);
             case SETTINGS->settingsShapes();
+            case TOOLS->toolsShapes();
         }
         shapes.end();
         batch.begin();batch.setColor(Color.WHITE);
@@ -97,6 +100,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             case LEVELS->{levelArt();levelText(progress);}
             case SETTINGS->settingsText();
+            case TOOLS->toolsText(progress);
         }
         if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
             centerFit(t(campaign.warning()),550,119,19,900,CORAL);
@@ -226,6 +230,7 @@ final class MenuScreen extends ScreenAdapter {
         settingsRow(MenuLayout.MOTION,options.reducedMotion());
         settingsRow(MenuLayout.LANGUAGE,true);
         settingsRow(MenuLayout.QUALITY,true);
+        button(MenuLayout.TOOLS,BORDER,false);
         button(MenuLayout.BACK,BORDER,false);
     }
     private void settingsRow(HudLayout.Area a,boolean on){
@@ -244,8 +249,50 @@ final class MenuScreen extends ScreenAdapter {
         text(t("Graphics quality"),MenuLayout.QUALITY.x()+25,MenuLayout.QUALITY.y()+54,28,WHITE);
         centerFit(t(options.quality().label()),MenuLayout.QUALITY.x()+MenuLayout.QUALITY.width()-92,
             MenuLayout.QUALITY.centerY(),25,125,INK);
+        centerFit(t("Beta tools"),MenuLayout.TOOLS.centerX(),MenuLayout.TOOLS.centerY(),26,MenuLayout.TOOLS.width()-22,WHITE);
         center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
         if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,580,19,740,CORAL);
+    }
+    private void toolsShapes(){
+        button(MenuLayout.COPY_PROGRESS,MINT,true);
+        button(MenuLayout.IMPORT_PROGRESS,BORDER,false);
+        settingsRow(MenuLayout.DIAGNOSTICS,game.settings().diagnostics());
+        button(MenuLayout.BACK,BORDER,false);
+    }
+    private void toolsText(CampaignProgress progress){
+        fit(t("Progress and diagnostics"),65,659,50,970,WHITE);
+        text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),65,580,28,MINT);
+        fit(t("Copy the code to a safe place before reinstalling."),65,530,25,970,MUTED);
+        fit(t("Import adds progress and keeps the best records."),65,493,25,970,MUTED);
+        centerFit(t("Copy save code"),MenuLayout.COPY_PROGRESS.centerX(),MenuLayout.COPY_PROGRESS.centerY(),30,430,INK);
+        centerFit(t("Import from clipboard"),MenuLayout.IMPORT_PROGRESS.centerX(),MenuLayout.IMPORT_PROGRESS.centerY(),30,430,WHITE);
+        if(!toolsStatus.isEmpty())fit(t(toolsStatus),65,320,25,970,toolsError?CORAL:MINT);
+        if(!campaign.warning().isEmpty())fit(t(campaign.warning()),65,278,20,970,CORAL);
+        settingsRowText(MenuLayout.DIAGNOSTICS,"Frame diagnostics","Show FPS / p95 frame time in battle",game.settings().diagnostics());
+        if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,123,19,740,CORAL);
+        center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
+    }
+    private void copyProgress(){
+        try {
+            String code=campaign.exportCode();
+            if(code==null){toolsStatus="Save unavailable for transfer.";toolsError=true;return;}
+            Gdx.app.getClipboard().setContents(code);
+            toolsStatus="Code copied. Save it outside the game.";toolsError=false;
+        } catch(RuntimeException failure){toolsStatus="Clipboard unavailable.";toolsError=true;}
+    }
+    private void importProgress(){
+        try {
+            CampaignController.ImportResult result=campaign.importCode(Gdx.app.getClipboard().getContents());
+            toolsError=result!=CampaignController.ImportResult.IMPORTED&&result!=CampaignController.ImportResult.UNCHANGED;
+            toolsStatus=switch(result){
+                case IMPORTED->"Progress merged and saved.";
+                case UNCHANGED->"No new records to import.";
+                case INVALID->"Invalid or incomplete save code.";
+                case INCOMPATIBLE->"This code needs a newer game version.";
+                case UNAVAILABLE->"Save unavailable for transfer.";
+                case WRITE_FAILED->"Import could not be saved. Try again.";
+            };
+        } catch(RuntimeException failure){toolsStatus="Clipboard unavailable.";toolsError=true;}
     }
     private void settingsRowText(HudLayout.Area a,String title,String description,boolean on){
         settingsRowText(a,title,description,on,t(on?"ON":"OFF"));
@@ -305,10 +352,14 @@ final class MenuScreen extends ScreenAdapter {
             case MOTION -> game.changeSettings(game.settings().toggleMotion());
             case LANGUAGE -> game.changeSettings(game.settings().toggleLanguage());
             case QUALITY -> game.changeSettings(game.settings().cycleQuality());
+            case TOOLS -> {page=MenuLayout.Page.TOOLS;toolsStatus="";}
+            case COPY_PROGRESS -> copyProgress();
+            case IMPORT_PROGRESS -> importProgress();
+            case DIAGNOSTICS -> game.changeSettings(game.settings().toggleDiagnostics());
             case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
             case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
             case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);
-            case BACK -> page=MenuLayout.Page.HOME;
+            case BACK -> page=page==MenuLayout.Page.TOOLS?MenuLayout.Page.SETTINGS:MenuLayout.Page.HOME;
             case NONE -> {}
         }
     }
@@ -355,7 +406,8 @@ final class MenuScreen extends ScreenAdapter {
         }
         @Override public boolean keyDown(int keycode){
             if(keycode==Input.Keys.BACK||keycode==Input.Keys.ESCAPE){
-                if(page!=MenuLayout.Page.HOME)page=MenuLayout.Page.HOME;
+                if(page==MenuLayout.Page.TOOLS)page=MenuLayout.Page.SETTINGS;
+                else if(page!=MenuLayout.Page.HOME)page=MenuLayout.Page.HOME;
                 else Gdx.app.exit();
                 return true;
             }

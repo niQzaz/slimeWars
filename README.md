@@ -30,6 +30,14 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Beta stability (0.10.1-dev)
+- Tactical AI now forecasts individual wave arrivals, including visible friendly
+  reinforcements, to defend bases without hidden bonuses.
+- Settings → Beta tools: portable offline campaign code, best-record merging,
+  and optional FPS / p95 frame diagnostics. Existing progress format unchanged.
+- See [backup steps and beta QA](docs/beta-stability-qa.md). Preserve progress
+  before changing debug signing certificates.
+
 ## Living Trails 2.0 (0.10.0-dev)
 - Directed gel routes progress through I (+25%, 12 s), II (+40%, 16 s),
   and III (+55%, 20 s). A successful order of 2+ units earns a new route;

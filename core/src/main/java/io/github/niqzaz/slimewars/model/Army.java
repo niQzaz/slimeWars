@@ -124,6 +124,13 @@ public final class Army {
         return isComplete() ? Double.POSITIVE_INFINITY : secondsUntilWave(resolvedWaves);
     }
 
+    /** Individual unresolved wave ETA for deterministic tactical forecasting. */
+    public double getSecondsUntilWaveArrival(int index) {
+        checkWave(index);
+        if (index < resolvedWaves) throw new IllegalArgumentException("Wave already resolved");
+        return secondsUntilWave(index);
+    }
+
     /** Counts unresolved units expected to arrive within the supplied horizon. */
     public int getUnitsArrivingWithin(double seconds) {
         if (Double.isNaN(seconds) || seconds < 0) throw new IllegalArgumentException("Invalid horizon");

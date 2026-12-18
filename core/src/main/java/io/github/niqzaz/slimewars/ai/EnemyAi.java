@@ -8,6 +8,8 @@ import io.github.niqzaz.slimewars.model.GameWorld;
 import io.github.niqzaz.slimewars.model.LivingTrail;
 
 import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Deterministic, fully visible-state opponent. One validated order per decision interval;
@@ -32,6 +34,7 @@ public final class EnemyAi {
 
     private final Settings settings;
     private long nextDecisionTick;
+    private final Map<Integer,DefenseForecast.Pressure> pressures = new HashMap<>();
 
     public EnemyAi(Settings settings) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -46,6 +49,12 @@ public final class EnemyAi {
         }
         nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
+        pressures.clear();
+        if (settings.tactical()) {
+            for (Base base : world.getBases())
+                if (base.getOwner()==Faction.ENEMY)
+                    pressures.put(base.getId(), DefenseForecast.evaluate(world,base,settings.captureMargin()));
+        }
         Order order = defend(world);
         if (order == null) {
             order = attack(world);
@@ -61,6 +70,24 @@ public final class EnemyAi {
         Order best = null;
         for (Base target : world.getBases()) {
             if (target.getOwner() != Faction.ENEMY) continue;
+            if (settings.tactical()) {
+                DefenseForecast.Pressure pressure=pressures.get(target.getId());
+                long need=pressure.reserve()-target.getGarrison();
+                if (need<=0 || pressure.firstDeficitTick()==Long.MAX_VALUE) continue;
+                for (Base source : world.getBases()) {
+                    if (source==target || source.getOwner()!=Faction.ENEMY) continue;
+                    int units=(int)Math.min(available(world,source),need);
+                    if(units<=0) continue;
+                    double eta=travelTime(world,source,target);
+                    int timely=DefenseForecast.unitsBefore(units,eta,pressure.firstDeficitTick());
+                    if(timely==0) continue;
+                    // Actual waves reaching the danger window outrank bulk
+                    // reinforcements whose tail would arrive too late.
+                    double score=timely*4.0+units*.5-eta+Math.min(12,world.networkImportance(target.getId())*2);
+                    best=better(best,new Order(source.getId(),target.getId(),units,score));
+                }
+                continue;
+            }
             Threat threat = threatTo(world, target);
             if (threat.attackers() == 0) continue;
             double defenders = target.getGarrison() + threat.reinforcements()
@@ -166,12 +193,15 @@ public final class EnemyAi {
     }
 
     private int available(GameWorld world, Base base) {
-        Threat threat = threatTo(world, base);
-        // Keep enough units to withstand visible hostile arrivals; do not strip a threatened base.
-        long reserve = Math.max(settings.reserve(),
-            Math.max(0, threat.attackers() - threat.reinforcements()) + (long) settings.captureMargin());
-        // Preserve a small extra garrison at junctions, particularly on Hard.
-        if (settings.tactical()) reserve += Math.min(4, world.networkImportance(base.getId()));
+        long reserve;
+        if (settings.tactical()) {
+            reserve=Math.max(Math.max(settings.reserve(),settings.captureMargin()),pressures.get(base.getId()).reserve());
+            reserve+=Math.min(4,world.networkImportance(base.getId()));
+        } else {
+            Threat threat = threatTo(world,base);
+            reserve=Math.max(settings.reserve(),
+                Math.max(0,threat.attackers()-threat.reinforcements())+(long)settings.captureMargin());
+        }
         return (int) Math.max(0, base.getGarrison() - reserve);
     }
 

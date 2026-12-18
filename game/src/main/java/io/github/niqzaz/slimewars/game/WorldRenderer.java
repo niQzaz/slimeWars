@@ -53,7 +53,7 @@ final class WorldRenderer implements Disposable {
     }
 
     void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
-                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion,GraphicsQuality quality,float resultAge) {
+                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion,GraphicsQuality quality,float resultAge,String frameSummary) {
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -104,7 +104,7 @@ final class WorldRenderer implements Disposable {
         swarms.draw(batch, session,reducedMotion,quality);
         if(!reducedMotion)for(Base base:session.getWorld().getBases())drawProduction(base);
         batch.setColor(1,1,1,1);
-        drawHeader(session, worldWidth, level,fx,clock,reducedMotion);
+        drawHeader(session, worldWidth, level,fx,clock,reducedMotion,frameSummary);
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
             String number = Integer.toString(base.getGarrison());
@@ -292,7 +292,7 @@ final class WorldRenderer implements Disposable {
             (float)base.getPosition().y()+24+emerge*13-size/2,size,size);
     }
 
-    private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced) {
+    private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         fitLeft(level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
@@ -303,7 +303,7 @@ final class WorldRenderer implements Disposable {
         counter(t("FREE"), countBases(session, Faction.NEUTRAL), left+worldWidth*.618f+18, NEUTRAL,counterPulse(fx,Faction.NEUTRAL,clock,reduced));
         long seconds = session.getTick()/20;
         centered(String.format(Locale.ROOT, "%02d:%02d", seconds/60, seconds%60), right-230, 647, 29, WHITE);
-        centered(t("TIME"), right-230, 622, 20, FADED);
+        fitCenter(frameSummary.isEmpty()?t("TIME"):frameSummary,right-230,622,20,145,FADED);
         HudLayout.Area pause = HudLayout.pause(worldWidth);
         centered(t("PAUSE"), pause.centerX(), pause.centerY(), 28, WHITE);
     }

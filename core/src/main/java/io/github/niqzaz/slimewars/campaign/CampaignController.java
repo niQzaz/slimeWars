@@ -5,7 +5,7 @@ import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.MatchState;
 import java.util.Objects;
 
-/** Storage is a platform adapter; a victory is the only persistence boundary. */
+/** Storage is a platform adapter; victory or explicit transfer is the persistence boundary. */
 public final class CampaignController {
     public interface Storage {
         String read();
@@ -28,6 +28,28 @@ public final class CampaignController {
         } catch (RuntimeException ex) {
             progress=new CampaignProgress(); readOnly=true;
             warning="Save unavailable. Progress is temporary.";
+        }
+    }
+    public enum ImportResult { IMPORTED, UNCHANGED, INVALID, INCOMPATIBLE, UNAVAILABLE, WRITE_FAILED }
+
+    /** Never present a partial in-memory fallback as a full backup of an unreadable/future save. */
+    public String exportCode() { return readOnly ? null : ProgressTransfer.encode(progress); }
+
+    /** A manual import only adds progress. Validate before any write; publish into
+     * memory only after storage succeeds, and never overwrite an unreadable/newer save. */
+    public ImportResult importCode(String code) {
+        if(readOnly) return ImportResult.UNAVAILABLE;
+        ProgressCodec.Load load=ProgressTransfer.decode(code);
+        if(load.status()==ProgressCodec.Status.FUTURE) return ImportResult.INCOMPATIBLE;
+        if(load.status()!=ProgressCodec.Status.READY) return ImportResult.INVALID;
+        CampaignProgress merged=progress.merge(load.progress());
+        if(merged==progress && !dirty) return ImportResult.UNCHANGED;
+        try {
+            storage.write(ProgressCodec.encode(merged));
+            progress=merged; dirty=false; warning="";
+            return ImportResult.IMPORTED;
+        } catch(RuntimeException failure) {
+            return ImportResult.WRITE_FAILED;
         }
     }
     public CampaignProgress progress() { return progress; }

@@ -15,12 +15,16 @@ public final class SlimeWarsGame extends Game {
     private AudioDirector audio;
     private PresentationSettings settings=PresentationSettings.DEFAULT;
     private String settingsWarning="";
-    private final FrameProbe frameProbe=Boolean.getBoolean("slimewars.frameProbe")?new FrameProbe():null;
+    private final boolean logFrames=Boolean.getBoolean("slimewars.frameProbe");
+    private final FrameProbe frameProbe=new FrameProbe();
     GelArt art(){return art;}
     AudioDirector audio(){return audio;}
     PresentationSettings settings(){return settings;}
     String settingsWarning(){return settingsWarning;}
+    String frameSummary(){return settings.diagnostics()?frameProbe.summary():"";}
+    void resetFrameProbe(){frameProbe.reset();}
     void changeSettings(PresentationSettings next){
+        if(settings.diagnostics()!=next.diagnostics())frameProbe.reset();
         settings=next;
         audio.apply(next);
         try{
@@ -51,19 +55,19 @@ public final class SlimeWarsGame extends Game {
         transitionPending=true;
         Gdx.app.postRunnable(()->{
             Screen old=getScreen();
-            try {setScreen(factory.get());if(old!=null)old.dispose();}
+            try {frameProbe.reset();setScreen(factory.get());if(old!=null)old.dispose();}
             finally {transitionPending=false;}
         });
     }
     @Override public void render(){
-        if(frameProbe==null){super.render();return;}
+        if(!logFrames&&!settings.diagnostics()){super.render();return;}
         Screen screen=getScreen();
         long start=System.nanoTime();
         super.render();
         frameProbe.sample(screen,Gdx.graphics.getDeltaTime(),System.nanoTime()-start);
     }
-    @Override public void pause(){super.pause();if(audio!=null)audio.pause();}
-    @Override public void resume(){super.resume();if(audio!=null)audio.resume();}
+    @Override public void pause(){frameProbe.reset();super.pause();if(audio!=null)audio.pause();}
+    @Override public void resume(){frameProbe.reset();super.resume();if(audio!=null)audio.resume();}
     @Override public void dispose() {
         if(getScreen()!=null)getScreen().dispose();
         if(audio!=null)audio.dispose();

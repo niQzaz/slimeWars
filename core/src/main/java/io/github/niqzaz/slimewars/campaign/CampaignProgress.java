@@ -44,6 +44,18 @@ public final class CampaignProgress {
         for (CampaignLevel level : CampaignLevel.values()) if (!cleared(level)) return level;
         return CampaignLevel.values()[CampaignLevel.values().length-1];
     }
+    /** Union of contiguous snapshots; retain the best time per difficulty. */
+    public CampaignProgress merge(CampaignProgress other) {
+        Objects.requireNonNull(other);
+        CampaignProgress merged=this;
+        for(CampaignLevel level:CampaignLevel.values())
+            for(Difficulty difficulty:Difficulty.values()) {
+                if(level.recordDifficulty(difficulty)!=difficulty) continue;
+                Long ticks=other.bestTicks(level,difficulty);
+                if(ticks!=null) merged=merged.recordVictory(level,difficulty,ticks);
+            }
+        return merged;
+    }
     public CampaignProgress recordVictory(CampaignLevel level,long ticks) {return recordVictory(level,Difficulty.NORMAL,ticks);}
     public CampaignProgress recordVictory(CampaignLevel level,Difficulty difficulty,long ticks) {
         if (!unlocked(level) || ticks<=0) throw new IllegalArgumentException("Victory must be on an unlocked level");
