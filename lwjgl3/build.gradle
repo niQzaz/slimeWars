@@ -1,0 +1,18 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx:${gdxVersion}"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:${gdxVersion}"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-desktop"
+}
+
+application {
+    mainClass = 'io.github.niqzaz.slimewars.lwjgl3.Lwjgl3Launcher'
+}
+
+if (System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('mac')) {
+    application.applicationDefaultJvmArgs = ['-XstartOnFirstThread']
+}
