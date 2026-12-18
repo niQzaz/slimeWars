@@ -136,6 +136,15 @@ The desktop visual and audio initialization smoke and APK build are verified.
 Actual device frame timing, memory, audio focus, thermal testing, and localization
 remain outstanding.
 
+## Campaign expansion (0.8.0-dev)
+
+See [campaign expansion, difficulty, grading, localization and QA](campaign-expansion-qa.md).
+Four new maps extend the original campaign to eight. All difficulty choices use
+the same combat simulation. Best times are stored per difficulty; v1 progress
+migrates to Normal. Russian and English use the same local bitmap font. The
+reference player can win all 21 active-opponent map/difficulty combinations
+with ordinary dispatch commands; human difficulty evaluation is still pending.
+
 ## Roadmap / stage gates
 | ID | Deliverable | Definition of done | Effort (conditional) |
 |---|---|---|---|
@@ -146,6 +155,7 @@ remain outstanding.
 | S3 | Original Living Trails mechanic | Headless tests + clear route feedback + player/AI parity + A/B playtest | Implementation complete, human A/B pending |
 | S4 | Tutorial, short levels, difficulty | Home, four missions, original maps, local progress, retry/pause, headless winning playthroughs | Implementation complete; human difficulty test pending |
 | S5 | Art, sound, performance polish | Original art/audio/FX, persisted accessibility settings, device budgets, localization | Presentation implementation complete; physical-device profiling and localization pending |
+| S5b | Campaign expansion, difficulty, stars and Russian UI | Eight maps, migrated save, independent records, all 21 active combinations pass a legal-command feasibility probe | Implemented; human balance and device review pending |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
 

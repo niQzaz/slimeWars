@@ -30,6 +30,27 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Campaign expansion (0.8.0-dev)
+- Eight original missions across two pages, preserving the original four maps.
+  The new ridge, delta, ring and finale increase multi-front and trail play.
+- Select Easy, Normal or Hard from the campaign browser; the selected mode also
+  applies to skirmish. Difficulty changes AI decision cadence, reserve, capture
+  margin and tactics, never production, damage, movement or starting resources.
+  Training is identical in all modes.
+- Up to three stars on victory according to mission time; best active time and
+  stars are stored independently for each difficulty (shared training record).
+  Any victory unlocks the next mission. v1 saves retain their old times as Normal
+  records and migrate to v2 on the next improved/new victory.
+- Russian UI by default (including upgraded settings), with English selectable
+  from Settings. The offline bitmap atlas includes Cyrillic and stars. No new
+  dependencies or online services.
+
+![Expanded campaign at wide layout](docs/expansion-levels.jpg)
+
+[Russian home](docs/expansion-home.jpg) · [Battle](docs/expansion-battle.jpg) ·
+[Victory stars](docs/expansion-victory.jpg) · [Settings](docs/expansion-settings.jpg) ·
+[Design, balance probe and QA](docs/campaign-expansion-qa.md)
+
 ## Gel Garden (0.7.0-dev)
 - Original illustrated micro-garden home and subdued battlefield, living colony
   atlas (four levels), and animated jade/coral swarm sprites. Shape, color and
@@ -47,7 +68,7 @@ available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 [Settings](docs/gel-garden-settings.jpg) · [Levels](docs/gel-garden-levels.jpg) ·
 [Living trail](docs/gel-garden-trail.jpg) · [Art manifest and QA](docs/gel-garden-polish-qa.md)
 
-## Campaign (0.6.0-dev)
+## Original campaign slice (0.6.0-dev)
 - The home screen offers Start/Continue, Choose level and Skirmish. Four original
   sequential missions teach capture, reinforcement, Living Trails, expansion and
   multi-front strategy. Training has a passive rival; the three subsequent maps
@@ -136,7 +157,7 @@ resources and removes its input processor. The combat model remains headless.
 
 The Android sandbox has deterministic AI, a responsive mobile HUD,
 original Gel Garden bases, animated slime infantry and original audio. Further
-localization, campaign expansion and balance, Living Trails playtest, in-progress match saves, multiplayer, iOS,
+human difficulty/balance evaluation, Living Trails playtest, in-progress match saves, multiplayer, iOS,
 store release and physical-device profiling remain separate future work.
 
 See [mobile product and production plan](docs/mobile-product-plan.md) for
