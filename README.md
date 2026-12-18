@@ -1,29 +1,72 @@
 # SlimeWars
 
 Original minimalist 2D RTS: capture stationary bases, automatically produce slimes,
-and dispatch groups of units. This initial foundation implements the headless game
-model and battle simulation, not a playable graphical match.
+and dispatch groups of units. This version includes the first playable desktop
+prototype on an original nine-base map and a headless deterministic game core.
 
-## Build and test
+![Running SlimeWars desktop prototype with two armies in flight](docs/prototype.png)
 
-Requirements: JDK 17 or newer. The project includes Gradle Wrapper 8.13 and uses
+[Victory screen from the desktop smoke test](docs/victory.png).
+
+## Build and play
+
+Requirements: JDK 17 or newer. Gradle Wrapper 8.13 is included. The project uses
 libGDX 1.13.1 (LWJGL3 desktop backend) and JUnit Jupiter 5.11.4.
 
 ```sh
-./gradlew :core:compileJava :lwjgl3:compileJava :core:test
 ./gradlew build
+./gradlew :lwjgl3:run
 ```
 
-On Windows use `gradlew.bat`. The core tests do not create an OpenGL context.
+On Windows use `gradlew.bat`. The desktop window requires a functioning OpenGL
+context; the core tests do not create one.
 
-`./gradlew :lwjgl3:run` launches a blank desktop window with an empty simulation.
-Map setup, input, and visual rendering are deliberately not implemented yet.
+```sh
+./gradlew :core:test
+```
+
+## Prototype controls
+
+| Input | Effect |
+| --- | --- |
+| Left-click your green base | Select an army source |
+| Left-click another base | Send the selected share of the source garrison, including to a friendly base |
+| Left-click the selected base / empty map | Cancel source selection |
+| Right-click / Esc | Cancel selection |
+| 1 / 2 / 3 or HUD buttons | Choose 25% / 50% / 100% of the garrison |
+| R or Restart | Start a fresh match |
+
+The default share is 50%. Fractions round down to whole units, but a nonempty
+garrison can always send at least one unit. Selecting an empty base is permitted,
+but sending from it is rejected until production creates a unit.
+
+Green bases and armies belong to the player, red bases and armies to the enemy,
+and gray bases are neutral. Numbers on bases are their current garrison; the
+smaller moving markers show army size and dashed lines show their destination.
+The timer records simulation time rather than frame count. The fitted viewport
+keeps the original level proportions when resizing the window.
+
+Victory requires eliminating all enemy bases and armies, not all neutral bases.
+Defeat occurs when the player has neither a base nor an army. An army in flight
+keeps its faction alive; if both factions are eliminated the result is a draw.
+The match freezes on the decisive simulation tick, independent of render
+frequency. Restart constructs a new world and resets IDs, time, and input.
+
+**Prototype limitation:** the enemy produces units and defends its bases but does
+not issue army orders yet. Enemy AI, multiplayer, final art/audio, abilities,
+level progression, saves, and economy are deliberately deferred.
 
 ## Modules
 
-- `core`: pure Java, no libGDX dependencies. Includes model, army command,
-  production, movement, combat and simulation.
-- `lwjgl3`: minimal desktop integration. Depends on core, never the reverse.
+- `core`: pure Java, no libGDX dependencies. Model, commands, production, movement,
+  combat, simulation, level creation, match conditions, selection and dispatch logic.
+- `game`: platform-neutral libGDX application, `GameScreen`, fit viewport,
+  `WorldRenderer`, shared HUD bounds, and `BattleInputController`.
+- `lwjgl3`: desktop-only backend and launcher, dependent on `game`.
+
+The dependency direction is `lwjgl3 → game → core`; the core never depends on
+presentation or graphics. All visual assets in this prototype are original
+procedurally drawn geometry, with the libGDX default bitmap font.
 
 Package root: `io.github.niqzaz.slimewars`.
 
@@ -32,8 +75,11 @@ Package root: `io.github.niqzaz.slimewars`.
 One simulation tick is exactly 0.05 seconds (20 ticks/second). The simulation accumulates
 elapsed time, runs only complete ticks and carries the unused remainder. Each tick
 runs **production → movement → combat**. Production occurs before arrivals in the
-same tick. The simulation does not cap catch-up ticks or discard elapsed time. A one-picosecond floating-point boundary tolerance
+same tick. The simulation does not cap catch-up ticks or discard elapsed time
+during a running match. A one-picosecond floating-point boundary tolerance
 prevents small rounding errors from delaying a tick; the remainder is retained.
+When a match ends, unprocessed frame time is discarded so the game state freezes
+at that tick.
 
 - An active base produces one unit/second by default. Fractional production progress
   is retained. A neutral base never produces; a zero production rate is valid.
@@ -87,6 +133,5 @@ no cross-platform lockstep protocol or command queue yet.
 
 ## Next phase
 
-Create an original small test map, a `GameScreen` with a read-only world view and
-simple base/army rendering, then connect source/target selection to commands.
-Add victory/defeat conditions and an input/command scheduling policy before AI.
+Add a small deterministic enemy AI that uses the same validated commands as the
+player, then tune the original map and game balance through playtesting.

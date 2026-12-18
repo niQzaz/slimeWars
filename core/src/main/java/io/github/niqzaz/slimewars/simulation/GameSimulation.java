@@ -3,6 +3,7 @@ package io.github.niqzaz.slimewars.simulation;
 import io.github.niqzaz.slimewars.model.GameWorld;
 
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /** Single-threaded fixed-step simulation. No frame or graphics API is required. */
 public final class GameSimulation {
@@ -25,6 +26,15 @@ public final class GameSimulation {
 
     /** Accept elapsed real time, but only run complete fixed simulation ticks. */
     public void update(double elapsedSeconds) {
+        updateWhile(elapsedSeconds, () -> true);
+    }
+
+    /**
+     * Advance complete ticks while the caller's condition remains true.
+     * If stopped (for example after a match ends), discard the remaining frame time.
+     */
+    public void updateWhile(double elapsedSeconds, BooleanSupplier keepRunning) {
+        Objects.requireNonNull(keepRunning, "keepRunning");
         if (!Double.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
             throw new IllegalArgumentException("Elapsed time must be finite and non-negative");
         }
@@ -38,6 +48,10 @@ public final class GameSimulation {
         // it will be repaid by the next frame instead of accumulating timing drift.
         accumulator = total - steps * FIXED_STEP_SECONDS;
         for (long i = 0; i < steps; i++) {
+            if (!keepRunning.getAsBoolean()) {
+                accumulator = 0.0;
+                break;
+            }
             step();
         }
     }
