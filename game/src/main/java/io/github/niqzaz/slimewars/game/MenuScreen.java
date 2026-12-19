@@ -274,11 +274,11 @@ final class MenuScreen extends ScreenAdapter {
             for(int i=0;i<run.offers().size();i++){
                 Mutation mutation=run.offers().get(i);HudLayout.Area a=MenuLayout.mutation(i);
                 float x=a.x()+18,w=a.width()-36;
-                heading(MutationPresentation.name(mutation,ui()),x,475,32,w,WHITE);
+                mutationLines(MutationPresentation.name(mutation,ui()),x,495,30,w,WHITE,true);
                 fit(t("Benefit"),x,417,23,w,MINT);
-                fit(MutationPresentation.plus(mutation,ui()),x,381,25,w,WHITE);
+                mutationLines(MutationPresentation.plus(mutation,ui()),x,381,25,w,WHITE,false);
                 fit(t("Trade-off"),x,319,23,w,CORAL);
-                fit(MutationPresentation.minus(mutation,ui()),x,283,25,w,WHITE);
+                mutationLines(MutationPresentation.minus(mutation,ui()),x,283,25,w,WHITE,false);
                 action(t("Choose"),a.centerX(),211,28,w,MINT);
             }
             fit(t("Active")+": "+MutationPresentation.names(run.mutations(),ui()),65,145,23,970,MUTED);
@@ -292,7 +292,7 @@ final class MenuScreen extends ScreenAdapter {
             }else fit(ui().difficulty(run.difficulty()),765,650,29,270,MUTED);
             String subtitle=run==null?t("Three battles. Two choices. One colony."):run.finished()
                 ?t(run.phase()==EvolutionRun.Phase.COMPLETE?"Expedition complete":"Run ended")+"  "+run.wins()+"/3":t("Battle")+" "+(run.stage()+1)+"/3";
-            fit(subtitle,65,598,30,975,MINT);
+            fit(subtitle+(run!=null&&run.finished()?" / "+ui().difficulty(run.difficulty()):""),65,565,30,975,MINT);
             for(int i=0;i<3;i++){
                 float x=85+i*333;
                 heading(t("Battle")+" "+(i+1),x,487,30,275,WHITE);
@@ -309,6 +309,22 @@ final class MenuScreen extends ScreenAdapter {
             action(t(run==null||run.finished()?"New run":run.phase()==EvolutionRun.Phase.BATTLE?"Continue run":"Start battle"),MenuLayout.EV_PRIMARY.centerX(),72,29,345,INK);
         }
         if(!game.evolution().warning().isEmpty())fit(t(game.evolution().warning()),65,133,20,950,CORAL);
+    }
+    /** Two deliberate lines rather than a tiny single line on long localized cards. */
+    private void mutationLines(String value,float x,float top,float size,float width,Color color,boolean bold){
+        if(typography.width(value,size,bold)<=width){
+            typography.left(batch,value,x,top,size,width,color,bold);return;
+        }
+        int split=-1;float best=Float.MAX_VALUE;
+        for(int i=1;i<value.length()-1;i++)if(value.charAt(i)==' '){
+            float a=typography.width(value.substring(0,i),size,bold);
+            float b=typography.width(value.substring(i+1),size,bold);
+            float score=Math.max(a,b);
+            if(score<best){best=score;split=i;}
+        }
+        if(split<0){typography.left(batch,value,x,top,size,width,color,bold);return;}
+        typography.left(batch,value.substring(0,split),x,top,size,width,color,bold);
+        typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
         if(page!=MenuLayout.Page.EVOLUTION)return MenuLayout.pick(page,x,y,campaign.progress(),viewport.getWorldWidth(),levelPage,sector);

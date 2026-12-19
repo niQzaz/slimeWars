@@ -10,3 +10,5 @@ Checkpoint schema v1 and generator v1 store seed, fixed stage IDs, difficulty, s
 Design references (public product materials, concepts only): [Bad North press kit](https://www.badnorth.com/press-kit) — linked independent encounters; [Into the Breach](https://www.subsetgames.com/itb.html) — visible challenges, new attempts; [Auralux](https://grovestreetgames.com/auraluxcons-game/) — variations on simple RTS rules; [Mini Motorways](https://dinopoloclub.com/games/mini-motorways/) — meaningful logistical decisions and adaptation. No assets or specific designs copied.
 
 Playtest: record voluntary second run, choice diversity, clear/failure reasons, durations, understanding of benefits and trade-offs. No retention claim or telemetry. Scope excludes route branching, bosses, biomic rules, accounts and PvP.
+
+Additional public materials reviewed: [Slay the Spire press kit](https://www.megacrit.com/press-kits/slay-the-spire/) — differing builds from choices during runs; [Mushroom Wars 2](https://www.nintendo.com/en-gb/Games/Nintendo-Switch-download-software/Mushroom-Wars-2-1384728.html) — short tactical bouts and rule variants. No specific interface or content borrowed.
