@@ -362,7 +362,7 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(sector!=null?t("Sector")+" "+sector.number():level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.evolutionStage()>0?t("Evolution")+" "+session.evolutionStage()+"/3":sector!=null?t("Sector")+" "+sector.number():level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
         if(sector!=null){
@@ -405,8 +405,18 @@ final class WorldRenderer implements Disposable {
             String rate = String.format(Locale.ROOT, "%.2f/%s", source.getProductionRate(),ui==UiText.RU?"с":"s");
             Base info=gesture!=null&&gesture.hover()!=null?gesture.hover():source;
             String detail="+"+rate+"  |  "+(next==null?t("Max level"):t("Next level: ")+next.getThreshold());
-            if(specialized&&info.getRole()!=BaseRole.STANDARD)
-                detail=BaseRolePresentation.effect(info.getRole(),ui,session.getWorld().isLivingTrailsEnabled())+"  |  "+detail;
+            if(specialized&&info.getRole()!=BaseRole.STANDARD){
+                String effect=BaseRolePresentation.effect(info.getRole(),ui,session.getWorld().isLivingTrailsEnabled());
+                if(session.evolutionStage()>0){
+                    if(info.getRole()==BaseRole.FORTRESS&&info.armorPeriod()==2)
+                        effect=t("Fortress blocks every second");
+                    else if(info.getRole()==BaseRole.RELAY)
+                        effect="+"+((info.getRole().trailExtensionTicks()+session.getWorld().evolution().trailTicks(info.getOwner()))/20)+" "+t("sec")+" "+t("trail life");
+                    else if(info.getOwner()==Faction.PLAYER&&info.getRole()==BaseRole.NURSERY)
+                        effect=BaseRolePresentation.name(info.getRole(),ui);
+                }
+                detail=effect+"  |  "+detail;
+            }
             fitLeft(detail,left+30,39,25,worldWidth-445,PLAYER);
             if (!menu.isVisible()) {
                 String amount=t(gesture!=null?"Release to send ":"Send ")+session.sendSizeFrom(source);
@@ -421,7 +431,9 @@ final class WorldRenderer implements Disposable {
                 : "Tap the send circle to change the share";
             if(specialized&&tutorial==null&&!menu.isVisible()&&!trails.hasPlayerTrail())
                 hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
-            if(session.expedition()!=null&&!menu.isVisible())
+            if(session.evolutionStage()>0&&!menu.isVisible())
+                hint=MutationPresentation.names(session.getWorld().evolution().mutations(),ui);
+            else if(session.expedition()!=null&&!menu.isVisible())
                 hint=session.expeditionTrailMastered()?"Trail medal ready: win to claim":"Build a level II trail and win";
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(menu.isVisible()?555:150),FADED);
         }
@@ -457,7 +469,8 @@ final class WorldRenderer implements Disposable {
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
-        boolean rated=state==MatchState.VICTORY&&!sandbox;
+        boolean evolution=session.evolutionStage()>0;
+        boolean rated=state==MatchState.VICTORY&&!sandbox&&!evolution;
         typography.center(batch,t(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw"),
             550,(rated?462:444)+(paused||reduced?0:8*(1-VisualMotion.ease(age/.3f))),UiTypography.TITLE,496,color,true);
         if(rated){
@@ -476,17 +489,23 @@ final class WorldRenderer implements Disposable {
             fitCenter(result,550,384,21,496,FADED);
         }else if(rated&&level.stars(session.getTick())<3)
             fitCenter(t("3-star goal")+" ≤ "+MenuScreen.formatTime(level.goldSeconds()*20L),550,384,23,496,FADED);
-        else fitCenter(t(description),550,rated?384:397,23,496,FADED);
+        else if(evolution&&paused&&!session.getWorld().evolution().mutations().isEmpty()){
+            var mutations=session.getWorld().evolution().mutations();
+            for(int i=0;i<mutations.size();i++){
+                var m=mutations.get(i);
+                fitCenter(MutationPresentation.plus(m,ui)+" / "+MutationPresentation.minus(m,ui),550,410-i*28,20,496,FADED);
+            }
+        }else fitCenter(t(description),550,rated?384:397,23,496,FADED);
         if(paused){
             centered(t("Resume"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
             centered(t("Restart"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(sandbox) {
                 centered(t(session.getWorld().isLivingTrailsEnabled()?"Restart: Classic":"Restart: Trails"),HudLayout.MODE_HALF.centerX(),HudLayout.MODE_HALF.centerY(),23,WHITE);
                 centered(t("Home"),HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
-            } else centered(t(sector!=null?"Expeditions":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+            } else centered(t(evolution?"Evolution":sector!=null?"Expeditions":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
         }else{
-            centered(t(hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
-            centered(t(sector!=null?"Expeditions":sandbox?"Home":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<3?"Next mutation":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            centered(t(evolution?"Evolution":sector!=null?"Expeditions":sandbox?"Home":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(hasNext)centered(t("Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);

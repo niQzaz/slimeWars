@@ -24,6 +24,7 @@ public final class BattleSession {
     private final GameSimulation simulation;
     private final EnemyAi opponent;
     private final ExpeditionGoal goal;
+    private final int evolutionStage;
     private MatchState state;
     private boolean paused;
     private Integer selectedBaseId;
@@ -40,6 +41,10 @@ public final class BattleSession {
     }
 
     public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition) {
+        this(world,opponent,expedition,0);
+    }
+    public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition,int evolutionStage){
+        this.evolutionStage=evolutionStage;
         this.opponent = opponent;
         this.goal=expedition==null?null:new ExpeditionGoal(expedition);
         this.world = Objects.requireNonNull(world, "world");
@@ -47,6 +52,7 @@ public final class BattleSession {
         this.state = MatchState.evaluate(world);
     }
 
+    public int evolutionStage(){return evolutionStage;}
     public Expedition expedition(){return goal==null?null:goal.expedition;}
     public int expeditionHeldTicks(){return goal==null?0:goal.held();}
     public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}

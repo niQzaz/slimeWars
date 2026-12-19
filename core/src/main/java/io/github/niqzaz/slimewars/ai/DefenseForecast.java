@@ -51,8 +51,8 @@ final class DefenseForecast {
         for (Arrival a : events) {
             if (a.delta()>=0) {net+=a.delta();continue;}
             long raw=-a.delta();
-            net-=target.getRole().hostileDamage(raw,carry);
-            carry=target.getRole().nextArmorCarry(raw,carry);
+            net-=target.previewHostileDamage(raw,carry);
+            carry=target.nextArmorCarry(raw,carry);
             long produced=(long)Math.min(Integer.MAX_VALUE, Math.floor(target.getProductionProgress()
                 + target.getProductionRate() * (a.tick()*GameSimulation.FIXED_STEP_SECONDS) + 1e-12));
             long atRisk=Math.max(0, (long)margin-net-produced);
