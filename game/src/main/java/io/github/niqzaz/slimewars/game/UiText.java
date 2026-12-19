@@ -56,7 +56,7 @@ enum UiText {
         e("Two active mutations maximum.","Не более двух активных мутаций."),
         e("Choosing replaces","При выборе заменится"),
         e("Oldest mutation","Первая мутация"),
-        e("relay output","производства ретрансляторов"),
+        e("relay output","производства ретрансляторов"),e("Crystals","Кристаллы"),
         e("No biome modifier","Без эффекта биома"),
         e("Capture both relays","Захват двух узлов"),
         e("Capture both marked relays before your rival.","Захвати оба отмеченных узла раньше врага."),

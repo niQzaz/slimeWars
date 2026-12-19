@@ -454,7 +454,7 @@ final class MenuScreen extends ScreenAdapter {
                 heading(t(n.elite()?"Elite battle":"Standard battle"),x,410,32,w,n.elite()?GOLD:MINT);
                 fit(routeLayout(e)+" / "+t("Sector")+" "+e.number(),x,365,25,w,WHITE);
                 fit(BiomePresentation.objective(run.objective(run.stage()+1,n),ui()),x,334,24,w,WHITE);
-                fit(BiomePresentation.preview(e,run.biome(n),ui()),x,302,22,w,GOLD);
+                fit(BiomePresentation.cardPreview(e,run.biome(n),ui()),x,302,22,w,GOLD);
                 fit(t(n.elite()?"Faster enemy decisions":"Regular enemy decisions"),x,272,21,w,n.elite()?CORAL:MUTED);
                 fit(t("Mutation options")+": "+(n.elite()?3:2),x,242,22,w,MINT);
                 action(t("Choose"),a.centerX(),209,27,w,WHITE);

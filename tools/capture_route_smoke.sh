@@ -52,12 +52,18 @@ done
 xdotool windowsize "$window" 1100 700; sleep .5
 click 210 390; check_phase READY; capture dual-ready; click 846 628; check_phase BATTLE; capture dual-battle
 click 1020 53; capture dual-paused; click 425 386
-for size in '1280 720' '1440 720' '1560 720' '1440 648' '1024 768' '800 450' '1600 686'; do
+for size in '1280 720' '1440 720' '1560 720' '1440 648' '1024 768' '800 450'; do
  read -r w h <<<"$size"
  xdotool windowmove "$window" 0 0; xdotool windowsize "$window" "$w" "$h"; sleep .5
  capture "dual-battle-${w}x${h}"
  test "$(identify -format '%wx%h' "visual-evidence/route-dual-battle-${w}x${h}.png")" = "${w}x${h}"
 done
+stop
+# Restart for the widest view: the idle dual-relay race can end in 11 seconds.
+fixture dual-ready; launch; enter; check_phase READY; click 846 628; check_phase BATTLE
+xdotool windowmove "$window" 0 0; xdotool windowsize "$window" 1600 686; sleep .5
+capture dual-battle-1600x686
+test "$(identify -format '%wx%h' visual-evidence/route-dual-battle-1600x686.png)" = "1600x686"
 stop
 fixture forest-ready; launch; enter; capture forest-ready; click 846 628; check_phase BATTLE; capture forest-battle; stop
 fixture ice-ready; launch; enter; capture ice-ready; click 846 628; check_phase BATTLE; capture ice-battle

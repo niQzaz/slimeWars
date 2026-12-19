@@ -23,6 +23,9 @@ final class BiomePresentation {
     static String preview(Expedition sector,BiomeRule rule,UiText ui){
         return ui.t(Biome.values()[sector.biomeIndex()].title)+": "+effect(rule,ui);
     }
+    static String cardPreview(Expedition sector,BiomeRule rule,UiText ui){
+        return rule==BiomeRule.CRYSTAL?ui.t("Crystals")+": "+effect(rule,ui):preview(sector,rule,ui);
+    }
     static String objective(ExpeditionObjective o,UiText ui){
         return ui.t(switch(o){case CONQUEST->"Total conquest";case RELAY_HOLD->"Hold the relay";case DUAL_RELAY->"Capture both relays";});
     }

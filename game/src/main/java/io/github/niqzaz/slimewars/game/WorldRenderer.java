@@ -479,7 +479,7 @@ final class WorldRenderer implements Disposable {
         boolean evolution=session.evolutionStage()>0;
         boolean rated=state==MatchState.VICTORY&&!sandbox&&!evolution;
         typography.center(batch,t(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw"),
-            550,(rated?462:444)+(paused||reduced?0:8*(1-VisualMotion.ease(age/.3f))),UiTypography.TITLE,496,color,true);
+            550,(rated?462:paused&&evolution&&session.getWorld().biome()!=BiomeRule.NONE?453:444)+(paused||reduced?0:8*(1-VisualMotion.ease(age/.3f))),UiTypography.TITLE,496,color,true);
         if(rated){
             int stars=VisualMotion.revealedStars(sector!=null?Integer.bitCount(sector.medals(session)):level.stars(session.getTick()),age,reduced);
             centered(UiText.stars(stars),490,420,35,GOLD);
@@ -497,14 +497,16 @@ final class WorldRenderer implements Disposable {
         }else if(rated&&level.stars(session.getTick())<3)
             fitCenter(t("3-star goal")+" ≤ "+MenuScreen.formatTime(level.goldSeconds()*20L),550,384,23,496,FADED);
         else if(evolution&&paused&&(session.getWorld().biome()!=BiomeRule.NONE||!session.getWorld().evolution().mutations().isEmpty())){
-            float line=410;
-            if(session.getWorld().biome()!=BiomeRule.NONE){
+            boolean biomeActive=session.getWorld().biome()!=BiomeRule.NONE;
+            float line=biomeActive?417:410;
+            int lineStep=biomeActive?19:22;
+            if(biomeActive){
                 fitCenter(BiomePresentation.summary(session.getWorld().biome(),ui),550,line,20,496,GOLD);
-                line-=22;
+                line-=lineStep;
             }
             for(var m:session.getWorld().evolution().mutations()){
                 fitCenter(MutationPresentation.plus(m,ui)+" / "+MutationPresentation.minus(m,ui),550,line,20,496,FADED);
-                line-=22;
+                line-=lineStep;
             }
         }else fitCenter(t(description),550,rated?384:397,23,496,FADED);
         if(paused){
