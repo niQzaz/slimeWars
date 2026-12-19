@@ -22,6 +22,8 @@ enum Biome {
             case SPLIT_STREAM->MUSHROOM;case BLOOM_BASIN->RUINS;
             case LANTERN_RIDGE->ICE;case TWIN_DELTA->VOLCANO;
             case SPORE_RING->SWAMP;case HEART_OF_GEL->HEART;
+            case ROOTWORKS->MUSHROOM;case SHELL_PASS->CRYSTAL;
+            case CURRENT_GATE->RUINS;case MYCELIAL_SIEGE->SWAMP;
         };
     }
     int column(){return ordinal()%2;}

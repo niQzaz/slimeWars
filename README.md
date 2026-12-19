@@ -30,6 +30,49 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Continuous battlefield (0.14.2-dev)
+
+Full-window biome art extends behind the HUD and safe-area margins; soft edge gradients replace the framed board/header/footer. Base coordinates, simulation and interactions are unchanged.
+
+## Premium visual polish (0.14.1-dev)
+
+Original gel-garden art, unified rounded UI surfaces and input states, calmer controls and HUD. See [research](docs/design-research.md) and [design system](docs/design-system.md). Visual acceptance and device QA tracked separately.
+
+## Expeditions (0.14.0-dev)
+- Separate replayable mode: 24 reproducible sectors across three layout families
+  and eight biomes. Conquest or a symmetric 20-second central Relay objective.
+- Each victory unlocks the next sector. Optional speed and route mastery medals
+  provide goals without stat buffs or deadlines. Records are separate by
+  difficulty. Campaign progress is preserved and save transfer includes sectors.
+- Select Expeditions from the home screen. See [rules and QA](docs/expeditions-qa.md).
+
+## Intelligent Rival (0.13.0-dev)
+- Missions 9–12 and skirmish use a visible-wave forecast with the shared combat,
+  production and armor rules. The rival avoids redundant attacks, saves hubs
+  only when reinforcements can reach them, and punishes exposed launch points.
+- AI orders in the new policy use exactly the player's 25/50/75/100% choices.
+  No hidden resources, movement bonuses or additional orders per decision.
+- Previous eight missions retain their established behavior and records.
+  Relay tutorial waits for the last wave before prompting another upgrade.
+- See [Intelligent Rival QA](docs/intelligent-rival-qa.md).
+
+## Logistics campaign (0.12.0-dev)
+- Twelve missions in three pages: Rootworks (Nursery), Shell Pass (Fortress),
+  Current Gate (Relay tiers), Mycelial Siege (network disruption and defense).
+- New maps use real shared combat and trail rules, role badges and reactive
+  RU/EN tips, with no compulsory side objectives or new controls.
+- Existing eight mission IDs, maps and records are unchanged. Completing #8
+  unlocks #9; old v1/v2 saves and transfer codes load. Records for #9–12 use
+  v3 to guard against accidental overwrite on downgrade.
+- See [logistics campaign and QA](docs/logistics-campaign-qa.md).
+
+## Base specialization (0.11.0-dev)
+- The skirmish offers Standard, Nursery (+35% production), Fortress (blocks every
+  third hostile unit, -15% production), and Relay (+4 s outgoing trails).
+- Static role badges and localized hints; AI respects role rules; no new
+  controls or dependencies. Existing eight missions and best records unchanged.
+- See [base roles and QA](docs/base-specialization-qa.md).
+
 ## Beta stability (0.10.1-dev)
 - Tactical AI now forecasts individual wave arrivals, including visible friendly
   reinforcements, to defend bases without hidden bonuses.

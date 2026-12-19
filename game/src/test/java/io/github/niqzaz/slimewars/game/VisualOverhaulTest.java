@@ -13,13 +13,22 @@ final class VisualOverhaulTest {
         EnumSet<Biome> seen=EnumSet.noneOf(Biome.class);
         for(CampaignLevel level:CampaignLevel.values()){
             Biome biome=Biome.forLevel(level);
-            assertTrue(seen.add(biome));
+            if(!level.hasSpecializations())assertTrue(seen.add(biome));
+            else assertTrue(seen.contains(biome));
             assertNotEquals(biome.title,UiText.RU.t(biome.title));
             assertTrue(biome.row()>=0&&biome.row()<4);
             assertTrue(biome.column()>=0&&biome.column()<2);
         }
         assertEquals(8,seen.size());
         assertEquals(Biome.FOREST,Biome.forLevel(null));
+    }
+    @Test void logisticsChapterNamesDescriptionsAndInitialHintsAreLocalized(){
+        for(CampaignLevel l:CampaignLevel.values())if(l.hasSpecializations()){
+            for(String label:new String[]{l.title(),l.description(),l.difficulty()})
+                assertNotEquals(label,UiText.RU.t(label));
+            var hint=AdvancedMissionGuide.hint(l,l.newSession().getWorld());
+            for(String label:new String[]{hint.title(),hint.detail()})assertNotEquals(label,UiText.RU.t(label));
+        }
     }
     @Test void qualityMigratesPreferencesAndDoesNotResetOtherOptions(){
         PresentationSettings old=PresentationSettings.decode("v2|011|EN|HARD");

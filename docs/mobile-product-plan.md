@@ -173,7 +173,13 @@ separate signing and handheld validation gate.
 | S5c | Visual overhaul | Eight biomes, quality tiers and reduced motion, desktop and APK CI | Implemented; physical-device profiling pending |
 | S6a | Living Trails 2.0 gameplay beta | Tier progression and anti-spam, shared AI rules, bounded visual cues, JUnit and debug APK | First beta increment |
 | S6b | Balance and handheld stability | Wave-aware AI, save transfer, diagnostics, A/B playtest on all 8 maps, signing continuity and device FPS/memory/thermal | 0.10.1-dev implementation; handheld metrics pending |
-| S6c | Base roles and campaign expansion | Prototype Nursery/Fortress/Relay, then 4 original tutorial maps if balance is proven | Deferred |
+| S6c | Base specialization | Playable Standard/Nursery/Fortress/Relay skirmish, deterministic role and AI tests, unchanged campaign | 0.11.0-dev role-map beta |
+| S6d | Campaign expansion | Four original missions teaching roles and network tactics, preserve all original records | 0.12.0-dev implementation; human balance and handheld QA pending |
+| S6e | AI and gameplay balance | Visible-wave forecasts, equal dispatch shares, network defense and counterplay, preserve fair shared rules | 0.13.0-dev implementation; human playtest pending |
+| S6f | Replayable Expeditions | 24 seeded tactical sectors, conquest/relay control, independent mastery and durable transfer | 0.14.0-dev replayability beta; human retention and device QA pending |
+| S6g | Premium visual polish | Unified UI geometry and tokens, accessible states, screenshot comparisons, no additional modes | 0.14.1-dev: desktop visual iterations, JUnit and debug APK validated (PR #17); device and player checks remain release gates |
+| S6g | Release preparation | Polish tutorial/HUD, stress and handheld profiling, debug-to-release signing plan, device matrix | Next stable increment |
+| S6h | Optional replayability follow-up | Shareable seeds and rule modifiers, unrestricted challenge archive only if playtest supports them | Post-feedback |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
 

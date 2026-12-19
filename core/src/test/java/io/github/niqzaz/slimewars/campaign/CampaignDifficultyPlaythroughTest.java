@@ -19,7 +19,11 @@ final class CampaignDifficultyPlaythroughTest {
                 BattleSession session=level.newSession(difficulty);
                 for(int halfSeconds=0;halfSeconds<480&&session.getState()==MatchState.RUNNING;halfSeconds++){
                     for(int repeat=0;repeat<2;repeat++){
-                        Order order=choose(session.getWorld(),cautious);
+                        Order order;
+                        if(level.hasSpecializations()&&difficulty==Difficulty.HARD){
+                            var tactical=LogisticsReferencePlayer.choose(session.getWorld());
+                            order=tactical==null?null:new Order(tactical.from(),tactical.to(),tactical.share(),tactical.score());
+                        }else order=choose(session.getWorld(),cautious);
                         if(order==null)break;
                         session.setShare(order.share());
                         BattleSession.Action action=session.dispatchFrom(order.from(),order.to());
@@ -40,11 +44,11 @@ final class CampaignDifficultyPlaythroughTest {
                 if(world.getArmies().stream().anyMatch(a->a.getOwner()==Faction.PLAYER&&a.getTargetBaseId()==to.getId()))continue;
                 int hostileAtSource=world.getArmies().stream().filter(a->a.getOwner()==Faction.ENEMY&&a.getTargetBaseId()==from.getId()).mapToInt(Army::getSize).sum();
                 int incoming=world.getArmies().stream().filter(a->a.getOwner()==Faction.ENEMY&&a.getTargetBaseId()==to.getId()).mapToInt(Army::getSize).sum();
-                int need=to.getGarrison()+incoming+(int)Math.ceil(to.getProductionRate()*(eta+2))+2+(cautious?3:0);
+                long need=to.rawForDamage(to.getGarrison()+incoming+(int)Math.ceil(to.getProductionRate()*(eta+2))+2+(cautious?3:0));
                 DispatchShare chosen=null;
                 for(DispatchShare sh:DispatchShare.values()){
                     int units=sh.unitsFrom(from.getGarrison());
-                    if(units>=need&&from.getGarrison()-units>=hostileAtSource-2){chosen=sh;break;}
+                    if(units>=need&&from.getGarrison()-units>=from.previewHostileDamage(hostileAtSource)-2){chosen=sh;break;}
                 }
                 if(chosen==null)continue;
                 int units=chosen.unitsFrom(from.getGarrison());

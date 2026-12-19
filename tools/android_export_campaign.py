@@ -17,7 +17,7 @@ def main():
         if value is None or not value.text:
             raise ValueError("No saved campaign record found; nothing to export.")
         payload = value.text
-        if payload.split("|",1)[0] not in ("v1","v2") or len(payload) > 3900:
+        if payload.split("|",1)[0] not in ("v1","v2","v3") or len(payload) > 3900:
             raise ValueError("Unknown or oversized save. No export created.")
         crc = zlib.crc32(payload.encode("utf-8"))
         print(f"SLIMEWARS-1:{crc:08x}:{payload}")

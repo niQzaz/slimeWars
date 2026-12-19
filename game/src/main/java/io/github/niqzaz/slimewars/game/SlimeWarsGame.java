@@ -6,6 +6,7 @@ import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.Screen;
 import io.github.niqzaz.slimewars.campaign.*;
 import java.util.function.Supplier;
+import io.github.niqzaz.slimewars.match.Expedition;
 
 /** Owns navigation and the one local progression snapshot; old screens are disposed. */
 public final class SlimeWarsGame extends Game {
@@ -46,6 +47,13 @@ public final class SlimeWarsGame extends Game {
     void openBattle(CampaignLevel level) {
         if(level!=null&&!campaign.progress().unlocked(level))return;
         navigate(()->new GameScreen(this,campaign,level));
+    }
+    void openExpedition(Expedition sector){
+        if(!campaign.progress().expeditions().unlocked(sector.number()))return;
+        navigate(()->new GameScreen(this,campaign,null,sector));
+    }
+    void openExpeditions(int sector){
+        navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.EXPEDITIONS,sector));
     }
     void openMenu(boolean levels) {
         navigate(()->new MenuScreen(this,campaign,levels?MenuLayout.Page.LEVELS:MenuLayout.Page.HOME));

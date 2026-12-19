@@ -6,10 +6,10 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
-import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
+import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.campaign.*;
 
@@ -22,7 +22,8 @@ public final class GameScreen extends ScreenAdapter {
     private final SlimeWarsGame game;
     private final CampaignController campaign;
     private final Difficulty difficulty;
-    private final CampaignLevel level; // null = unchanged skirmish
+    private final Expedition expedition;
+    private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
     private TutorialGuide tutorial;
@@ -31,11 +32,15 @@ public final class GameScreen extends ScreenAdapter {
     private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
-    private float resultAge;
+    private float overlayAge;
     private int safeLeft, safeRight, safeTop, safeBottom;
 
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level) {
+        this(game,campaign,level,null);
+    }
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level, Expedition expedition) {
         this.game=game;
+        this.expedition=expedition;
         this.campaign=campaign;
         this.level=level;
         this.difficulty=game.settings().difficulty();
@@ -44,15 +49,16 @@ public final class GameScreen extends ScreenAdapter {
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         input=new BattleInputController(viewport,session,this::restart,
-            level==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+            level==null&&expedition==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
     }
 
     private boolean hasNext() {
+        if(expedition!=null)return session.getState()==MatchState.VICTORY&&expedition.number()<Expedition.COUNT&&campaign.progress().expeditions().unlocked(expedition.number()+1);
         return level!=null && session.getState()==MatchState.VICTORY &&
             level.next()!=null && campaign.progress().unlocked(level.next());
     }
-    private void exit() { game.openMenu(level!=null); }
-    private void resultPrimary() { if(hasNext()) game.openBattle(level.next()); else restart(); }
+    private void exit() { if(expedition!=null)game.openExpeditions(expedition.number());else game.openMenu(level!=null); }
+    private void resultPrimary() { if(hasNext()){if(expedition!=null)game.openExpedition(new Expedition(expedition.number()+1));else game.openBattle(level.next());}else restart(); }
 
     @Override
     public void show() {
@@ -81,14 +87,16 @@ public final class GameScreen extends ScreenAdapter {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             resultRecorded=true;
             if(level!=null) campaign.recordResult(level,difficulty,session);
+            else if(expedition!=null)campaign.recordExpedition(difficulty,session);
         }
         game.audio().play(cue);
-        if(session.getState()!=MatchState.RUNNING)resultAge=Math.min(2,resultAge+Math.max(0,Math.min(delta,.1f)));
+        if(session.isPaused()||session.getState()!=MatchState.RUNNING)overlayAge=Math.min(2,overlayAge+Math.max(0,Math.min(delta,.1f)));
+        else overlayAge=0;
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
-        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial==null?null:tutorial.hint(session.getWorld()), hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),resultAge,game.frameSummary());
+        renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
+            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {
@@ -108,6 +116,7 @@ public final class GameScreen extends ScreenAdapter {
         // Keep the original map centered; wide phones gain usable space beside it, not stretched bases.
         viewport.getCamera().position.set(LevelFactory.WORLD_WIDTH / 2f, LevelFactory.WORLD_HEIGHT / 2f, 0);
         viewport.apply();
+        renderer.resize(viewport,width,height);
         input.resetGesture();
     }
 
@@ -140,7 +149,8 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
-        return level==null?new BattleSession(LevelFactory.createPrototype(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
+        if(expedition!=null)return expedition.newSession(difficulty);
+        return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)
             :level.newSession(difficulty);
     }
 
@@ -155,7 +165,7 @@ public final class GameScreen extends ScreenAdapter {
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         resultRecorded=false;
-        resultAge=0;
+        overlayAge=0;
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";
         discardNextDelta = true;

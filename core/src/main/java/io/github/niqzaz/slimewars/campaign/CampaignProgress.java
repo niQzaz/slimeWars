@@ -9,8 +9,13 @@ import java.util.Objects;
 /** Immutable contiguous progression. Any difficulty unlocks the next map; records are separate. */
 public final class CampaignProgress {
     private final Map<CampaignLevel,Map<Difficulty,Long>> best;
+    private final ExpeditionProgress expeditions;
     public CampaignProgress() { this(Collections.emptyMap()); }
     CampaignProgress(Map<CampaignLevel,? extends Map<Difficulty,Long>> best) {
+        this(best,new ExpeditionProgress());
+    }
+    CampaignProgress(Map<CampaignLevel,? extends Map<Difficulty,Long>> best, ExpeditionProgress expeditions) {
+        this.expeditions=Objects.requireNonNull(expeditions);
         EnumMap<CampaignLevel,Map<Difficulty,Long>> copy=new EnumMap<>(CampaignLevel.class);
         boolean gap=false;
         for (CampaignLevel level : CampaignLevel.values()) {
@@ -26,6 +31,10 @@ public final class CampaignProgress {
             copy.put(level,Collections.unmodifiableMap(times));
         }
         this.best=Collections.unmodifiableMap(copy);
+    }
+    public ExpeditionProgress expeditions(){return expeditions;}
+    public CampaignProgress withExpeditions(ExpeditionProgress next){
+        return next==expeditions?this:new CampaignProgress(best,next);
     }
     public boolean cleared(CampaignLevel level) { return best.containsKey(level); }
     public boolean unlocked(CampaignLevel level) {
@@ -54,7 +63,7 @@ public final class CampaignProgress {
                 Long ticks=other.bestTicks(level,difficulty);
                 if(ticks!=null) merged=merged.recordVictory(level,difficulty,ticks);
             }
-        return merged;
+        return merged.withExpeditions(merged.expeditions.merge(other.expeditions));
     }
     public CampaignProgress recordVictory(CampaignLevel level,long ticks) {return recordVictory(level,Difficulty.NORMAL,ticks);}
     public CampaignProgress recordVictory(CampaignLevel level,Difficulty difficulty,long ticks) {
@@ -67,6 +76,6 @@ public final class CampaignProgress {
         EnumMap<Difficulty,Long> times=new EnumMap<>(Difficulty.class);
         times.putAll(copy.getOrDefault(level,Collections.emptyMap())); times.put(difficulty,ticks);
         copy.put(level,times);
-        return new CampaignProgress(copy);
+        return new CampaignProgress(copy,expeditions);
     }
 }

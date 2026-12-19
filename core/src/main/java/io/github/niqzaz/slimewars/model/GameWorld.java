@@ -61,6 +61,13 @@ public final class GameWorld {
         return trails.values().stream().filter(this::active).toList();
     }
 
+    /** Cheap fixed-tick query for expedition mastery, without constructing a route list. */
+    public boolean hasTrailAtLevel(Faction faction,int minimum){
+        for(LivingTrail trail:trails.values())
+            if(trail.owner()==faction&&trail.level()>=minimum&&active(trail))return true;
+        return false;
+    }
+
     /** Weighted incident connections; an important junction is worth defending or disrupting. */
     public int networkImportance(int baseId) {
         int value = 0;
@@ -151,7 +158,7 @@ public final class GameWorld {
                     || army.getInitialSize() < LivingTrail.MIN_PROGRESS_UNITS) return;
                 level = Math.min(LivingTrail.MAX_LEVEL, previous.level() + 1);
             }
-            long lifetime = LivingTrail.lifetimeTicks(level);
+            long lifetime = LivingTrail.lifetimeTicks(level) + source.getRole().trailExtensionTicks();
             long expires = created > Long.MAX_VALUE - lifetime ? Long.MAX_VALUE : created + lifetime;
             LivingTrail trail = new LivingTrail(source.getId(), target.getId(), army.getOwner(),
                 created, expires, source.getOwnershipRevision(), target.getOwnershipRevision(), level);

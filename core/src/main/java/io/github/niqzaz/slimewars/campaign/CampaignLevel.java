@@ -31,9 +31,31 @@ public enum CampaignLevel {
     HEART_OF_GEL("heart-of-gel", "Heart of Gel", "FINALE", "Control the core and connect all fronts.", new EnemyAi.Settings(40,20,5,2,true), 55, 95,
         List.of(p(1,140,510,85), p(2,140,205,75), p(3,320,350,72), n(4,470,510,17),
             n(5,470,205,17), n(6,550,350,28), n(7,730,510,20), n(8,730,205,20),
-            e(9,950,510,55,1), e(10,950,205,50,1), e(11,950,350,50,1)));
+            e(9,950,510,55,1), e(10,950,205,50,1), e(11,950,350,50,1))),
+    ROOTWORKS("rootworks", "Rootworks", "NURSERY", "Capture nurseries to build a larger reserve.", new EnemyAi.Settings(100,35,7,2,true), 40, 75,
+        List.of(p(1,145,365,78), p(2,315,515,45), role(n(3,350,335,8),BaseRole.NURSERY),
+            role(n(4,600,490,11),BaseRole.NURSERY), n(5,590,220,12),
+            e(6,925,365,46,1), e(7,875,515,28,1))),
+    SHELL_PASS("shell-pass", "Shell Pass", "FORTRESS", "Gather a strong force to break the shield.", new EnemyAi.Settings(70,32,7,2,true), 50, 90,
+        List.of(p(1,145,350,88), role(p(2,330,510,48),BaseRole.FORTRESS),
+            role(n(3,380,220,11),BaseRole.NURSERY), role(n(4,550,365,18),BaseRole.FORTRESS),
+            n(5,740,510,14), role(e(6,950,365,45,1),BaseRole.FORTRESS), e(7,850,205,36,1))),
+    CURRENT_GATE("current-gate", "Current Gate", "RELAY", "Upgrade a relay route before the current fades.", new EnemyAi.Settings(90,28,6,2,true), 55, 95,
+        List.of(role(p(1,155,350,82),BaseRole.RELAY), p(2,365,350,62),
+            role(n(3,400,515,12),BaseRole.NURSERY), role(n(4,600,350,12),BaseRole.RELAY),
+            n(5,620,205,12), e(6,950,510,48,1), role(e(7,950,230,38,1),BaseRole.RELAY))),
+    MYCELIAL_SIEGE("mycelial-siege", "Mycelial Siege", "NETWORK", "Protect your junction and sever rival routes.", new EnemyAi.Settings(40,24,5,2,true), 65, 110,
+        List.of(role(p(1,140,365,94),BaseRole.RELAY), role(p(2,330,515,64),BaseRole.NURSERY),
+            role(p(3,330,220,60),BaseRole.FORTRESS), role(n(4,550,515,15),BaseRole.NURSERY),
+            role(n(5,550,365,20),BaseRole.RELAY), role(n(6,550,220,16),BaseRole.FORTRESS),
+            role(e(7,770,365,60,1),BaseRole.RELAY), role(e(8,950,515,59,1),BaseRole.NURSERY),
+            e(9,950,220,54,1)));
 
-    public record Nest(int id, int x, int y, Faction owner, int garrison, double production) {}
+    public record Nest(int id, int x, int y, Faction owner, int garrison, double production, BaseRole role) {
+        public Nest(int id,int x,int y,Faction owner,int garrison,double production) {
+            this(id,x,y,owner,garrison,production,BaseRole.STANDARD);
+        }
+    }
 
     private final String id, title, difficulty, description;
     private final EnemyAi.Settings opponent;
@@ -49,6 +71,7 @@ public enum CampaignLevel {
     public String difficulty() { return difficulty; }
     public String description() { return description; }
     public List<Nest> nests() { return nests; }
+    public boolean hasSpecializations() { return ordinal()>=ROOTWORKS.ordinal(); }
     public boolean isTutorial() { return this == FIRST_CONTACT; }
     public EnemyAi.Settings opponentSettings() { return opponent; }
     public CampaignLevel next() { return ordinal()+1 < values().length ? values()[ordinal()+1] : null; }
@@ -69,8 +92,11 @@ public enum CampaignLevel {
         java.util.Objects.requireNonNull(difficulty);
         GameWorld world=new GameWorld(true);
         for (Nest nest : nests) world.addBase(new Base(nest.id(), new Position(nest.x(),nest.y()),
-            nest.owner(),nest.garrison(),nest.production()));
-        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(opponent)));
+            nest.owner(),nest.garrison(),nest.production(),nest.role()));
+        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(hasSpecializations()?opponent.withStrategy():opponent)));
+    }
+    private static Nest role(Nest n,BaseRole role) {
+        return new Nest(n.id(),n.x(),n.y(),n.owner(),n.garrison(),n.production(),role);
     }
     private static Nest p(int id,int x,int y,int garrison) { return new Nest(id,x,y,Faction.PLAYER,garrison,1); }
     private static Nest n(int id,int x,int y,int garrison) { return new Nest(id,x,y,Faction.NEUTRAL,garrison,1); }

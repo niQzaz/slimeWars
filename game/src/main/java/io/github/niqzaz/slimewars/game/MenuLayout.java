@@ -6,8 +6,8 @@ import java.util.Objects;
 
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
-    enum Page { HOME, LEVELS, SETTINGS, TOOLS }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS }
+    enum Page { HOME, LEVELS, SETTINGS, TOOLS, EXPEDITIONS }
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
@@ -16,6 +16,10 @@ final class MenuLayout {
     static final HudLayout.Area LEVELS=new HudLayout.Area(65,201,435,86);
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(65,97,435,86);
     static final HudLayout.Area SETTINGS=new HudLayout.Area(65,20,435,60);
+    static final HudLayout.Area EXPEDITIONS=new HudLayout.Area(548,20,489,65);
+    static final HudLayout.Area EXP_PREV=new HudLayout.Area(280,34,170,76);
+    static final HudLayout.Area EXP_NEXT=new HudLayout.Area(470,34,170,76);
+    static final HudLayout.Area EXP_PLAY=new HudLayout.Area(660,34,375,76);
     static final HudLayout.Area MUSIC=new HudLayout.Area(65,470,970,86);
     static final HudLayout.Area EFFECTS=new HudLayout.Area(65,370,970,86);
     static final HudLayout.Area MOTION=new HudLayout.Area(65,270,970,86);
@@ -45,12 +49,22 @@ final class MenuLayout {
     static Choice pick(Page page,float x,float y,CampaignProgress progress) {return pick(page,x,y,progress,1100);}
     static Choice pick(Page page,float x,float y,CampaignProgress progress,float width){return pick(page,x,y,progress,width,0);}
     static Choice pick(Page page,float x,float y,CampaignProgress progress,float width,int levelPage) {
+        return pick(page,x,y,progress,width,levelPage,progress.expeditions().frontier());
+    }
+    static Choice pick(Page page,float x,float y,CampaignProgress progress,float width,int levelPage,int sector){
         Objects.requireNonNull(progress);
         if(page==Page.HOME) {
             if(CONTINUE.contains(x,y))return new Choice(Action.CONTINUE,progress.continueLevel());
             if(LEVELS.contains(x,y))return new Choice(Action.LEVELS,null);
             if(SKIRMISH.contains(x,y))return new Choice(Action.SKIRMISH,null);
+            if(EXPEDITIONS.contains(x,y))return new Choice(Action.EXPEDITIONS,null);
             if(SETTINGS.contains(x,y))return new Choice(Action.SETTINGS,null);
+        } else if(page==Page.EXPEDITIONS) {
+            if(BACK.contains(x,y))return new Choice(Action.BACK,null);
+            if(sector>1&&EXP_PREV.contains(x,y))return new Choice(Action.EXP_PREV,null);
+            if(sector<progress.expeditions().frontier()&&EXP_NEXT.contains(x,y))return new Choice(Action.EXP_NEXT,null);
+            if(progress.expeditions().unlocked(sector)&&EXP_PLAY.contains(x,y))return new Choice(Action.EXP_PLAY,null);
+            for(Difficulty d:Difficulty.values())if(difficulty(d,1100).contains(x,y))return new Choice(Action.DIFFICULTY,null,d);
         } else if(page==Page.SETTINGS) {
             if(BACK.contains(x,y))return new Choice(Action.BACK,null);
             if(MUSIC.contains(x,y))return new Choice(Action.MUSIC,null);

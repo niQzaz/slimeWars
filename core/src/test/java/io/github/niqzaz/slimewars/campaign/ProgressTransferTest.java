@@ -37,7 +37,7 @@ class ProgressTransferTest {
         Storage s=new Storage("v2");CampaignController c=new CampaignController(s);
         for(String invalid:new String[]{null,"","SLIMEWARS-1:12345678:v2",wrap("v2|crossroads:normal:500"),wrap("v2|first-contact:normal:0"),"x".repeat(4097)})
             assertEquals(INVALID,c.importCode(invalid));
-        assertEquals(INCOMPATIBLE,c.importCode(wrap("v3")));
+        assertEquals(INCOMPATIBLE,c.importCode(wrap("v5")));
         assertEquals(0,s.writes);assertEquals("v2",s.snapshot);
     }
     @Test void writeFailureLeavesCurrentProgressAndCanRetry(){
@@ -49,7 +49,7 @@ class ProgressTransferTest {
         assertEquals(code,c.exportCode());
     }
     @Test void futureStorageIsProtectedAndLegacyTransferMigrates(){
-        Storage newer=new Storage("v3|future");CampaignController c=new CampaignController(newer);
+        Storage newer=new Storage("v5|future");CampaignController c=new CampaignController(newer);
         assertNull(c.exportCode());assertEquals(UNAVAILABLE,c.importCode(wrap("v2")));assertEquals(0,newer.writes);
         Storage old=new Storage("v2");CampaignController legacy=new CampaignController(old);
         assertEquals(IMPORTED,legacy.importCode(wrap("v1|first-contact:1234")));

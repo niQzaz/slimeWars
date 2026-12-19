@@ -1,0 +1,63 @@
+package io.github.niqzaz.slimewars.match;
+
+import io.github.niqzaz.slimewars.ai.Difficulty;
+import io.github.niqzaz.slimewars.ai.EnemyAi;
+import io.github.niqzaz.slimewars.model.*;
+import java.util.Random;
+
+/** Stable offline sectors. Evolution of this generator requires new sector IDs to preserve records. */
+public record Expedition(int number) {
+    public static final int COUNT=24;
+    public static final int HOLD_TICKS=400;
+    public static final int VICTORY_MEDAL=1, SPEED_MEDAL=2, TRAIL_MEDAL=4;
+    public Expedition {
+        if(number<1||number>COUNT)throw new IllegalArgumentException("Invalid sector");
+    }
+    public enum Layout { CROSSING, FLANKS, SIEGE }
+    public Layout layout(){return Layout.values()[(number-1)%3];}
+    public boolean control(){return number%2==0;}
+    public int targetId(){return layout()==Layout.FLANKS?11:9;}
+    public int speedSeconds(){return control()?80:120;}
+    public int biomeIndex(){return (number-1)%8;}
+    public GameWorld newWorld(){
+        Random rng=new Random(0x534C494D45L+number*1009L);
+        GameWorld world=new GameWorld(true);
+        // Paired positions, roles, production and garrisons are exactly mirrored.
+        pair(world,1,145+rng.nextInt(26),355+rng.nextInt(31),Faction.PLAYER,58+rng.nextInt(7),BaseRole.STANDARD);
+        pair(world,3,240+rng.nextInt(26),layout()==Layout.SIEGE?495:215,Faction.PLAYER,36+rng.nextInt(5),BaseRole.NURSERY);
+        switch(layout()){
+            case CROSSING -> {
+                pair(world,5,378+rng.nextInt(24),510,Faction.NEUTRAL,9+rng.nextInt(5),BaseRole.NURSERY);
+                pair(world,7,378+rng.nextInt(24),238,Faction.NEUTRAL,8+rng.nextInt(5),BaseRole.RELAY);
+            }
+            case FLANKS -> {
+                pair(world,5,285+rng.nextInt(12),510,Faction.NEUTRAL,10+rng.nextInt(5),BaseRole.NURSERY);
+                pair(world,7,430+rng.nextInt(12),225,Faction.NEUTRAL,10+rng.nextInt(5),BaseRole.RELAY);
+                pair(world,9,430+rng.nextInt(12),510,Faction.NEUTRAL,16+rng.nextInt(5),BaseRole.FORTRESS);
+            }
+            case SIEGE -> {
+                pair(world,5,370+rng.nextInt(20),220,Faction.NEUTRAL,9+rng.nextInt(5),BaseRole.NURSERY);
+                pair(world,7,385+rng.nextInt(20),495,Faction.NEUTRAL,16+rng.nextInt(5),BaseRole.FORTRESS);
+            }
+        }
+        BaseRole central=control()?BaseRole.RELAY:layout()==Layout.SIEGE?BaseRole.FORTRESS:BaseRole.RELAY;
+        add(world,targetId(),550,365+rng.nextInt(20),Faction.NEUTRAL,14+rng.nextInt(7),central);
+        return world;
+    }
+    private static void pair(GameWorld w,int id,int x,int y,Faction owner,int n,BaseRole role){
+        add(w,id,x,y,owner,n,role);
+        add(w,id+1,1100-x,y,owner==Faction.PLAYER?Faction.ENEMY:owner,n,role);
+    }
+    private static void add(GameWorld world,int id,int x,int y,Faction owner,int n,BaseRole role){
+        world.addBase(new Base(id,new Position(x,y),owner,n,Base.DEFAULT_PRODUCTION_RATE,role));
+    }
+    public BattleSession newSession(Difficulty difficulty){
+        EnemyAi ai=new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true).withStrategy()),control()?targetId():0);
+        return new BattleSession(newWorld(),ai,this);
+    }
+    public int medals(BattleSession session){
+        if(!equals(session.expedition())||session.getState()!=MatchState.VICTORY)return 0;
+        return VICTORY_MEDAL|(session.getTick()<=speedSeconds()*20L?SPEED_MEDAL:0)
+            |(session.expeditionTrailMastered()?TRAIL_MEDAL:0);
+    }
+}

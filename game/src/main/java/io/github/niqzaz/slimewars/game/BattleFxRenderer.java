@@ -6,8 +6,7 @@ import io.github.niqzaz.slimewars.model.Faction;
 
 /** Bounded, sprite-atlas gel bursts. Observes the same committed wave events as audio. */
 final class BattleFxRenderer {
-    private static final Color MINT=Color.valueOf("79F2B9"),CORAL=Color.valueOf("FFA08C"),
-        LILAC=Color.valueOf("C8C0E9"),GOLD=Color.valueOf("FFE0A0");
+    private static final Color MINT=UiTheme.MINT,CORAL=UiTheme.CORAL,LILAC=UiTheme.LILAC,GOLD=UiTheme.GOLD;
     private final GelArt art;
     BattleFxRenderer(GelArt art){this.art=art;}
     void draw(SpriteBatch batch,BattleFx effects,double clock,boolean reduced,GraphicsQuality quality){

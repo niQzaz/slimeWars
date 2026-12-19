@@ -45,7 +45,8 @@ final class MenuLayoutTest {
         for(CampaignLevel l:CampaignLevel.values())if(l.ordinal()<4)progress=progress.recordVictory(l,500);
         for(float width:new float[]{1100,1555}){
             assertEquals(MenuLayout.Action.NEXT,MenuLayout.pick(MenuLayout.Page.LEVELS,MenuLayout.next(width).centerX(),72,progress,width,0).action());
-            assertEquals(MenuLayout.Action.NONE,MenuLayout.pick(MenuLayout.Page.LEVELS,MenuLayout.next(width).centerX(),72,progress,width,1).action());
+            assertEquals(MenuLayout.Action.NEXT,MenuLayout.pick(MenuLayout.Page.LEVELS,MenuLayout.next(width).centerX(),72,progress,width,1).action());
+            assertEquals(MenuLayout.Action.NONE,MenuLayout.pick(MenuLayout.Page.LEVELS,MenuLayout.next(width).centerX(),72,progress,width,2).action());
             assertEquals(MenuLayout.Action.PREVIOUS,MenuLayout.pick(MenuLayout.Page.LEVELS,MenuLayout.previous(width).centerX(),72,progress,width,1).action());
             for(Difficulty d:Difficulty.values()){
                 HudLayout.Area a=MenuLayout.difficulty(d,width);
@@ -58,6 +59,22 @@ final class MenuLayoutTest {
             HudLayout.Area sixth=MenuLayout.card(CampaignLevel.TWIN_DELTA,width);
             assertEquals(MenuLayout.Action.NONE,MenuLayout.pick(MenuLayout.Page.LEVELS,sixth.centerX(),sixth.centerY(),progress,width,1).action());
         }
+    }
+    @Test void newChapterHasThirdPageAndOnlyUnlockedCardsRespond(){
+        CampaignProgress progress=new CampaignProgress();
+        for(CampaignLevel l:CampaignLevel.values())if(!l.hasSpecializations())progress=progress.recordVictory(l,500);
+        assertEquals(3,MenuLayout.pageCount());
+        for(float width:new float[]{1100,1555}){
+            for(CampaignLevel l:CampaignLevel.values())if(l.hasSpecializations()){
+                var a=MenuLayout.card(l,width);
+                assertEquals(2,MenuLayout.pageOf(l));
+                var choice=MenuLayout.pick(MenuLayout.Page.LEVELS,a.centerX(),a.centerY(),progress,width,2);
+                assertEquals(l==CampaignLevel.ROOTWORKS?MenuLayout.Action.LEVEL:MenuLayout.Action.NONE,choice.action());
+            }
+        }
+        progress=progress.recordVictory(CampaignLevel.ROOTWORKS,Difficulty.HARD,800);
+        var shell=MenuLayout.card(CampaignLevel.SHELL_PASS);
+        assertEquals(CampaignLevel.SHELL_PASS,MenuLayout.pick(MenuLayout.Page.LEVELS,shell.centerX(),shell.centerY(),progress,1100,2).level());
     }
     private MenuLayout.Choice pick(MenuLayout.Page page,HudLayout.Area a,CampaignProgress p){
         return MenuLayout.pick(page,a.centerX(),a.centerY(),p);

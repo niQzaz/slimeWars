@@ -1,6 +1,7 @@
 package io.github.niqzaz.slimewars.campaign;
 
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.MatchState;
 import java.util.Objects;
@@ -61,6 +62,16 @@ public final class CampaignController {
         if(session.getState()!=MatchState.VICTORY || !progress.unlocked(level) || session.getTick()<=0) return;
         CampaignProgress updated=progress.recordVictory(level,difficulty,session.getTick());
         if (updated!=progress) { progress=updated; dirty=true; }
+        persistVictory();
+    }
+    public void recordExpedition(Difficulty difficulty,BattleSession session){
+        Expedition sector=session.expedition();
+        if(sector==null||session.getState()!=MatchState.VICTORY||session.getTick()<=0||!progress.expeditions().unlocked(sector.number()))return;
+        CampaignProgress updated=progress.withExpeditions(progress.expeditions().win(sector,difficulty,session.getTick(),sector.medals(session)));
+        if(updated!=progress){progress=updated;dirty=true;}
+        persistVictory();
+    }
+    private void persistVictory(){
         if(!dirty || readOnly) return;
         try {
             storage.write(ProgressCodec.encode(progress)); dirty=false; warning="";
