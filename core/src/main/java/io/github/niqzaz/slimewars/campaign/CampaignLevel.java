@@ -93,7 +93,7 @@ public enum CampaignLevel {
         GameWorld world=new GameWorld(true);
         for (Nest nest : nests) world.addBase(new Base(nest.id(), new Position(nest.x(),nest.y()),
             nest.owner(),nest.garrison(),nest.production(),nest.role()));
-        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(opponent)));
+        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(hasSpecializations()?opponent.withStrategy():opponent)));
     }
     private static Nest role(Nest n,BaseRole role) {
         return new Nest(n.id(),n.x(),n.y(),n.owner(),n.garrison(),n.production(),role);

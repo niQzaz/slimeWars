@@ -58,7 +58,7 @@ enum UiText {
         e("Break the shield","Пробей щит"),e("Fortresses absorb every third enemy slime. Send a larger force.","Крепость блокирует каждого третьего. Отправь крупный отряд."),
         e("Press the advantage","Развивай преимущество"),e("Reinforce your front, then finish the rival.","Укрепи фронт и победи соперника."),
         e("Recover a relay","Верни ретранслятор"),e("Capture a relay and connect it to a friendly base.","Захвати ретранслятор и свяжи его со своей базой."),
-        e("Create a relay route","Создай тропу"),e("Send at least 2 slimes from relay 1 to base 2.","Отправь 2+ слизней с ретранслятора 1 на базу 2."),
+        e("Let the waves arrive","Дождись прибытия волн"),e("Create a relay route","Создай тропу"),e("Send at least 2 slimes from relay 1 to base 2.","Отправь 2+ слизней с ретранслятора 1 на базу 2."),
         e("Strengthen your route","Усиль тропу"),e("Send 6+ slimes again; let the wave finish before expiry.","Отправь 6+ слизней до истечения тропы и дождись прибытия."),
         e("Use your tier III route","Используй тропу III"),e("Relay routes last 16/20/24 s. Send reinforcements to the front.","Тропы ретранслятора живут 16/20/24с. Укрепи фронт."),
         e("Defend the junction","Защити узел"),e("Losing a hub destroys every trail attached to it.","Потеря узла разрушает все связанные тропы."),

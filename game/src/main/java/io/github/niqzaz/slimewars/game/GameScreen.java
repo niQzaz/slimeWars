@@ -6,7 +6,6 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
-import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
@@ -140,7 +139,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
-        return level==null?new BattleSession(LevelFactory.createSpecializedSkirmish(livingTrails), new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true))))
+        return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)
             :level.newSession(difficulty);
     }
 

@@ -19,7 +19,11 @@ final class CampaignDifficultyPlaythroughTest {
                 BattleSession session=level.newSession(difficulty);
                 for(int halfSeconds=0;halfSeconds<480&&session.getState()==MatchState.RUNNING;halfSeconds++){
                     for(int repeat=0;repeat<2;repeat++){
-                        Order order=choose(session.getWorld(),cautious);
+                        Order order;
+                        if(level.hasSpecializations()&&difficulty==Difficulty.HARD){
+                            var tactical=LogisticsReferencePlayer.choose(session.getWorld());
+                            order=tactical==null?null:new Order(tactical.from(),tactical.to(),tactical.share(),tactical.score());
+                        }else order=choose(session.getWorld(),cautious);
                         if(order==null)break;
                         session.setShare(order.share());
                         BattleSession.Action action=session.dispatchFrom(order.from(),order.to());

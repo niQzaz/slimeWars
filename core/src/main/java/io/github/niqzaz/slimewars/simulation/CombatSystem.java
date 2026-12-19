@@ -3,11 +3,22 @@ package io.github.niqzaz.slimewars.simulation;
 import io.github.niqzaz.slimewars.model.Army;
 import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.model.GameWorld;
+import io.github.niqzaz.slimewars.model.Faction;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class CombatSystem {
+    /** Shared authoritative wave rule, also used on isolated AI forecast snapshots. */
+    public static void resolveWave(Base target,Faction owner,int units) {
+        if(target.getOwner()==owner) target.addUnits(units);
+        else {
+            int damage=target.absorbHostileWave(units);
+            if(damage>target.getGarrison()) target.capture(owner,damage-target.getGarrison());
+            else target.removeUnits(damage);
+        }
+    }
+
     /** Within a tick, resolve by ascending army ID, then ascending wave index. */
     public void update(GameWorld world) {
         List<Long> completed = null;
@@ -15,14 +26,7 @@ public final class CombatSystem {
             int units;
             while ((units = army.takeArrivedWave()) != 0) {
                 Base target = world.getBase(army.getTargetBaseId());
-                // Ownership and garrison are read anew for every arrival.
-                if (target.getOwner() == army.getOwner()) {
-                    target.addUnits(units);
-                } else {
-                    int damage=target.absorbHostileWave(units);
-                    if (damage > target.getGarrison()) target.capture(army.getOwner(), damage-target.getGarrison());
-                    else target.removeUnits(damage);
-                }
+                resolveWave(target,army.getOwner(),units);
                 target.recordArrival(army.getOwner());
             }
             if (army.isComplete()) {

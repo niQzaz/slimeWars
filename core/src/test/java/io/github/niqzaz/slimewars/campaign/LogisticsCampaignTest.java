@@ -82,6 +82,7 @@ final class LogisticsCampaignTest {
         assertEquals("Create a relay route",AdvancedMissionGuide.hint(CURRENT_GATE,session.getWorld()).title());
         for(int tier=1;tier<=3;tier++){
             assertEquals(tier==1?BattleSession.Action.SENT:BattleSession.Action.SENT_BOOSTED,session.dispatchFrom(1,2));
+            assertEquals("Let the waves arrive",AdvancedMissionGuide.hint(CURRENT_GATE,session.getWorld()).title());
             session.update(4);
             LivingTrail trail=session.getWorld().getTrail(1,2);
             assertNotNull(trail);assertEquals(tier,trail.level());assertEquals(240+80*tier,trail.lifetimeTicks());

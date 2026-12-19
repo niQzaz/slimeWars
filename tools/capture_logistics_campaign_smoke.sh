@@ -73,7 +73,7 @@ capture logistics-unlock-eleven
 click 671 490
 capture logistics-current-gate
 drag 155 350 365 350
-sleep 4
+sleep 5
 capture logistics-relay-I
 drag 155 350 365 350
 sleep 4

@@ -40,6 +40,16 @@ public final class Base {
         this.level = owner == Faction.NEUTRAL ? BaseLevel.ONE : BaseLevel.forGarrison(garrison);
     }
 
+    /** Isolated snapshot for read-only tactical prediction. Never inserted into a live world. */
+    public Base copyForForecast() {
+        Base copy=new Base(id,position,owner,garrison,baseProductionRate,role);
+        copy.level=level;
+        copy.productionProgress=productionProgress;
+        copy.armorCarry=armorCarry;
+        copy.ownershipRevision=ownershipRevision;
+        return copy;
+    }
+
     public BaseRole getRole(){return role;}
     public int getArmorCarry(){return armorCarry;}
     public long previewHostileDamage(long attackers){return role.hostileDamage(attackers,armorCarry);}

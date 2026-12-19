@@ -30,6 +30,16 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Intelligent Rival (0.13.0-dev)
+- Missions 9–12 and skirmish use a visible-wave forecast with the shared combat,
+  production and armor rules. The rival avoids redundant attacks, saves hubs
+  only when reinforcements can reach them, and punishes exposed launch points.
+- AI orders in the new policy use exactly the player's 25/50/75/100% choices.
+  No hidden resources, movement bonuses or additional orders per decision.
+- Previous eight missions retain their established behavior and records.
+  Relay tutorial waits for the last wave before prompting another upgrade.
+- See [Intelligent Rival QA](docs/intelligent-rival-qa.md).
+
 ## Logistics campaign (0.12.0-dev)
 - Twelve missions in three pages: Rootworks (Nursery), Shell Pass (Fortress),
   Current Gate (Relay tiers), Mycelial Siege (network disruption and defense).

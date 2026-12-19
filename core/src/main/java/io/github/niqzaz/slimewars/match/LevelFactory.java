@@ -1,6 +1,8 @@
 package io.github.niqzaz.slimewars.match;
 
 import io.github.niqzaz.slimewars.model.Base;
+import io.github.niqzaz.slimewars.ai.Difficulty;
+import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.model.BaseRole;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
@@ -23,6 +25,11 @@ public final class LevelFactory {
     /** Same nine positions and garrisons; symmetric role pairs and a central fortress. */
     public static GameWorld createSpecializedSkirmish(boolean livingTrailsEnabled) {
         return createMap(livingTrailsEnabled,true);
+    }
+
+    public static BattleSession newSkirmish(boolean trails,Difficulty difficulty) {
+        return new BattleSession(createSpecializedSkirmish(trails),
+            new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true).withStrategy())));
     }
 
     private static GameWorld createMap(boolean livingTrailsEnabled,boolean roles) {
