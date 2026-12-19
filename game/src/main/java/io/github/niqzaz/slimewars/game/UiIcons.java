@@ -27,16 +27,17 @@ final class UiIcons {
                 s.triangle(x-7*u,y+11*u,x-11*u,y+7*u,x-10*u,y+12*u);
             }
             case SETTINGS -> {
+                ring(x,y,6*u,stroke);
                 for(int i=0;i<8;i++){
                     double a=i*Math.PI/4;
                     float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
-                    s.rectLine(x+dx*4*u,y+dy*4*u,x+dx*10*u,y+dy*10*u,stroke);
+                    s.rectLine(x+dx*6*u,y+dy*6*u,x+dx*10*u,y+dy*10*u,stroke);
                 }
-                s.circle(x,y,4*u,20);
             }
             case COMPASS -> {
-                s.triangle(x+8*u,y+10*u,x+2*u,y-3*u,x-3*u,y+2*u);
-                s.triangle(x-8*u,y-10*u,x-2*u,y+3*u,x+3*u,y-2*u);
+                ring(x,y,10*u,stroke*.8f);
+                s.triangle(x+5*u,y+7*u,x+1*u,y-3*u,x-3*u,y+1*u);
+                s.triangle(x-5*u,y-7*u,x-1*u,y+3*u,x+3*u,y-1*u);
             }
             case LOCK -> {
                 s.rectLine(x-6*u,y+2*u,x-6*u,y+7*u,stroke);
@@ -52,6 +53,13 @@ final class UiIcons {
                 s.rect(x-6*u,y-9*u,4*u,18*u);
                 s.rect(x+2*u,y-9*u,4*u,18*u);
             }
+        }
+    }
+    private void ring(float x,float y,float radius,float stroke){
+        for(int i=0;i<24;i++){
+            double a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+            s.rectLine(x+(float)Math.cos(a)*radius,y+(float)Math.sin(a)*radius,
+                x+(float)Math.cos(b)*radius,y+(float)Math.sin(b)*radius,stroke);
         }
     }
 }

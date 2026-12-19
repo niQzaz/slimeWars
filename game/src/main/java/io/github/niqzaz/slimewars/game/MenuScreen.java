@@ -29,7 +29,7 @@ final class MenuScreen extends ScreenAdapter {
     private final CampaignController campaign;
     private final GelArt art;
     private final Atmosphere atmosphere;
-    private float pageAge,clock;
+    private float pageAge,clock,sectorAge;
     private MenuLayout.Page lastPage;
     private int lastLevelPage=-1;
     private final ExtendViewport viewport=new ExtendViewport(1100,700,0,700,new OrthographicCamera());
@@ -80,6 +80,7 @@ final class MenuScreen extends ScreenAdapter {
         input.update(step);
         if(page!=lastPage||levelPage!=lastLevelPage){pageAge=0;lastPage=page;lastLevelPage=levelPage;}
         pageAge=Math.min(1,pageAge+step);
+        sectorAge=Math.min(1,sectorAge+step);
         float width=viewport.getWorldWidth(),left=HudLayout.left(width);
         batch.begin();
         batch.setColor(page==MenuLayout.Page.HOME?.86f:.36f,page==MenuLayout.Page.HOME?.86f:.41f,page==MenuLayout.Page.HOME?.86f:.48f,1);
@@ -119,11 +120,11 @@ final class MenuScreen extends ScreenAdapter {
         else if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.HOME)
             fit(t(campaign.warning()),562,81,18,465,CORAL);
         batch.end();
-        if(!reduced&&pageAge<.24f){
+        if(!reduced&&pageAge<.18f){
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
             shapes.begin(ShapeRenderer.ShapeType.Filled);
-            shapes.setColor(.025f,.055f,.09f,.5f*(1-VisualMotion.ease(pageAge/.24f)));
+            shapes.setColor(.025f,.055f,.09f,.34f*(1-VisualMotion.ease(pageAge/.18f)));
             shapes.rect(left,0,width,700);shapes.end();
             Gdx.gl.glDisable(GL20.GL_BLEND);
         }
@@ -131,11 +132,11 @@ final class MenuScreen extends ScreenAdapter {
     private void homeShapes(CampaignProgress progress) {
         panel(42,8,481,684,DARK_GLASS);
         panel(548,97,489,247,DARK_GLASS);
-        button(MenuLayout.CONTINUE,MINT,true);
-        button(MenuLayout.LEVELS,BORDER,false);
-        button(MenuLayout.SKIRMISH,BORDER,false);
-        button(MenuLayout.SETTINGS,BORDER,false);
-        button(MenuLayout.EXPEDITIONS,BORDER,false);
+        button(MenuLayout.CONTINUE,UiSurface.Role.PRIMARY);
+        button(MenuLayout.LEVELS,UiSurface.Role.SECONDARY);
+        button(MenuLayout.SKIRMISH,UiSurface.Role.SECONDARY);
+        button(MenuLayout.SETTINGS,UiSurface.Role.SECONDARY);
+        button(MenuLayout.EXPEDITIONS,UiSurface.Role.SECONDARY);
         homeIcon(MenuLayout.CONTINUE,UiIcons.Kind.FLAG,INK);
         homeIcon(MenuLayout.LEVELS,UiIcons.Kind.GRID,MINT);
         homeIcon(MenuLayout.SKIRMISH,UiIcons.Kind.BATTLE,MINT);
@@ -168,20 +169,22 @@ final class MenuScreen extends ScreenAdapter {
         sector=Math.max(1,Math.min(n,campaign.progress().expeditions().frontier()));
         expedition=new Expedition(sector);
         expeditionPreview=expedition.newWorld();
+        sectorAge=0;
     }
     private void expeditionShapes(){
         panel(65,151,540,390,DARK_GLASS);
         panel(624,151,411,390,DARK_GLASS);
-        button(MenuLayout.BACK,BORDER,false);
-        if(sector>1)button(MenuLayout.EXP_PREV,BORDER,false);
-        if(sector<campaign.progress().expeditions().frontier())button(MenuLayout.EXP_NEXT,BORDER,false);
-        button(MenuLayout.EXP_PLAY,MINT,true);
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
+        if(sector>1)button(MenuLayout.EXP_PREV,UiSurface.Role.SECONDARY);
+        if(sector<campaign.progress().expeditions().frontier())button(MenuLayout.EXP_NEXT,UiSurface.Role.SECONDARY);
+        button(MenuLayout.EXP_PLAY,UiSurface.Role.PRIMARY);
         for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
     }
     private void expeditionText(ExpeditionProgress progress){
         heading(t("Expeditions"),65,665,UiTypography.TITLE,490,WHITE);
         fit(t("Sectors cleared")+" "+progress.cleared()+"/"+Expedition.COUNT+"   "+t("Medals")+" "+progress.medals(game.settings().difficulty())+"/"+(Expedition.COUNT*3),
             66,605,27,485,MINT);
+        text(t("Difficulty"),MenuLayout.difficulty(Difficulty.EASY,1100).x(),682,19,MUTED);
         for(Difficulty d:DIFFICULTIES){
             HudLayout.Area a=MenuLayout.difficulty(d,1100);
             centerFit(ui().difficulty(d),a.centerX(),a.centerY()-(game.settings().difficulty()==d?8:0),22,a.width()-16,game.settings().difficulty()==d?INK:WHITE);
@@ -189,7 +192,10 @@ final class MenuScreen extends ScreenAdapter {
         fit(t("Sector")+" "+sector+" / "+Expedition.COUNT+"   "+t(switch(expedition.layout()){
             case CROSSING->"Crossing";case FLANKS->"Twin fronts";case SIEGE->"Shell siege";}),83,520,30,502,WHITE);
         Biome biome=Biome.values()[expedition.biomeIndex()];
+        float entrance=game.settings().reducedMotion()?1:.82f+.18f*VisualMotion.ease(sectorAge/.16f);
+        batch.setColor(entrance,entrance,entrance,1);
         art.floor(batch,biome,82,202,506,270);
+        batch.setColor(Color.WHITE);
         for(Base base:expeditionPreview.getBases()){
             float x=82+(float)base.getPosition().x()/1100*506;
             float y=202+((float)base.getPosition().y()-115)/475*270;
@@ -239,9 +245,9 @@ final class MenuScreen extends ScreenAdapter {
 
         }
         float width=viewport.getWorldWidth();
-        button(MenuLayout.back(width),BORDER,false);
-        if(levelPage>0)button(MenuLayout.previous(width),BORDER,false);
-        if(levelPage<MenuLayout.pageCount()-1)button(MenuLayout.next(width),BORDER,false);
+        button(MenuLayout.back(width),UiSurface.Role.SECONDARY);
+        if(levelPage>0)button(MenuLayout.previous(width),UiSurface.Role.SECONDARY);
+        if(levelPage<MenuLayout.pageCount()-1)button(MenuLayout.next(width),UiSurface.Role.SECONDARY);
         for(Difficulty d:DIFFICULTIES)difficultyButton(d,width);
     }
     private void levelText(CampaignProgress progress) {
@@ -303,8 +309,8 @@ final class MenuScreen extends ScreenAdapter {
         settingsRow(MenuLayout.MOTION,options.reducedMotion());
         settingsRow(MenuLayout.LANGUAGE,true);
         settingsRow(MenuLayout.QUALITY,true);
-        button(MenuLayout.TOOLS,BORDER,false);
-        button(MenuLayout.BACK,BORDER,false);
+        button(MenuLayout.TOOLS,UiSurface.Role.SECONDARY);
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
     }
     private void settingsRow(HudLayout.Area a,boolean on){
         surface.button(a,UiSurface.Role.SECONDARY,input.hovered(a),input.press(a),input.focused(a));
@@ -327,10 +333,10 @@ final class MenuScreen extends ScreenAdapter {
         if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,580,19,740,CORAL);
     }
     private void toolsShapes(){
-        button(MenuLayout.COPY_PROGRESS,MINT,true);
-        button(MenuLayout.IMPORT_PROGRESS,BORDER,false);
+        button(MenuLayout.COPY_PROGRESS,UiSurface.Role.PRIMARY);
+        button(MenuLayout.IMPORT_PROGRESS,UiSurface.Role.SECONDARY);
         settingsRow(MenuLayout.DIAGNOSTICS,game.settings().diagnostics());
-        button(MenuLayout.BACK,BORDER,false);
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
     }
     private void toolsText(CampaignProgress progress){
         heading(t("Progress and diagnostics"),65,659,UiTypography.TITLE,970,WHITE);
@@ -385,8 +391,8 @@ final class MenuScreen extends ScreenAdapter {
             input.hovered(a),input.press(a),input.focused(a));
         if(selected)icons.draw(UiIcons.Kind.CHECK,a.centerX(),a.centerY()+16,19,INK);
     }
-    private void button(HudLayout.Area a,Color color,boolean filled) {
-        surface.button(a,filled?UiSurface.Role.PRIMARY:UiSurface.Role.SECONDARY,
+    private void button(HudLayout.Area a,UiSurface.Role role) {
+        surface.button(a,role,
             input.hovered(a),input.press(a),input.focused(a));
     }
     private void panel(float x,float y,float w,float h,Color color) {

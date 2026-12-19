@@ -83,15 +83,18 @@ final class WorldRenderer implements Disposable {
         if(session.expedition()!=null&&session.expedition().control()){
             Position p=session.getWorld().getBase(session.expedition().targetId()).getPosition();
             float x=(float)p.x(),y=(float)p.y();
+            // Side brackets stay clear of role badges above and garrison identifiers below.
             shapes.setColor(GOLD);
-            for(int dx=-1;dx<=1;dx+=2)for(int dy=-1;dy<=1;dy+=2){
-                shapes.rect(x+dx*54-(dx>0?14:0),y+dy*54-2,14,4);
-                shapes.rect(x+dx*54-2,y+dy*54-(dy>0?14:0),4,14);
+            for(int side=-1;side<=1;side+=2){
+                float outer=x+side*58,inner=x+side*50;
+                shapes.rectLine(inner,y-23,outer,y-15,3.5f);
+                shapes.rectLine(outer,y-15,outer,y+15,3.5f);
+                shapes.rectLine(outer,y+15,inner,y+23,3.5f);
             }
             surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)Expedition.HOLD_TICKS,
                 factionColor(session.expeditionHolder()));
         }
-        drawShareMenuShapes(session, menu, worldWidth,input);
+        drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -172,8 +175,10 @@ final class WorldRenderer implements Disposable {
         glass(left+12,8,worldWidth-24,99);
         surface.outlined(left+12,HudLayout.BOARD_BOTTOM,worldWidth-24,475,8,UiTheme.STROKE,BORDER,BOARD,BOARD);
         HudLayout.Area pause=HudLayout.pause(worldWidth);
-        button(pause,BORDER,false,input,reduced);
-        icons.draw(UiIcons.Kind.PAUSE,pause.centerX(),pause.centerY()+16,25,FADED);
+        if(session.isPaused()||session.getState()!=MatchState.RUNNING)
+            surface.button(pause,UiSurface.Role.SECONDARY,false,0,false);
+        else button(pause,UiSurface.Role.SECONDARY,input,reduced);
+        icons.draw(UiIcons.Kind.PAUSE,pause.centerX(),pause.centerY()+15,23,FADED);
         rounded(PLAYER, left+worldWidth*.273f, 625, 7, 45, 3);
         rounded(ENEMY, left+worldWidth*.445f, 625, 7, 45, 3);
         rounded(NEUTRAL, left+worldWidth*.618f, 625, 7, 45, 3);
@@ -217,7 +222,7 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width,BattleInputController input) {
+    private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width,BattleInputController input,boolean reduced) {
         if (session.getState() != MatchState.RUNNING || session.isPaused()) return;
         HudLayout.Circle main = HudLayout.shareToggle(width);
         float eased = menu.easedProgress();
@@ -227,12 +232,13 @@ final class WorldRenderer implements Disposable {
             for (DispatchShare share : SHARES) {
                 HudLayout.Circle c = HudLayout.shareOption(width, share.ordinal(), eased);
                 surface.control(c.x()-c.radius(),c.y()-c.radius(),2*c.radius(),2*c.radius(),c.radius(),
-                    share==session.getShare()?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY,input.hovered(c),0,false);
+                    share==session.getShare()?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY,
+                    eased>=.95f&&input.hovered(c),eased>=.95f?input.press(c,reduced):0,false);
 
             }
         }
-        surface.outlined(main.x()-main.radius(),main.y()-main.radius(),2*main.radius(),2*main.radius(),main.radius(),
-            input.hovered(main)?3:UiTheme.STROKE,PLAYER,UiTheme.SURFACE_BOTTOM,UiTheme.SURFACE_TOP);
+        surface.control(main.x()-main.radius(),main.y()-main.radius(),2*main.radius(),2*main.radius(),main.radius(),
+            UiSurface.Role.ACCENT,input.hovered(main),input.press(main,reduced),false);
 
     }
 
@@ -395,16 +401,18 @@ final class WorldRenderer implements Disposable {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(UiTheme.SCRIM);
+        float opacity=reduced?UiTheme.SCRIM.a:.60f+(UiTheme.SCRIM.a-.60f)*VisualMotion.ease(age/.16f);
+        shapes.setColor(UiTheme.SCRIM.r,UiTheme.SCRIM.g,UiTheme.SCRIM.b,opacity);
         shapes.rect(HudLayout.left(worldWidth),0,worldWidth,700);
         surface.fill(280,144,540,347,UiTheme.DIALOG_RADIUS,UiTheme.SHADOW);
         surface.panel(280,149,540,347,UiTheme.DIALOG_RADIUS);
-        button(HudLayout.RESUME,paused?PLAYER:color,true,input,reduced);
-        button(HudLayout.RESTART,BORDER,false,input,reduced);
+        button(HudLayout.RESUME,paused||state==MatchState.VICTORY?UiSurface.Role.PRIMARY:
+            state==MatchState.DEFEAT?UiSurface.Role.DANGER:UiSurface.Role.NEUTRAL,input,reduced);
+        button(HudLayout.RESTART,UiSurface.Role.SECONDARY,input,reduced);
         if(paused && sandbox) {
-            button(HudLayout.MODE_HALF,BORDER,false,input,reduced);
-            button(HudLayout.MENU_HALF,BORDER,false,input,reduced);
-        } else if(paused || hasNext) button(HudLayout.MODE_RESTART,BORDER,false,input,reduced);
+            button(HudLayout.MODE_HALF,UiSurface.Role.SECONDARY,input,reduced);
+            button(HudLayout.MENU_HALF,UiSurface.Role.SECONDARY,input,reduced);
+        } else if(paused || hasNext) button(HudLayout.MODE_RESTART,UiSurface.Role.SECONDARY,input,reduced);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -462,9 +470,7 @@ final class WorldRenderer implements Disposable {
     private void glass(float x,float y,float w,float h){
         surface.panel(x,y,w,h,UiTheme.RADIUS);
     }
-    private void button(HudLayout.Area a,Color color,boolean filled,BattleInputController input,boolean reduced) {
-        UiSurface.Role role=!filled?UiSurface.Role.SECONDARY:color==ENEMY?UiSurface.Role.DANGER:
-            color==NEUTRAL?UiSurface.Role.NEUTRAL:UiSurface.Role.PRIMARY;
+    private void button(HudLayout.Area a,UiSurface.Role role,BattleInputController input,boolean reduced) {
         surface.button(a,role,input.hovered(a),input.press(a,reduced),input.focused(a));
     }
 

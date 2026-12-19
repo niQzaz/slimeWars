@@ -27,7 +27,8 @@ final class BattleInputController extends InputAdapter {
     private final BooleanSupplier hasNext;
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
-    private final Vector2 hoverPoint = new Vector2();
+    private final Vector2 hoverPoint = new Vector2(), pressPoint=new Vector2();
+    private boolean pressValid;
     private boolean hoverValid;
     private float pressAge;
     private HudLayout.Area focus;
@@ -63,6 +64,15 @@ final class BattleInputController extends InputAdapter {
         pressAge=activePointer>=0?Math.min(UiTheme.PRESS_SECONDS,pressAge+delta):0;
         hoverValid=Gdx.app.getType()==Application.ApplicationType.Desktop&&insideViewport(Gdx.input.getX(),Gdx.input.getY());
         if(hoverValid)viewport.unproject(hoverPoint.set(Gdx.input.getX(),Gdx.input.getY()));
+        pressValid=activePointer>=0&&!cancelled&&origin!=null;
+        if(pressValid){
+            int x=Gdx.input.getX(activePointer),y=Gdx.input.getY(activePointer);
+            pressValid=insideViewport(x,y);
+            if(pressValid){
+                viewport.unproject(pressPoint.set(x,y));
+                pressValid=Math.hypot(pressPoint.x-origin.x(),pressPoint.y-origin.y())<=DispatchGesture.DRAG_SLOP;
+            }
+        }
         if(focus!=null&&!currentFocusArea(focus))focus=null;
         if (!playing()) shareMenu.reset();
         else shareMenu.update(delta);
@@ -78,7 +88,7 @@ final class BattleInputController extends InputAdapter {
 
     private void clearActive() {
         activePointer = -1;
-        pressAge=0;
+        pressAge=0;pressValid=false;
         gesture = null;
         origin = null;
         menuGesture = false;
@@ -89,9 +99,12 @@ final class BattleInputController extends InputAdapter {
     boolean hovered(HudLayout.Area a){return hoverValid&&activePointer<0&&a.contains(hoverPoint.x,hoverPoint.y);}
     boolean hovered(HudLayout.Circle c){return hoverValid&&activePointer<0&&c.contains(hoverPoint.x,hoverPoint.y);}
     float press(HudLayout.Area a,boolean reduced){
-        return activePointer>=0&&!cancelled&&origin!=null&&a.contains((float)origin.x(),(float)origin.y())
-            ?(reduced?1:.35f+.65f*VisualMotion.ease(pressAge/UiTheme.PRESS_SECONDS)):0;
+        return pressValid&&origin!=null&&a.contains((float)origin.x(),(float)origin.y())?pressAmount(reduced):0;
     }
+    float press(HudLayout.Circle c,boolean reduced){
+        return pressValid&&origin!=null&&c.contains((float)origin.x(),(float)origin.y())?pressAmount(reduced):0;
+    }
+    private float pressAmount(boolean reduced){return reduced?1:.35f+.65f*VisualMotion.ease(pressAge/UiTheme.PRESS_SECONDS);}
     boolean focused(HudLayout.Area a){return a.equals(focus);}
     private boolean currentFocusArea(HudLayout.Area a){
         if(playing())return a.equals(HudLayout.pause(viewport.getWorldWidth()));

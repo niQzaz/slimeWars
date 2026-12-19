@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
  * No square gradient rectangle above a rounded mask, clipping state, texture, or GL switch.
  */
 final class UiSurface {
-    enum Role { PRIMARY, SECONDARY, SELECTED, DISABLED, DANGER, NEUTRAL }
+    enum Role { PRIMARY, SECONDARY, ACCENT, SELECTED, DISABLED, DANGER, NEUTRAL }
     private static final int CURVE_STEPS=10;
     private static final float[] Y=new float[CURVE_STEPS+1], INSET=new float[CURVE_STEPS+1];
     private static final float[] COS=new float[4*CURVE_STEPS+1], SIN=new float[4*CURVE_STEPS+1];
@@ -120,6 +120,7 @@ final class UiSurface {
             case DANGER -> {low=UiTheme.DANGER_BOTTOM;high=UiTheme.DANGER_TOP;edge=UiTheme.CORAL;}
             case NEUTRAL -> {low=UiTheme.NEUTRAL_BOTTOM;high=UiTheme.NEUTRAL_TOP;edge=UiTheme.LILAC;}
             case DISABLED -> {low=high=UiTheme.DISABLED;edge=UiTheme.DISABLED_BORDER;}
+            case ACCENT -> {low=UiTheme.SURFACE_BOTTOM;high=UiTheme.SURFACE_TOP;edge=UiTheme.MINT;}
             default -> {low=UiTheme.SURFACE_BOTTOM;high=UiTheme.SURFACE_TOP;edge=UiTheme.BORDER;}
         }
         bottom.set(low);top.set(high);

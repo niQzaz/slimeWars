@@ -23,17 +23,28 @@ capture home-ru
 xdotool mousemove --window "$window" 280 351; sleep .25; capture hover
 xdotool mousedown 1; sleep .25; capture pressed; xdotool mousemove --window "$window" 20 20; xdotool mouseup 1; sleep .3
 xdotool key Tab; sleep .25; capture focus
-click 280 456; capture campaign-ru
+xdotool key Tab; xdotool key Return; sleep .65; capture campaign-ru
+for size in 1680x720 1024x768 800x450; do
+  resize "${size%x*}" "${size#*x}"; capture "campaign-$size"
+  test "$(identify -format '%wx%h' "visual-evidence/premium-campaign-$size.png")" = "$size"
+done
+resize 1100 700
 click 679 82; capture campaign-difficulty
 click 165 350; capture tutorial
 click 1030 50; capture pause-tutorial
-click 427 387; sleep .4
+xdotool key Tab; sleep .25; capture pause-focus
+xdotool key Return; sleep .4
 click 1030 643; capture army-share
 click 925 643; sleep .4
 xdotool key Escape; sleep .4; capture pause-tutorial-again
 click 550 482; sleep .4
 xdotool key Escape; sleep .4
 click 280 650; capture settings-ru
+for size in 1680x720 1024x768 800x450; do
+  resize "${size%x*}" "${size#*x}"; capture "settings-$size"
+  test "$(identify -format '%wx%h' "visual-evidence/premium-settings-$size.png")" = "$size"
+done
+resize 1100 700
 click 905 81; capture tools-ru
 click 150 628; click 900 488; capture settings-en
 click 900 386; capture reduced-motion
@@ -41,6 +52,11 @@ click 150 628; capture home-en
 click 280 456; capture campaign-en
 xdotool key Escape; sleep .4
 click 800 648; capture expeditions-en
+for size in 1680x720 1024x768 800x450; do
+  resize "${size%x*}" "${size#*x}"; capture "expeditions-$size"
+  test "$(identify -format '%wx%h' "visual-evidence/premium-expeditions-$size.png")" = "$size"
+done
+resize 1100 700
 xdotool key Escape; sleep .4
 click 280 555; capture skirmish
 click 1030 50; capture pause-skirmish

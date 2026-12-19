@@ -16,7 +16,7 @@ final class HudLayout {
     static float right(float worldWidth) { return 1100 - left(worldWidth); }
 
     static Area pause(float worldWidth) {
-        return new Area(right(worldWidth) - 140, 600, 125, 92);
+        return new Area(right(worldWidth) - 146, 606, 125, 78);
     }
 
     static Circle shareToggle(float worldWidth) {

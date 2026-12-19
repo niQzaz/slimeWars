@@ -32,7 +32,7 @@ public final class GameScreen extends ScreenAdapter {
     private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
-    private float resultAge;
+    private float overlayAge;
     private int safeLeft, safeRight, safeTop, safeBottom;
 
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level) {
@@ -90,12 +90,13 @@ public final class GameScreen extends ScreenAdapter {
             else if(expedition!=null)campaign.recordExpedition(difficulty,session);
         }
         game.audio().play(cue);
-        if(session.getState()!=MatchState.RUNNING)resultAge=Math.min(2,resultAge+Math.max(0,Math.min(delta,.1f)));
+        if(session.isPaused()||session.getState()!=MatchState.RUNNING)overlayAge=Math.min(2,overlayAge+Math.max(0,Math.min(delta,.1f)));
+        else overlayAge=0;
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),resultAge,game.frameSummary(),input);
+            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {
@@ -163,7 +164,7 @@ public final class GameScreen extends ScreenAdapter {
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         resultRecorded=false;
-        resultAge=0;
+        overlayAge=0;
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";
         discardNextDelta = true;
