@@ -51,6 +51,7 @@ enum UiText {
         e("Start challenge","Начать испытание"),
         e("View result","Результат"),
         e("Choose date","Выбрать дату"),
+        e("Enter to apply / Esc to cancel","Enter — применить / Esc — отменить"),
         e("Choose date (UTC)","Выбрать дату (UTC)"),
         e("Enter a valid past or current date (YYYY-MM-DD).","Введи текущую или прошедшую дату (ГГГГ-ММ-ДД)."),
         e("Date input unavailable. Use the arrows.","Ввод даты недоступен. Используй стрелки."),

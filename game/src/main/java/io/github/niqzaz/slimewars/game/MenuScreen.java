@@ -50,7 +50,8 @@ final class MenuScreen extends ScreenAdapter {
     private ChallengeSpec challenge, selectedChallenge;
     private boolean challengeHistory;
     private int challengeHistoryPage;
-    private boolean dateDialog;
+    private boolean dateDialog,desktopDateEdit;
+    private String dateValue="";
 
     private Starter starter=Starter.BALANCED;
     private Expedition expedition;
@@ -773,21 +774,29 @@ final class MenuScreen extends ScreenAdapter {
         selectedChallenge=weekly?ChallengeSpec.weekly(date):ChallengeSpec.daily(date);
         toolsStatus="";game.challenges().clearWarning();
     }
+    private void acceptDate(String value,boolean weekly){
+        try{
+            LocalDate date=LocalDate.parse(value.trim());
+            if(date.isAfter(challengeToday()))throw new IllegalArgumentException();
+            selectedChallenge=weekly?ChallengeSpec.weekly(date):ChallengeSpec.daily(date);
+            challengeHistory=false;toolsStatus="";game.challenges().clearWarning();
+        }catch(RuntimeException e){toolsError=true;toolsStatus="Enter a valid past or current date (YYYY-MM-DD).";}
+    }
     private void enterChallengeDate(){
         if(dateDialog||selectedChallenge==null||!selectedChallenge.calendar())return;
         boolean weekly=selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY;
+        // LWJGL3 DefaultLwjgl3Input immediately cancels getTextInput; provide a real
+        // keyboard editor instead. Android uses its normal native text input.
+        if(Gdx.app.getType()==Application.ApplicationType.Desktop){
+            desktopDateEdit=true;dateValue="";toolsStatus="";return;
+        }
         dateDialog=true;
         try{
             Gdx.input.getTextInput(new Input.TextInputListener(){
                 public void input(String value){Gdx.app.postRunnable(()->{
                     dateDialog=false;
                     if(game.getScreen()!=MenuScreen.this||page!=MenuLayout.Page.CHALLENGES)return;
-                    try{
-                        LocalDate date=LocalDate.parse(value.trim());
-                        if(date.isAfter(challengeToday()))throw new IllegalArgumentException();
-                        selectedChallenge=weekly?ChallengeSpec.weekly(date):ChallengeSpec.daily(date);
-                        challengeHistory=false;toolsStatus="";game.challenges().clearWarning();
-                    }catch(RuntimeException e){toolsError=true;toolsStatus="Enter a valid past or current date (YYYY-MM-DD).";}
+                    acceptDate(value,weekly);
                 });}
                 public void canceled(){Gdx.app.postRunnable(()->dateDialog=false);}
             },t("Choose date (UTC)"),selectedChallenge.date().toString(),"YYYY-MM-DD");
@@ -821,6 +830,7 @@ final class MenuScreen extends ScreenAdapter {
     }
     private List<HudLayout.Area> challengeAreas(){
         List<HudLayout.Area> a=new ArrayList<>();
+        if(desktopDateEdit)return a;
         for(int i=0;i<3;i++)a.add(MenuLayout.challengeTab(i));
         a.add(MenuLayout.BACK);a.add(MenuLayout.CH_PASTE);
         if(canMoveChallenge(-1))a.add(MenuLayout.CH_PREV);
@@ -835,6 +845,7 @@ final class MenuScreen extends ScreenAdapter {
         return a;
     }
     private MenuLayout.Choice challengePick(float x,float y){
+        if(desktopDateEdit)return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
         for(int i=0;i<3;i++)if(MenuLayout.challengeTab(i).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.values()[MenuLayout.Action.CH_DAILY.ordinal()+i],null);
         if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
         if(MenuLayout.CH_PASTE.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_PASTE,null);
@@ -907,8 +918,8 @@ final class MenuScreen extends ScreenAdapter {
         }else{
             ChallengeSpec spec=selectedChallenge;ChallengeAttempt a=game.challenges().get(spec);
             if(spec.calendar()){
-                centerFit(challengeDate(spec),MenuLayout.CH_DATE.centerX(),481,26,420,WHITE);
-                centerFit(t("Choose date"),MenuLayout.CH_DATE.centerX(),452,18,420,MUTED);
+                centerFit(desktopDateEdit?(dateValue.isEmpty()?"YYYY-MM-DD":dateValue+"|"):challengeDate(spec),MenuLayout.CH_DATE.centerX(),481,26,420,WHITE);
+                centerFit(t(desktopDateEdit?"Enter to apply / Esc to cancel":"Choose date"),MenuLayout.CH_DATE.centerX(),452,18,420,MUTED);
                 centerFit(t("Current period"),MenuLayout.CH_TODAY.centerX(),469,25,280,WHITE);
             }else centerFit(spec.code(),550,469,29,930,MINT);
             heading(challengeName(spec)+"  /  "+spec.stages()+" "+t("Battles"),85,386,31,510,WHITE);
@@ -1194,7 +1205,7 @@ final class MenuScreen extends ScreenAdapter {
             case NONE -> {}
         }
     }
-    @Override public void pause(){input.reset();}
+    @Override public void pause(){input.reset();desktopDateEdit=false;}
     @Override public void hide(){
         input.reset();
         if(Gdx.input.getInputProcessor()==input){Gdx.input.setInputProcessor(null);Gdx.input.setCatchKey(Input.Keys.BACK,false);}
@@ -1283,7 +1294,18 @@ final class MenuScreen extends ScreenAdapter {
         @Override public boolean touchCancelled(int x,int y,int pointer,int button){
             touches.remove(pointer);active=-1;cancelled=touches.size!=0;return true;
         }
+        @Override public boolean keyTyped(char character){
+            if(!desktopDateEdit)return false;
+            if((character>='0'&&character<='9'||character=='-')&&dateValue.length()<10)dateValue+=character;
+            return true;
+        }
         @Override public boolean keyDown(int keycode){
+            if(desktopDateEdit){
+                if(keycode==Input.Keys.BACKSPACE&&dateValue.length()>0)dateValue=dateValue.substring(0,dateValue.length()-1);
+                else if(keycode==Input.Keys.ESCAPE||keycode==Input.Keys.BACK){desktopDateEdit=false;dateValue="";}
+                else if(keycode==Input.Keys.ENTER){desktopDateEdit=false;acceptDate(dateValue,selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY);}
+                return true;
+            }
             if(keycode==Input.Keys.TAB){
                 List<HudLayout.Area> areas=focusAreas();
                 if(areas.isEmpty())return true;

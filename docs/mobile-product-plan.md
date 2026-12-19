@@ -224,7 +224,7 @@ https://libgdx.com/wiki/app/starter-classes-and-configuration
 - 0.16.0-dev: five-battle Evolving Expeditions, branching risk/reward, recovery, independent checkpoint.
 - 0.17.0-dev: three symmetric biome rules, dual-relay capture, versioned route compatibility; owner accepted.
 - 0.18.0-dev: Colony Mastery, profile/collections/records and two trade-off starts; owner authorized continuation.
-- 0.19.0-dev: Apex Colonies, two shield/feeder/trail finales in generator 4; legacy generators untouched. Owner playtest pending.
-- 0.20.0: Challenges & Sharing, unrestricted archive.
+- 0.19.0-dev: Apex Colonies, two shield/feeder/trail finales in generator 4; legacy generators untouched. Owner authorized continuation.
+- 0.20.0-dev: Challenges & Sharing implemented (UTC day/week, 3/5 battles, unrestricted archive, independent local records, versioned share codes). Owner playtest and physical-device QA pending.
 - 1.0.0: stable release after actual device and player QA.
 Do not start the next milestone without owner acceptance.

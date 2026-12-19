@@ -21,6 +21,8 @@ capture(){ kill -0 "$pid"; import -window "$window" "visual-evidence/challenge-$
 enter(){ click 800 209; }
 files(){ find "$profile/.slimewars/challenges-v1" -name '*.run' -type f | wc -l; }
 launch; enter; capture daily
+click 390 231; xdotool type "2024-02-29"; xdotool key Return; sleep .5; capture archive-jump
+click 884 231
 click 113 231; capture archive
 click 884 231; click 358 628
 code=$(xclip -selection clipboard -o)
