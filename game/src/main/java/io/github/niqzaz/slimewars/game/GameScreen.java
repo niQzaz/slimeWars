@@ -101,7 +101,7 @@ public final class GameScreen extends ScreenAdapter {
             resultRecorded=true;
             if(evolution!=null)game.finishRun(evolution,session);
             else if(level!=null) campaign.recordResult(level,difficulty,session);
-            else if(expedition!=null)campaign.recordExpedition(difficulty,session);
+            else if(expedition!=null){campaign.recordExpedition(difficulty,session);game.observeExpedition(session);}
         }
         game.audio().play(cue);
         if(session.isPaused()||session.getState()!=MatchState.RUNNING)overlayAge=Math.min(2,overlayAge+Math.max(0,Math.min(delta,.1f)));

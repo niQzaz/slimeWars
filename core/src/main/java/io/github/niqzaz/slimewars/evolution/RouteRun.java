@@ -3,33 +3,47 @@ package io.github.niqzaz.slimewars.evolution;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.*;
 import io.github.niqzaz.slimewars.model.BiomeRule;
+import io.github.niqzaz.slimewars.mastery.Starter;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /** Versioned, immutable five-battle route. All saved decisions are replayed and validated. */
 public final class RouteRun implements RunBattle {
-    public static final int GENERATOR=2, STAGES=5;
+    public static final int GENERATOR=2, SPECIALIZATION_GENERATOR=3, STAGES=5;
     public enum Phase { READY, BATTLE, REWARD, ROUTE, EVENT, COMPLETE, FAILED }
     public enum Event { KEEP, ADAPT, REMOVE }
     public record Node(Expedition expedition,boolean elite) {}
     private final int generator;
+    private final Starter starter;
     private final long seed;
     private final Difficulty difficulty;
     private final List<String> history;
     private final List<Node> nodes;
     private final List<Mutation> mutations;
+    private final List<Mutation> discovered;
     private final Phase phase;
     private final int wins;
     private RouteRun(int generator,long seed,Difficulty difficulty,List<String> history){
-        if(generator!=1&&generator!=GENERATOR)throw new IllegalArgumentException("Unknown route generator");
+        if(generator!=1&&generator!=GENERATOR&&generator!=SPECIALIZATION_GENERATOR)throw new IllegalArgumentException("Unknown route generator");
         this.generator=generator;this.seed=seed;this.difficulty=Objects.requireNonNull(difficulty);this.history=List.copyOf(history);
         State s=new State(generator,seed);
-        for(String action:history)s.apply(action);
-        nodes=List.copyOf(s.nodes);mutations=List.copyOf(s.mutations);phase=s.phase;wins=s.wins;
+        if(generator==SPECIALIZATION_GENERATOR){
+            if(history.isEmpty()||!history.get(0).startsWith("S:"))throw new IllegalArgumentException("Missing starter");
+            starter=Starter.byId(history.get(0).substring(2));
+            if(starter==Starter.BALANCED)throw new IllegalArgumentException("Invalid specialized route");
+            s.add(starter.mutation);
+        }else starter=Starter.BALANCED;
+        for(int i=generator==SPECIALIZATION_GENERATOR?1:0;i<history.size();i++)s.apply(history.get(i));
+        nodes=List.copyOf(s.nodes);mutations=List.copyOf(s.mutations);discovered=List.copyOf(s.discovered);phase=s.phase;wins=s.wins;
     }
     public static RouteRun start(long seed,Difficulty difficulty){
         return new RouteRun(GENERATOR,seed,difficulty,List.of());
     }
+    public static RouteRun start(long seed,Difficulty difficulty,Starter starter){
+        Objects.requireNonNull(starter);
+        return starter==Starter.BALANCED?start(seed,difficulty):new RouteRun(SPECIALIZATION_GENERATOR,seed,difficulty,List.of("S:"+starter.id));
+    }
+    public Starter starter(){return starter;}
     public int generator(){return generator;}
     public long seed(){return seed;}
     public Difficulty difficulty(){return difficulty;}
@@ -39,6 +53,7 @@ public final class RouteRun implements RunBattle {
     public List<Node> nodes(){return nodes;}
     /** Acquisition order is retained for oldest-first replacement. */
     public List<Mutation> mutations(){return mutations;}
+    public List<Mutation> discoveredMutations(){return discovered;}
     public EvolutionRules rules(){return new EvolutionRules(mutations);}
     public Node node(){return nodes.get(stage());}
     public Expedition expedition(){return node().expedition();}
@@ -149,12 +164,13 @@ public final class RouteRun implements RunBattle {
         final long seed;
         final List<Node> nodes=new ArrayList<>();
         final List<Mutation> mutations=new ArrayList<>();
+        final Set<Mutation> discovered=EnumSet.noneOf(Mutation.class);
         Phase phase=Phase.READY;
         int wins;
         State(int generator,long seed){this.generator=generator;this.seed=seed;nodes.add(fixed(generator,seed,0,nodes));}
         int stage(){return nodes.size()-1;}
         void require(boolean valid){if(!valid)throw new IllegalStateException("Invalid route transition");}
-        void add(Mutation m){if(mutations.size()==2)mutations.remove(0);mutations.add(m);}
+        void add(Mutation m){if(mutations.size()==2)mutations.remove(0);mutations.add(m);discovered.add(m);}
         void afterReward(){
             if(stage()==2)phase=Phase.EVENT;
             else advance();
@@ -184,7 +200,7 @@ public final class RouteRun implements RunBattle {
                     case ADAPT -> {
                         Mutation m=rewards(seed^0x4556454E54L,stage(),nodes,mutations,1).get(0);
                         if(!mutations.isEmpty())mutations.remove(0);
-                        mutations.add(m);
+                        mutations.add(m);discovered.add(m);
                     }
                     case REMOVE -> {require(!mutations.isEmpty());mutations.remove(0);}
                 }

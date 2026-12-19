@@ -7,6 +7,8 @@ import com.badlogic.gdx.Screen;
 import io.github.niqzaz.slimewars.campaign.*;
 import java.util.function.Supplier;
 import io.github.niqzaz.slimewars.evolution.*;
+import io.github.niqzaz.slimewars.mastery.*;
+import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import java.nio.file.Path;
 import io.github.niqzaz.slimewars.match.Expedition;
@@ -16,6 +18,7 @@ public final class SlimeWarsGame extends Game {
     private CampaignController campaign;
     private EvolutionStore evolution;
     private RouteStore route;
+    private MasteryStore mastery;
     private boolean transitionPending;
     private GelArt art;
     private AudioDirector audio;
@@ -52,8 +55,15 @@ public final class SlimeWarsGame extends Game {
             :Gdx.files.local("evolution-v1").file().toPath();
         evolution=new EvolutionStore(checkpoint);
         route=new RouteStore(checkpoint.resolveSibling("route-v1"));
+        mastery=new MasteryStore(checkpoint.resolveSibling("mastery-v1"));
+        refreshMastery();
         setScreen(new MenuScreen(this,campaign,MenuLayout.Page.HOME));
     }
+    MasteryStore mastery(){return mastery;}
+    void refreshMastery(){
+        mastery.observe(mastery.profile().migrate(campaign.progress().expeditions()).checkpoint(evolution.run(),0).checkpoint(route.run(),0));
+    }
+    void observeExpedition(BattleSession session){mastery.observe(mastery.profile().observe(session));refreshMastery();}
     EvolutionStore evolution(){return evolution;}
     void openEvolution(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.EVOLUTION));}
     void startEvolution(){
@@ -71,20 +81,22 @@ public final class SlimeWarsGame extends Game {
     }
     void chooseEvolution(Mutation mutation){
         EvolutionRun run=evolution.run();
-        if(!transitionPending&&run!=null&&run.phase()==EvolutionRun.Phase.REWARD)evolution.save(run.choose(mutation));
+        if(!transitionPending&&run!=null&&run.phase()==EvolutionRun.Phase.REWARD&&evolution.save(run.choose(mutation)))refreshMastery();
     }
     boolean finishEvolution(EvolutionRun battle,BattleSession session){
         EvolutionRun current=evolution.run();
         if(current==null)return false;
         if(!current.equals(battle))return current.equals(battle.finish(session));
-        return evolution.save(battle.finish(session));
+        EvolutionRun next=battle.finish(session);
+        mastery.observe(mastery.profile().observe(session).checkpoint(next,session.getState()==MatchState.VICTORY?session.getTick():0));
+        return evolution.save(next);
     }
     RouteStore route(){return route;}
     void openRoute(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.ROUTE));}
-    void startRoute(){
+    void startRoute(Starter starter){
         if(transitionPending)return;
         RouteRun run=route.run();
-        if(run==null||run.finished())route.save(RouteRun.start(new java.util.Random().nextLong(),settings.difficulty()));
+        if((run==null||run.finished())&&mastery.profile().unlocked(starter)&&route.save(RouteRun.start(new java.util.Random().nextLong(),settings.difficulty(),starter)))refreshMastery();
     }
     void continueRoute(){
         if(transitionPending)return;
@@ -95,7 +107,7 @@ public final class SlimeWarsGame extends Game {
     }
     void chooseRoute(Mutation mutation){
         RouteRun run=route.run();
-        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.REWARD)route.save(run.choose(mutation));
+        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.REWARD&&route.save(run.choose(mutation)))refreshMastery();
     }
     void branchRoute(int index){
         RouteRun run=route.run();
@@ -103,13 +115,15 @@ public final class SlimeWarsGame extends Game {
     }
     void eventRoute(RouteRun.Event event){
         RouteRun run=route.run();
-        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.EVENT)route.save(run.event(event));
+        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.EVENT&&route.save(run.event(event)))refreshMastery();
     }
     boolean finishRoute(RouteRun battle,BattleSession session){
         RouteRun current=route.run();
         if(current==null)return false;
         if(!current.equals(battle))return current.equals(battle.finish(session));
-        return route.save(battle.finish(session));
+        RouteRun next=battle.finish(session);
+        mastery.observe(mastery.profile().observe(session).checkpoint(next,session.getState()==MatchState.VICTORY?session.getTick():0));
+        return route.save(next);
     }
     boolean finishRun(RunBattle battle,BattleSession session){
         return battle instanceof RouteRun r?finishRoute(r,session):finishEvolution((EvolutionRun)battle,session);

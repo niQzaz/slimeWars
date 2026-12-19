@@ -6,12 +6,19 @@ import java.util.Objects;
 
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
-    enum Page { HOME, LEVELS, SETTINGS, TOOLS, EXPEDITIONS, EVOLUTION, ROUTE }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE }
+    enum Page { HOME, LEVELS, SETTINGS, TOOLS, EXPEDITIONS, EVOLUTION, ROUTE, MASTERY, STARTER }
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE, MASTERY, MASTER_ACH, MASTER_MUT, MASTER_BIO, MASTER_REC, MASTER_COPY, MASTER_IMPORT, STARTER, STARTER_0, STARTER_1, STARTER_2 }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
     static final int CARDS_PER_PAGE=4;
+    static final HudLayout.Area MASTERY=new HudLayout.Area(548,365,489,76);
+    static final HudLayout.Area STARTER=new HudLayout.Area(270,34,370,76);
+    static HudLayout.Area masteryTab(int i){return new HudLayout.Area(65+246*i,530,234,60);}
+    static HudLayout.Area masteryCard(int i,int columns){float w=(970-(columns-1)*16f)/columns;return new HudLayout.Area(65+(i%columns)*(w+16),318-(i/columns)*171,w,157);}
+    static HudLayout.Area starterCard(int i){return new HudLayout.Area(65+i*333,172,315,347);}
+    static final HudLayout.Area MASTER_COPY=new HudLayout.Area(546,34,240,76);
+    static final HudLayout.Area MASTER_IMPORT=new HudLayout.Area(800,34,235,76);
     static final HudLayout.Area CONTINUE=new HudLayout.Area(65,305,435,86);
     static final HudLayout.Area LEVELS=new HudLayout.Area(65,201,435,86);
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(65,97,435,86);
@@ -61,8 +68,9 @@ final class MenuLayout {
         Objects.requireNonNull(progress);
         if(page==Page.EXPEDITIONS&&EVOLUTION.contains(x,y))return new Choice(Action.EVOLUTION,null);
         if(page==Page.EXPEDITIONS&&ROUTE.contains(x,y))return new Choice(Action.ROUTE,null);
-        if(page==Page.EVOLUTION||page==Page.ROUTE)return new Choice(Action.NONE,null);
+        if(page==Page.EVOLUTION||page==Page.ROUTE||page==Page.MASTERY||page==Page.STARTER)return new Choice(Action.NONE,null);
         if(page==Page.HOME) {
+            if(MASTERY.contains(x,y))return new Choice(Action.MASTERY,null);
             if(CONTINUE.contains(x,y))return new Choice(Action.CONTINUE,progress.continueLevel());
             if(LEVELS.contains(x,y))return new Choice(Action.LEVELS,null);
             if(SKIRMISH.contains(x,y))return new Choice(Action.SKIRMISH,null);
