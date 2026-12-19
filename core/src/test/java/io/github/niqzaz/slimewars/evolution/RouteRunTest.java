@@ -84,6 +84,28 @@ class RouteRunTest {
         assertThrows(IllegalStateException.class,()->r.finish(shortRun.newSession()));
         assertTrue(new Expedition(1).newWorld().evolution().mutations().isEmpty());
     }
+    @Test void eliteChangesOnlyDecisionCadence(){
+        Expedition e=new Expedition(2);
+        for(Difficulty difficulty:Difficulty.values()){
+            BattleSession normal=e.newSession(difficulty,EvolutionRules.NONE,2,5,false);
+            BattleSession elite=e.newSession(difficulty,EvolutionRules.NONE,2,5,true);
+            for(Base b:normal.getWorld().getBases()){
+                Base other=elite.getWorld().getBase(b.getId());
+                assertEquals(b.getGarrison(),other.getGarrison());
+                assertEquals(b.getProductionRate(),other.getProductionRate());
+                assertEquals(b.getPosition(),other.getPosition());
+                assertEquals(b.getOwner(),other.getOwner());
+            }
+            int eliteFirst=-1,normalFirst=-1;
+            for(int tick=1;tick<=300;tick++){
+                elite.update(.05);normal.update(.05);
+                if(eliteFirst==-1&&!elite.getWorld().getArmies().isEmpty())eliteFirst=tick;
+                if(normalFirst==-1&&!normal.getWorld().getArmies().isEmpty())normalFirst=tick;
+                if(eliteFirst>0&&normalFirst>0)break;
+            }
+            assertTrue(eliteFirst>0&&normalFirst>eliteFirst,difficulty+" "+eliteFirst+" / "+normalFirst);
+        }
+    }
     @Test void legalCommandPlaythrough(){
         RouteRun r=RouteRun.start(42,Difficulty.EASY);
         for(int stage=0;stage<5;stage++){

@@ -224,8 +224,8 @@ final class MenuScreen extends ScreenAdapter {
         medalLine("Build a level II trail and win",4,bits,288);
         fit(t("Best time")+": "+(record==null?t("No record"):preciseTime(record.ticks())),
             642,228,27,375,GOLD);
-        centerFit(t("Evolution")+" · 3",MenuLayout.EVOLUTION.centerX(),MenuLayout.EVOLUTION.centerY(),25,176,WHITE);
-        centerFit(t("Route")+" · 5",MenuLayout.ROUTE.centerX(),MenuLayout.ROUTE.centerY(),25,151,MINT);
+        centerFit(t("Evolution")+" / 3",MenuLayout.EVOLUTION.centerX(),MenuLayout.EVOLUTION.centerY(),25,176,WHITE);
+        centerFit(t("Route")+" / 5",MenuLayout.ROUTE.centerX(),MenuLayout.ROUTE.centerY(),25,151,MINT);
         center(t("Home"),MenuLayout.BACK.centerX(),72,28,WHITE);
         if(sector>1)centerFit(t("Previous"),MenuLayout.EXP_PREV.centerX(),72,25,155,WHITE);
         if(sector<progress.frontier())centerFit(t("Next"),MenuLayout.EXP_NEXT.centerX(),72,25,155,WHITE);
@@ -444,7 +444,7 @@ final class MenuScreen extends ScreenAdapter {
             String label=i==4?t("Finale"):t("Battle")+" "+(i+1);
             fit(label,x,525,22,157,WHITE);
             String node=n==null?t(i==4?"Shell siege":i==0?"Crossing":"Branch"):
-                (n.elite()?t("Elite"):t("Standard"))+" · "+n.expedition().number();
+                (n.elite()?t("Elite"):t("Standard"))+" / "+n.expedition().number();
             fit(node,x,495,20,157,n!=null&&n.elite()?GOLD:MUTED);
         }
         int count=routeCardCount(run);
@@ -453,7 +453,7 @@ final class MenuScreen extends ScreenAdapter {
                 RouteRun.Node n=run.branches().get(i);Expedition e=n.expedition();HudLayout.Area a=MenuLayout.routeCard(i,count);
                 float x=a.x()+22,w=a.width()-44;
                 heading(t(n.elite()?"Elite battle":"Standard battle"),x,410,32,w,n.elite()?GOLD:MINT);
-                fit(routeLayout(e)+" · "+t("Sector")+" "+e.number(),x,365,25,w,WHITE);
+                fit(routeLayout(e)+" / "+t("Sector")+" "+e.number(),x,365,25,w,WHITE);
                 fit(routeObjective(e),x,330,25,w,WHITE);
                 fit(t(n.elite()?"Faster enemy decisions":"Regular enemy decisions"),x,287,23,w,n.elite()?CORAL:MUTED);
                 fit(t("Mutation options")+": "+(n.elite()?3:2),x,248,23,w,MINT);
@@ -498,8 +498,8 @@ final class MenuScreen extends ScreenAdapter {
                 info=t("Seed")+": "+run.seed();
             }else{
                 RouteRun.Node n=run.node();Expedition e=n.expedition();
-                title=routeLayout(e)+" · "+t("Sector")+" "+e.number()+" · "+t(n.elite()?"Elite":"Standard");
-                info=routeObjective(e)+(n.elite()?" · "+t("Faster enemy decisions"):"");
+                title=routeLayout(e)+" / "+t("Sector")+" "+e.number()+" / "+t(n.elite()?"Elite":"Standard");
+                info=routeObjective(e)+(n.elite()?" / "+t("Faster enemy decisions"):"");
             }
             heading(title,85,404,32,930,WHITE);
             fit(info,85,349,26,930,MUTED);
