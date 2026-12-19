@@ -30,6 +30,30 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Colony Mastery (0.18.0-dev)
+Home → Colony profile: six tactical achievements, collections of discovered
+mutations and eight biomes, best run progress and fastest battle per difficulty.
+Unlock Network and Vanguard starting colonies for new long routes via tactical
+accomplishments; each uses a normal mutation slot and brings a trade-off.
+The independent profile transfer code merges discoveries and records without
+changing previous campaign/sector codes. See [design](docs/colony-mastery-design.md)
+and [QA](docs/colony-mastery-qa.md).
+
+## Living Biomes & Objectives (0.17.0-dev)
+New five-battle routes use deterministic symmetric forest, ice and crystal
+rules, plus a dual-relay capture race. Existing generator-1 checkpoints,
+short Evolution, sectors and campaign preserve original rules. See
+[design](docs/living-biomes-design.md) and [QA](docs/living-biomes-qa.md).
+
+## Evolving Expeditions (0.16.0-dev)
+Expeditions → Route: five seeded battles, three standard/elite junctions,
+mutation replacement and a recovery event. Independent local checkpoint,
+same battle/sector mechanics, no permanent stat boosts. See
+[design](docs/evolving-expeditions-design.md) and [QA](docs/evolving-expeditions-qa.md).
+
+## Evolution (0.15.0-dev)
+Expeditions → Evolution: a seeded three-battle run with two mutation choices and six distinct trade-offs, using the existing original maps and Living Trails. A run can be continued from its separate local checkpoint; leaving a battle restarts the same stage. No changes to campaign/sector records and no persistent combat power. See [design](docs/evolution-design.md) and [QA](docs/evolution-qa.md).
+
 ## Continuous battlefield (0.14.2-dev)
 
 Full-window biome art extends behind the HUD and safe-area margins; soft edge gradients replace the framed board/header/footer. Base coordinates, simulation and interactions are unchanged.

@@ -4,6 +4,8 @@ import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.ai.EnemyAi;
 import io.github.niqzaz.slimewars.model.*;
 import java.util.Random;
+import java.util.Set;
+import io.github.niqzaz.slimewars.evolution.EvolutionRules;
 
 /** Stable offline sectors. Evolution of this generator requires new sector IDs to preserve records. */
 public record Expedition(int number) {
@@ -19,9 +21,13 @@ public record Expedition(int number) {
     public int targetId(){return layout()==Layout.FLANKS?11:9;}
     public int speedSeconds(){return control()?80:120;}
     public int biomeIndex(){return (number-1)%8;}
-    public GameWorld newWorld(){
+    public GameWorld newWorld(){return newWorld(EvolutionRules.NONE);}
+    public GameWorld newWorld(EvolutionRules rules){
+        return newWorld(rules,BiomeRule.NONE);
+    }
+    public GameWorld newWorld(EvolutionRules rules,BiomeRule biome){
         Random rng=new Random(0x534C494D45L+number*1009L);
-        GameWorld world=new GameWorld(true);
+        GameWorld world=new GameWorld(true,rules,biome);
         // Paired positions, roles, production and garrisons are exactly mirrored.
         pair(world,1,145+rng.nextInt(26),355+rng.nextInt(31),Faction.PLAYER,58+rng.nextInt(7),BaseRole.STANDARD);
         pair(world,3,240+rng.nextInt(26),layout()==Layout.SIEGE?495:215,Faction.PLAYER,36+rng.nextInt(5),BaseRole.NURSERY);
@@ -51,12 +57,22 @@ public record Expedition(int number) {
     private static void add(GameWorld world,int id,int x,int y,Faction owner,int n,BaseRole role){
         world.addBase(new Base(id,new Position(x,y),owner,n,Base.DEFAULT_PRODUCTION_RATE,role));
     }
-    public BattleSession newSession(Difficulty difficulty){
-        EnemyAi ai=new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true).withStrategy()),control()?targetId():0);
-        return new BattleSession(newWorld(),ai,this);
+    public BattleSession newSession(Difficulty difficulty){return newSession(difficulty,EvolutionRules.NONE,0);}
+    public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int evolutionStage){
+        return newSession(difficulty,rules,evolutionStage,evolutionStage>0?3:0,false);
+    }
+    /** Elite foes act sooner and more frequently, with identical units and rules. */
+    public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int stage,int total,boolean elite){
+        return newSession(difficulty,rules,stage,total,elite,BiomeRule.NONE,ExpeditionObjective.legacy(this));
+    }
+    public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int stage,int total,boolean elite,BiomeRule biome,ExpeditionObjective objective){
+        EnemyAi.Settings base=new EnemyAi.Settings(elite?50:80,elite?28:40,8,2,true).withStrategy();
+        EnemyAi ai=new EnemyAi(difficulty.tune(base),Set.copyOf(objective.targets(this)));
+        return new BattleSession(newWorld(rules,biome),ai,this,stage,total,objective);
     }
     public int medals(BattleSession session){
-        if(!equals(session.expedition())||session.getState()!=MatchState.VICTORY)return 0;
+        if(!equals(session.expedition())||session.getState()!=MatchState.VICTORY||session.evolutionStage()>0
+            ||session.getWorld().biome()!=BiomeRule.NONE||session.objective()!=ExpeditionObjective.legacy(this))return 0;
         return VICTORY_MEDAL|(session.getTick()<=speedSeconds()*20L?SPEED_MEDAL:0)
             |(session.expeditionTrailMastered()?TRAIL_MEDAL:0);
     }
