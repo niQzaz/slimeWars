@@ -28,6 +28,9 @@ public final class AdvancedMissionGuide {
         if(source.getOwner()!=Faction.PLAYER||target.getOwner()!=Faction.PLAYER)
             return capture(world,BaseRole.RELAY,"Recover a relay","Capture a relay and connect it to a friendly base.");
         LivingTrail trail=world.getTrail(1,2);
+        boolean marching=world.getArmies().stream().anyMatch(a->a.getOwner()==Faction.PLAYER&&a.getSourceBaseId()==1&&a.getTargetBaseId()==2);
+        if(marching&&(trail==null||trail.level()<LivingTrail.MAX_LEVEL))
+            return new TutorialGuide.Hint("Let the waves arrive","Wait for the last wave to arrive.",0,0);
         if(trail==null)return new TutorialGuide.Hint("Create a relay route","Send at least 2 slimes from relay 1 to base 2.",1,2);
         if(trail.level()<LivingTrail.MAX_LEVEL)return new TutorialGuide.Hint("Strengthen your route","Send 6+ slimes again; let the wave finish before expiry.",1,2);
         return new TutorialGuide.Hint("Use your tier III route","Relay routes last 16/20/24 s. Send reinforcements to the front.",1,2);

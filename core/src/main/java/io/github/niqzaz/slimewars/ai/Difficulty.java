@@ -10,11 +10,11 @@ public enum Difficulty {
         Objects.requireNonNull(base);
         return switch (this) {
             case EASY -> new EnemyAi.Settings(base.initialDelayTicks()+40,
-                (int)Math.ceil(base.decisionIntervalTicks()*1.6),base.reserve()+4,base.captureMargin()+1,false);
+                (int)Math.ceil(base.decisionIntervalTicks()*1.6),base.reserve()+4,base.captureMargin()+1,false,base.strategic());
             case NORMAL -> base;
             case HARD -> new EnemyAi.Settings(base.initialDelayTicks()/2,
                 Math.max(12,(int)Math.ceil(base.decisionIntervalTicks()*.65)),
-                Math.max(3,base.reserve()-2),base.captureMargin()+2,true);
+                Math.max(3,base.reserve()-2),base.captureMargin()+2,true,base.strategic());
         };
     }
 }

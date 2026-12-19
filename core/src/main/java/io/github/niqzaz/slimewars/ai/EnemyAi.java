@@ -17,7 +17,10 @@ import java.util.Map;
  * no extra production, hidden bonuses, frame-time dependence, or random cheating.
  */
 public final class EnemyAi {
-    public record Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin, boolean tactical) {
+    public record Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin, boolean tactical, boolean strategic) {
+        public Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin, boolean tactical) {
+            this(initialDelayTicks,decisionIntervalTicks,reserve,captureMargin,tactical,false);
+        }
         public Settings(int initialDelayTicks, int decisionIntervalTicks, int reserve, int captureMargin) {
             this(initialDelayTicks, decisionIntervalTicks, reserve, captureMargin, false);
         }
@@ -26,11 +29,12 @@ public final class EnemyAi {
                 throw new IllegalArgumentException("Invalid AI settings");
             }
         }
+        public Settings withStrategy() {return new Settings(initialDelayTicks,decisionIntervalTicks,reserve,captureMargin,tactical,true);}
         // 4 seconds to orient the player, then an order opportunity every 2 seconds.
         public static Settings standard() { return new Settings(80, 40, 8, 2); }
     }
 
-    private record Order(int sourceId, int targetId, int units, double score) {}
+    record Order(int sourceId, int targetId, int units, double score) {}
     private record Threat(long attackers, long reinforcements, double firstArrival) {}
 
     private final Settings settings;
@@ -50,6 +54,10 @@ public final class EnemyAi {
         }
         nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
+        if(settings.strategic()) {
+            Order order=StrategicAi.choose(world,settings);
+            return order==null?null:new SendArmyCommand(Faction.ENEMY,order.sourceId(),order.targetId(),order.units()).execute(world);
+        }
         pressures.clear();
         if (settings.tactical()) {
             for (Base base : world.getBases())

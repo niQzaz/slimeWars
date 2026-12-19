@@ -9,12 +9,15 @@ class SpecializedSkirmishPlaythroughTest {
     private record Order(int from,int to,DispatchShare share,double score){}
     @Test void roleMapCanBeWonInBothModesAtEveryDifficulty(){
         for(boolean trails:new boolean[]{true,false})for(Difficulty d:Difficulty.values()){
-            BattleSession session=new BattleSession(LevelFactory.createSpecializedSkirmish(trails),
-                new EnemyAi(d.tune(new EnemyAi.Settings(80,40,8,2,true))));
+            BattleSession session=LevelFactory.newSkirmish(trails,d);
             for(int step=0;step<600&&session.getState()==MatchState.RUNNING;step++){
                 for(int rep=0;rep<2;rep++){
-                    // Classic Hard rewards earlier direct pressure; use only public dispatch actions.
-                    Order order=choose(session.getWorld(),!trails&&d==Difficulty.HARD);
+                    // Hard uses visible reinforcements and counter-pressure, not resource changes.
+                    Order order;
+                    if(d==Difficulty.HARD){
+                        var tactical=LogisticsReferencePlayer.choose(session.getWorld());
+                        order=tactical==null?null:new Order(tactical.from(),tactical.to(),tactical.share(),tactical.score());
+                    }else order=choose(session.getWorld(),false);
                     if(order==null)break;
                     session.setShare(order.share());
                     var action=session.dispatchFrom(order.from(),order.to());
