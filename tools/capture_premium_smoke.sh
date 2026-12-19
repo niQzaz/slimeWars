@@ -22,6 +22,7 @@ resize(){ xdotool windowmove "$window" 0 0; xdotool windowsize "$window" "$1" "$
 capture home-ru
 xdotool mousemove --window "$window" 280 351; sleep .25; capture hover
 xdotool mousedown 1; sleep .25; capture pressed; xdotool mousemove --window "$window" 20 20; xdotool mouseup 1; sleep .3
+xdotool key Tab; sleep .25; capture focus
 click 280 456; capture campaign-ru
 click 679 82; capture campaign-difficulty
 click 165 350; capture tutorial

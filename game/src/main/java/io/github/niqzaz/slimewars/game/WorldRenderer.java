@@ -20,19 +20,14 @@ import java.util.Locale;
 
 /** Original "gel garden" geometry and a single readable bitmap-font atlas. State is read-only. */
 final class WorldRenderer implements Disposable {
-    private static final Color BG = Color.valueOf("0C1C24");
-    private static final Color PANEL = Color.valueOf("162D36");
-    private static final Color BOARD = Color.valueOf("10272E");
-    private static final Color BORDER = Color.valueOf("35555B");
-    private static final Color WHITE = Color.valueOf("F3F7F9");
-    private static final Color FADED = Color.valueOf("A9BDC8");
-    private static final Color PLAYER = Color.valueOf("83F1C0");
-    private static final Color ENEMY = Color.valueOf("FF9C88");
-    private static final Color NEUTRAL = Color.valueOf("C5BFE3");
-    private static final Color INK = Color.valueOf("122733");
-    private static final Color NURSERY=Color.valueOf("FFE4A6"), FORTRESS=Color.valueOf("D7C8FF"), RELAY=Color.valueOf("9EE6F2");
+    private static final Color BG=UiTheme.BG,PANEL=UiTheme.PANEL,BOARD=UiTheme.BOARD,BORDER=UiTheme.BORDER,
+        WHITE=UiTheme.WHITE,FADED=UiTheme.MUTED,PLAYER=UiTheme.MINT,ENEMY=UiTheme.CORAL,
+        NEUTRAL=UiTheme.LILAC,INK=UiTheme.INK,NURSERY=UiTheme.GOLD,FORTRESS=UiTheme.FORTRESS,RELAY=UiTheme.RELAY,
+        GOLD=UiTheme.GOLD;
 
     private final ShapeRenderer shapes = new ShapeRenderer();
+    private final UiSurface surface=new UiSurface(shapes);
+    private final UiIcons icons=new UiIcons(shapes);
     private final SpriteBatch batch = new SpriteBatch();
     private final BitmapFont font = new BitmapFont(Gdx.files.classpath("ui/slime-ui.fnt"),
         Gdx.files.classpath("ui/slime-ui.png"), false);
@@ -43,8 +38,6 @@ final class WorldRenderer implements Disposable {
     private final SwarmRenderer swarms;
     private final BattleFxRenderer fxRenderer;
     private final Atmosphere atmosphere;
-    private static final Color PANEL_TOP=Color.valueOf("2C464C"), PANEL_BOTTOM=Color.valueOf("0C1928");
-    private static final Color PANEL_GLOW=Color.valueOf("476B6D"), GOLD=Color.valueOf("FFE4A6");
     private final TrailRenderer trails = new TrailRenderer();
     private static final DispatchShare[] SHARES = DispatchShare.values();
 
@@ -54,14 +47,14 @@ final class WorldRenderer implements Disposable {
     }
 
     void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
-                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion,GraphicsQuality quality,float resultAge,String frameSummary) {
+                CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion,GraphicsQuality quality,float resultAge,String frameSummary,BattleInputController input) {
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         float worldWidth = camera.viewportWidth;
-        drawBackground(session, worldWidth);
+        drawBackground(session, worldWidth,input,reducedMotion);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -101,11 +94,10 @@ final class WorldRenderer implements Disposable {
                 shapes.rect(x+dx*54-(dx>0?14:0),y+dy*54-2,14,4);
                 shapes.rect(x+dx*54-2,y+dy*54-(dy>0?14:0),4,14);
             }
-            shapes.setColor(BOARD);shapes.rect(x-48,y+60,96,7);
-            shapes.setColor(factionColor(session.expeditionHolder()));
-            shapes.rect(x-48,y+60,96*session.expeditionHeldTicks()/(float)Expedition.HOLD_TICKS,7);
+            surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)Expedition.HOLD_TICKS,
+                factionColor(session.expeditionHolder()));
         }
-        drawShareMenuShapes(session, menu, worldWidth);
+        drawShareMenuShapes(session, menu, worldWidth,input);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -152,7 +144,7 @@ final class WorldRenderer implements Disposable {
         drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null || level.hasSpecializations());
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
-        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion);
+        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion,input);
     }
 
     private void drawTutorialCue(BattleSession session,TutorialGuide.Hint hint,double clock) {
@@ -179,17 +171,15 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawBackground(BattleSession session, float worldWidth) {
+    private void drawBackground(BattleSession session, float worldWidth,BattleInputController input,boolean reduced) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         rect(BG, left, 0, worldWidth, 700);
         glass(left+12,598,worldWidth-24,94);
         glass(left+12,8,worldWidth-24,99);
-        rounded(BORDER, left+12, HudLayout.BOARD_BOTTOM, worldWidth-24, 475, 15);
-        rounded(BOARD, left+14, HudLayout.BOARD_BOTTOM + 2, worldWidth-28, 471, 13);
-        // A thin panel highlight is separate from the subdued floor texture.
-        rect(BORDER,left+30,687,worldWidth-60,1.2f);
-        rect(BORDER,left+30,103,worldWidth-60,1.2f);
-        button(HudLayout.pause(worldWidth), BORDER, false);
+        surface.outlined(left+12,HudLayout.BOARD_BOTTOM,worldWidth-24,475,8,UiTheme.STROKE,BORDER,BOARD,BOARD);
+        HudLayout.Area pause=HudLayout.pause(worldWidth);
+        button(pause,BORDER,false,input,reduced);
+        icons.draw(UiIcons.Kind.PAUSE,pause.centerX(),pause.centerY()+16,25,FADED);
         rounded(PLAYER, left+worldWidth*.273f, 625, 7, 45, 3);
         rounded(ENEMY, left+worldWidth*.445f, 625, 7, 45, 3);
         rounded(NEUTRAL, left+worldWidth*.618f, 625, 7, 45, 3);
@@ -233,7 +223,7 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width) {
+    private void drawShareMenuShapes(BattleSession session, ShareMenu menu, float width,BattleInputController input) {
         if (session.getState() != MatchState.RUNNING || session.isPaused()) return;
         HudLayout.Circle main = HudLayout.shareToggle(width);
         float eased = menu.easedProgress();
@@ -242,24 +232,14 @@ final class WorldRenderer implements Disposable {
             shapes.rectLine(main.x()-420*eased, main.y(), main.x(), main.y(), 9);
             for (DispatchShare share : SHARES) {
                 HudLayout.Circle c = HudLayout.shareOption(width, share.ordinal(), eased);
-                shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, .18f);
-                shapes.circle(c.x(), c.y(), c.radius()+4, 36);
-                shapes.setColor(PLAYER);
-                shapes.circle(c.x(), c.y(), c.radius(), 36);
-                if (share != session.getShare()) {
-                    shapes.setColor(BOARD);
-                    shapes.circle(c.x(), c.y(), c.radius()-2.5f, 36);
-                    shapes.setColor(PLAYER.r,PLAYER.g,PLAYER.b,.14f);shapes.circle(c.x(),c.y()+4,c.radius()-7,24);
-                }
+                surface.control(c.x()-c.radius(),c.y()-c.radius(),2*c.radius(),2*c.radius(),c.radius(),
+                    share==session.getShare()?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY,input.hovered(c),0,false);
+
             }
         }
-        shapes.setColor(PLAYER.r, PLAYER.g, PLAYER.b, .16f);
-        shapes.circle(main.x(), main.y(), main.radius()+5, 40);
-        shapes.setColor(PLAYER);
-        shapes.circle(main.x(), main.y(), main.radius(), 40);
-        shapes.setColor(menu.isOpen() ? BOARD : INK);
-        shapes.circle(main.x(), main.y(), main.radius()-3.5f, 40);
-        shapes.setColor(PLAYER.r,PLAYER.g,PLAYER.b,.15f);shapes.circle(main.x(),main.y()+7,main.radius()-9,32);
+        surface.outlined(main.x()-main.radius(),main.y()-main.radius(),2*main.radius(),2*main.radius(),main.radius(),
+            input.hovered(main)?3:UiTheme.STROKE,PLAYER,UiTheme.SURFACE_BOTTOM,UiTheme.SURFACE_TOP);
+
     }
 
     private void drawShareMenuText(BattleSession session, ShareMenu menu, float width) {
@@ -364,7 +344,7 @@ final class WorldRenderer implements Disposable {
         centered(String.format(Locale.ROOT, "%02d:%02d", seconds/60, seconds%60), right-230, 647, 29, WHITE);
         fitCenter(frameSummary.isEmpty()?t("TIME"):frameSummary,right-230,622,20,145,FADED);
         HudLayout.Area pause = HudLayout.pause(worldWidth);
-        centered(t("PAUSE"), pause.centerX(), pause.centerY(), 28, WHITE);
+        fitCenter(t("PAUSE"), pause.centerX(), pause.centerY()-15, 24,pause.width()-16, WHITE);
     }
 
     private float counterPulse(BattleFx fx,Faction faction,double clock,boolean reduced){
@@ -413,7 +393,7 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawOverlay(BattleSession session, float worldWidth, CampaignLevel level, boolean hasNext, String warning,float age,boolean reduced) {
+    private void drawOverlay(BattleSession session, float worldWidth, CampaignLevel level, boolean hasNext, String warning,float age,boolean reduced,BattleInputController input) {
         MatchState state=session.getState();
         Expedition sector=session.expedition();
         boolean paused=state==MatchState.RUNNING && session.isPaused(), sandbox=level==null&&sector==null;
@@ -421,16 +401,16 @@ final class WorldRenderer implements Disposable {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(.025f,.045f,.07f,.83f);
+        shapes.setColor(UiTheme.SCRIM);
         shapes.rect(HudLayout.left(worldWidth),0,worldWidth,700);
-        rounded(BORDER,280,149,540,347,24);
-        glass(283,152,534,341);
-        button(HudLayout.RESUME,paused?PLAYER:color,true);
-        button(HudLayout.RESTART,BORDER,false);
+        surface.fill(280,144,540,347,UiTheme.DIALOG_RADIUS,UiTheme.SHADOW);
+        surface.panel(280,149,540,347,UiTheme.DIALOG_RADIUS);
+        button(HudLayout.RESUME,paused?PLAYER:color,true,input,reduced);
+        button(HudLayout.RESTART,BORDER,false,input,reduced);
         if(paused && sandbox) {
-            button(HudLayout.MODE_HALF,BORDER,false);
-            button(HudLayout.MENU_HALF,BORDER,false);
-        } else if(paused || hasNext) button(HudLayout.MODE_RESTART,BORDER,false);
+            button(HudLayout.MODE_HALF,BORDER,false,input,reduced);
+            button(HudLayout.MENU_HALF,BORDER,false,input,reduced);
+        } else if(paused || hasNext) button(HudLayout.MODE_RESTART,BORDER,false,input,reduced);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -485,25 +465,16 @@ final class WorldRenderer implements Disposable {
     }
 
     private void glass(float x,float y,float w,float h){
-        rounded(BORDER,x,y,w,h,14);
-        rounded(PANEL_BOTTOM,x+2,y+2,w-4,h-4,12);
-        shapes.rect(x+11,y+4,w-22,h-8,PANEL_BOTTOM,PANEL_BOTTOM,PANEL_TOP,PANEL_TOP);
-        rect(PANEL_GLOW,x+17,y+h-5,w-34,1.3f);
+        surface.panel(x,y,w,h,UiTheme.RADIUS);
+    }
+    private void button(HudLayout.Area a,Color color,boolean filled,BattleInputController input,boolean reduced) {
+        UiSurface.Role role=!filled?UiSurface.Role.SECONDARY:color==ENEMY?UiSurface.Role.DANGER:
+            color==NEUTRAL?UiSurface.Role.NEUTRAL:UiSurface.Role.PRIMARY;
+        surface.button(a,role,input.hovered(a),input.press(a,reduced),input.focused(a));
     }
 
-    private void button(HudLayout.Area a, Color color, boolean filled) {
-        rounded(color, a.x(), a.y(), a.width(), a.height(), 14);
-        if (!filled) rounded(BOARD, a.x()+2, a.y()+2, a.width()-4, a.height()-4, 12);
-    }
-
-    private void rounded(Color color, float x, float y, float w, float h, float radius) {
-        shapes.setColor(color);
-        shapes.rect(x+radius,y,w-radius*2,h);
-        shapes.rect(x,y+radius,w,h-radius*2);
-        shapes.circle(x+radius,y+radius,radius,20);
-        shapes.circle(x+w-radius,y+radius,radius,20);
-        shapes.circle(x+radius,y+h-radius,radius,20);
-        shapes.circle(x+w-radius,y+h-radius,radius,20);
+    private void rounded(Color color,float x,float y,float w,float h,float radius){
+        surface.fill(x,y,w,h,radius,color);
     }
 
     private void rect(Color color,float x,float y,float w,float h) {

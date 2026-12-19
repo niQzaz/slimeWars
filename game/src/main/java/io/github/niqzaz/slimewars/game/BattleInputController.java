@@ -1,6 +1,7 @@
 package io.github.niqzaz.slimewars.game;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
@@ -12,6 +13,8 @@ import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.model.Position;
 
 import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /** Single-finger drag/release or tap/tap. Multi-touch cancels until all fingers are lifted. */
@@ -24,6 +27,10 @@ final class BattleInputController extends InputAdapter {
     private final BooleanSupplier hasNext;
     private final Consumer<BattleSession.Action> actionFeedback;
     private final Vector2 worldPointer = new Vector2();
+    private final Vector2 hoverPoint = new Vector2();
+    private boolean hoverValid;
+    private float pressAge;
+    private HudLayout.Area focus;
     private final IntSet pointers = new IntSet();
     private final ShareMenu shareMenu = new ShareMenu();
     private BattleSession session;
@@ -53,12 +60,17 @@ final class BattleInputController extends InputAdapter {
     ShareMenu getShareMenu() { return shareMenu; }
 
     void advanceMenu(float delta) {
+        pressAge=activePointer>=0?Math.min(UiTheme.PRESS_SECONDS,pressAge+delta):0;
+        hoverValid=Gdx.app.getType()==Application.ApplicationType.Desktop&&insideViewport(Gdx.input.getX(),Gdx.input.getY());
+        if(hoverValid)viewport.unproject(hoverPoint.set(Gdx.input.getX(),Gdx.input.getY()));
+        if(focus!=null&&!currentFocusArea(focus))focus=null;
         if (!playing()) shareMenu.reset();
         else shareMenu.update(delta);
     }
 
     void resetGesture() {
         pointers.clear();
+        focus=null;hoverValid=false;
         shareMenu.reset();
         clearActive();
         cancelled = false;
@@ -66,12 +78,37 @@ final class BattleInputController extends InputAdapter {
 
     private void clearActive() {
         activePointer = -1;
+        pressAge=0;
         gesture = null;
         origin = null;
         menuGesture = false;
     }
 
     private boolean playing() { return session.getState() == MatchState.RUNNING && !session.isPaused(); }
+
+    boolean hovered(HudLayout.Area a){return hoverValid&&activePointer<0&&a.contains(hoverPoint.x,hoverPoint.y);}
+    boolean hovered(HudLayout.Circle c){return hoverValid&&activePointer<0&&c.contains(hoverPoint.x,hoverPoint.y);}
+    float press(HudLayout.Area a,boolean reduced){
+        return activePointer>=0&&!cancelled&&origin!=null&&a.contains((float)origin.x(),(float)origin.y())
+            ?(reduced?1:.35f+.65f*VisualMotion.ease(pressAge/UiTheme.PRESS_SECONDS)):0;
+    }
+    boolean focused(HudLayout.Area a){return a.equals(focus);}
+    private boolean currentFocusArea(HudLayout.Area a){
+        if(playing())return a.equals(HudLayout.pause(viewport.getWorldWidth()));
+        if(a.equals(HudLayout.RESUME)||a.equals(HudLayout.RESTART))return true;
+        if(session.isPaused())return switchMode==null?a.equals(HudLayout.MODE_RESTART):a.equals(HudLayout.MODE_HALF)||a.equals(HudLayout.MENU_HALF);
+        return hasNext.getAsBoolean()&&a.equals(HudLayout.MODE_RESTART);
+    }
+    private List<HudLayout.Area> focusAreas(){
+        List<HudLayout.Area> a=new ArrayList<>();
+        if(playing())a.add(HudLayout.pause(viewport.getWorldWidth()));
+        else{
+            a.add(HudLayout.RESUME);a.add(HudLayout.RESTART);
+            if(session.isPaused()&&switchMode!=null){a.add(HudLayout.MODE_HALF);a.add(HudLayout.MENU_HALF);}
+            else if(session.isPaused()||hasNext.getAsBoolean())a.add(HudLayout.MODE_RESTART);
+        }
+        return a;
+    }
 
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
@@ -93,6 +130,7 @@ final class BattleInputController extends InputAdapter {
             return true;
         }
         activePointer = pointer;
+        focus=null;pressAge=0;
         origin = position(screenX, screenY);
         if (playing()) {
             menuGesture = shareMenu.intercepts((float)origin.x(), (float)origin.y(), viewport.getWorldWidth());
@@ -181,6 +219,16 @@ final class BattleInputController extends InputAdapter {
 
     @Override
     public boolean keyDown(int keycode) {
+        if(keycode==Input.Keys.TAB){
+            List<HudLayout.Area> areas=focusAreas();
+            boolean previous=Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)||Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+            int i=areas.indexOf(focus);
+            focus=areas.get(i<0?(previous?areas.size()-1:0):Math.floorMod(i+(previous?-1:1),areas.size()));
+            return true;
+        }
+        if((keycode==Input.Keys.ENTER||keycode==Input.Keys.SPACE)&&focus!=null&&currentFocusArea(focus)){
+            HudLayout.Area chosen=focus;focus=null;handleTap(chosen.centerX(),chosen.centerY());return true;
+        }
         if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
             boolean menuWasOpen = shareMenu.isOpen();
             resetGesture();
