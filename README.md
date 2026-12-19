@@ -30,6 +30,12 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Living Biomes & Objectives (0.17.0-dev)
+New five-battle routes use deterministic symmetric forest, ice and crystal
+rules, plus a dual-relay capture race. Existing generator-1 checkpoints,
+short Evolution, sectors and campaign preserve original rules. See
+[design](docs/living-biomes-design.md) and [QA](docs/living-biomes-qa.md).
+
 ## Evolving Expeditions (0.16.0-dev)
 Expeditions → Route: five seeded battles, three standard/elite junctions,
 mutation replacement and a recovery event. Independent local checkpoint,

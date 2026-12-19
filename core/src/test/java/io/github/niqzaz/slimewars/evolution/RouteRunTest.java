@@ -25,7 +25,10 @@ class RouteRunTest {
     @Test void allBranchesForHundredSeedsCompleteWithoutDuplicates(){
         for(long seed=-50;seed<50;seed++)for(int path=0;path<8;path++){
             RouteRun r=RouteRun.start(seed,Difficulty.values()[Math.floorMod((int)seed,3)]);
+            Set<BiomeRule> biomes=new HashSet<>();
             for(int stage=0;stage<5;stage++){
+                biomes.add(r.biome());
+                assertEquals(stage==2?ExpeditionObjective.DUAL_RELAY:ExpeditionObjective.legacy(r.expedition()),r.objective());
                 assertEquals(stage,r.stage());assertEquals(stage,r.wins());
                 assertEquals(stage==1||stage==3,r.expedition().control());
                 r=restored(r.begin());assertEquals(r,r.begin());assertEquals(5,r.newSession().evolutionStages());
@@ -53,7 +56,30 @@ class RouteRunTest {
             assertEquals(RouteRun.Phase.COMPLETE,r.phase());assertEquals(5,r.wins());
             assertEquals(Expedition.Layout.SIEGE,r.expedition().layout());
             assertEquals(5,r.nodes().stream().map(RouteRun.Node::expedition).distinct().count());
+            assertTrue(biomes.containsAll(List.of(BiomeRule.FOREST,BiomeRule.CRYSTAL,BiomeRule.ICE)));
         }
+    }
+    @Test void v1CheckpointsKeepOriginalMapsRewardsAndRules(){
+        // Literal checkpoint produced by 0.16.0-dev, before introducing generator 2.
+        String old="1|1|42|NORMAL|B,W,R:-,C:0|READY|1|19N,12N|";
+        RouteRun r=RouteRun.decode(old);
+        assertEquals(old,r.encode());assertEquals(1,r.generator());assertEquals(12,r.expedition().number());
+        assertEquals(BiomeRule.NONE,r.biome());assertEquals(ExpeditionObjective.RELAY_HOLD,r.objective());
+        BattleSession battle=r.begin().newSession();
+        assertEquals(BiomeRule.NONE,battle.getWorld().biome());
+        RouteRun reward=resolve(r,true);assertEquals(2,reward.offers().size());
+        RouteRun next=reward.choose(null).branch(0);
+        assertEquals(1,next.generator());assertEquals(ExpeditionObjective.CONQUEST,next.objective());
+        assertEquals(BiomeRule.NONE,next.biome());assertEquals(next,RouteRun.decode(next.encode()));
+        assertThrows(RuntimeException.class,()->RouteRun.decode(old.replace("1|1|","1|9|")));
+    }
+    @Test void versionTwoRejectsResultUsingLegacyEnvironment(){
+        RouteRun r=RouteRun.start(42,Difficulty.EASY).begin();
+        BattleSession wrong=r.expedition().newSession(r.difficulty(),r.rules(),1,5,false);
+        for(Base b:wrong.getWorld().getBases())if(b.getOwner()==Faction.ENEMY)b.capture(Faction.PLAYER,1);
+        wrong.update(.05);
+        assertEquals(MatchState.VICTORY,wrong.getState());
+        assertThrows(IllegalStateException.class,()->r.finish(wrong));
     }
     @Test void skipRecoveryAndInvalidTransitions(){
         RouteRun start=RouteRun.start(42,Difficulty.EASY);
@@ -114,7 +140,9 @@ class RouteRunTest {
                 BattleSession s=r.newSession();
                 for(int i=0;i<6000&&s.getState()==MatchState.RUNNING;i++){
                     if(i%cadence==0){
-                        var order=LogisticsReferencePlayer.choose(s.getWorld(),s.expedition().control()?s.expedition().targetId():0);
+                        int priority=s.objectiveTargets().stream().filter(id->s.getWorld().getBase(id).getOwner()!=Faction.PLAYER).findFirst()
+                            .orElse(s.objectiveTargets().isEmpty()?0:s.objectiveTargets().get(0));
+                        var order=LogisticsReferencePlayer.choose(s.getWorld(),priority);
                         if(order!=null){s.setShare(order.share());s.dispatchFrom(order.from(),order.to());}
                     }s.update(.05);
                 }

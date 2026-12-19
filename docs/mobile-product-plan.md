@@ -221,8 +221,8 @@ https://libgdx.com/wiki/app/starter-classes-and-configuration
 
 ## Evolution roadmap (owner-approved)
 - 0.15.0-dev: three linked battles, six mutations, deterministic choices and local run checkpoint; pending owner playtest.
-- 0.16.0: branching Evolving Expeditions (5–7 battles).
-- 0.17.0: Living Biomes & Objectives.
+- 0.16.0-dev: five-battle Evolving Expeditions, branching risk/reward, recovery, independent checkpoint.
+- 0.17.0-dev: three symmetric biome rules, dual-relay capture, versioned route compatibility; pending device/player acceptance.
 - 0.18.0: Colony Mastery, horizontal progression.
 - 0.19.0: Apex Colonies.
 - 0.20.0: Challenges & Sharing, unrestricted archive.

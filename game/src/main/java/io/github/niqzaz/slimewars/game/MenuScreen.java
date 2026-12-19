@@ -414,7 +414,6 @@ final class MenuScreen extends ScreenAdapter {
             if(run==null||run.finished())for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
         }
     }
-    private String routeObjective(Expedition e){return t(e.control()?"Hold the relay":"Total conquest");}
     private String routeLayout(Expedition e){return t(switch(e.layout()){
         case CROSSING->"Crossing";case FLANKS->"Twin fronts";case SIEGE->"Shell siege";
     });}
@@ -454,9 +453,10 @@ final class MenuScreen extends ScreenAdapter {
                 float x=a.x()+22,w=a.width()-44;
                 heading(t(n.elite()?"Elite battle":"Standard battle"),x,410,32,w,n.elite()?GOLD:MINT);
                 fit(routeLayout(e)+" / "+t("Sector")+" "+e.number(),x,365,25,w,WHITE);
-                fit(routeObjective(e),x,330,25,w,WHITE);
-                fit(t(n.elite()?"Faster enemy decisions":"Regular enemy decisions"),x,287,23,w,n.elite()?CORAL:MUTED);
-                fit(t("Mutation options")+": "+(n.elite()?3:2),x,248,23,w,MINT);
+                fit(BiomePresentation.objective(run.objective(run.stage()+1,n),ui()),x,334,24,w,WHITE);
+                fit(BiomePresentation.preview(e,run.biome(n),ui()),x,302,22,w,GOLD);
+                fit(t(n.elite()?"Faster enemy decisions":"Regular enemy decisions"),x,272,21,w,n.elite()?CORAL:MUTED);
+                fit(t("Mutation options")+": "+(n.elite()?3:2),x,242,22,w,MINT);
                 action(t("Choose"),a.centerX(),209,27,w,WHITE);
             }
         }else if(count>0&&run.phase()==RouteRun.Phase.REWARD){
@@ -499,12 +499,20 @@ final class MenuScreen extends ScreenAdapter {
             }else{
                 RouteRun.Node n=run.node();Expedition e=n.expedition();
                 title=routeLayout(e)+" / "+t("Sector")+" "+e.number()+" / "+t(n.elite()?"Elite":"Standard");
-                info=routeObjective(e)+(n.elite()?" / "+t("Faster enemy decisions"):"");
+                info=BiomePresentation.objective(run.objective(),ui())+(n.elite()?" / "+t("Faster enemy decisions"):"");
             }
             heading(title,85,404,32,930,WHITE);
             fit(info,85,349,26,930,MUTED);
-            fit(t("Two active mutations maximum."),85,294,24,930,MINT);
-            fit(t("Leaving a battle restarts that battle."),85,244,22,930,MUTED);
+            if(run==null){
+                fit(t("Forest, ice and crystals affect both factions."),85,299,24,930,MINT);
+                fit(t("Leaving a battle restarts that battle."),85,244,22,930,MUTED);
+            }else if(!run.finished()){
+                fit(BiomePresentation.preview(run.expedition(),run.biome(),ui())+" / "+t("Both factions"),85,309,24,930,GOLD);
+                fit(run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY
+                    ?BiomePresentation.instruction(run.objective(),ui()):t("Leaving a battle restarts that battle."),85,263,23,930,MUTED);
+                if(run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY)
+                    fit(t("Leaving a battle restarts that battle."),85,223,20,930,MUTED);
+            }else fit(t("Two active mutations maximum."),85,294,24,930,MINT);
             action(t(run==null||run.finished()?"New run":run.phase()==RouteRun.Phase.BATTLE?"Continue run":"Start battle"),MenuLayout.EV_PRIMARY.centerX(),72,29,345,INK);
         }
         fit(t("Active")+": "+(run==null?t("No mutations yet"):MutationPresentation.names(run.mutations(),ui())),65,161,24,970,WHITE);

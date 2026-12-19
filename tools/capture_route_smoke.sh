@@ -21,7 +21,7 @@ click(){ xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .45; }
 capture(){ kill -0 "$pid"; import -window "$window" "visual-evidence/route-$1.png"; }
 enter(){ click 800 648; click 926 516; }
 check_phase(){ grep -q "|$1|" "$profile/.slimewars/route-v1"; }
-launch; enter; capture entry; click 665 83; click 846 628; check_phase READY; capture ready
+launch; enter; capture entry; click 665 83; click 846 628; check_phase READY; grep -q "^1|2|" "$profile/.slimewars/route-v1"; capture ready
 click 846 628; check_phase BATTLE; capture battle-1
 click 1020 53; capture paused
 stop; launch; enter; check_phase BATTLE; capture resume; click 846 628; capture resumed; stop
@@ -42,3 +42,25 @@ fixture replacement; launch; enter; check_phase REWARD; capture replacement; cli
 click 545 390; check_phase ROUTE; capture post-event; stop
 fixture complete; launch; enter; check_phase COMPLETE; capture complete; stop
 fixture failed; launch; enter; check_phase FAILED; capture failed; stop
+# New generator: both tactical previews and real dual-relay battle markers.
+fixture dual-branch; launch; enter; check_phase ROUTE; capture dual-branch
+for size in '800 450' '1600 686'; do
+ read -r w h <<<"$size"
+ xdotool windowmove "$window" 0 0; xdotool windowsize "$window" "$w" "$h"; sleep .5
+ capture "dual-branch-${w}x${h}"
+done
+xdotool windowsize "$window" 1100 700; sleep .5
+click 210 390; check_phase READY; capture dual-ready; click 846 628; check_phase BATTLE; capture dual-battle
+click 1020 53; capture dual-paused; click 425 386
+for size in '1280 720' '1440 720' '1560 720' '1440 648' '1024 768' '800 450' '1600 686'; do
+ read -r w h <<<"$size"
+ xdotool windowmove "$window" 0 0; xdotool windowsize "$window" "$w" "$h"; sleep .5
+ capture "dual-battle-${w}x${h}"
+ test "$(identify -format '%wx%h' "visual-evidence/route-dual-battle-${w}x${h}.png")" = "${w}x${h}"
+done
+stop
+fixture forest-ready; launch; enter; capture forest-ready; click 846 628; check_phase BATTLE; capture forest-battle; stop
+fixture ice-ready; launch; enter; capture ice-ready; click 846 628; check_phase BATTLE; capture ice-battle
+xdotool mousemove --window "$window" 158 330 mousedown 1 mousemove --window "$window" 392 190; sleep .5; capture ice-dispatch; xdotool mouseup 1; stop
+fixture legacy-ready; launch; enter; capture legacy-ready; click 846 628; check_phase BATTLE
+grep -q "^1|1|" "$profile/.slimewars/route-v1"; capture legacy-battle; stop

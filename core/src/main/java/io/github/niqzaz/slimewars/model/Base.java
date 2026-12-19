@@ -13,6 +13,7 @@ public final class Base {
     private final BaseRole role;
     private int armorCarry;
     private EvolutionRules evolution=EvolutionRules.NONE;
+    private BiomeRule biome=BiomeRule.NONE;
     private boolean playerCaptureRewarded;
     private Faction owner;
     private int garrison;
@@ -46,7 +47,7 @@ public final class Base {
     /** Isolated snapshot for read-only tactical prediction. Never inserted into a live world. */
     public Base copyForForecast() {
         Base copy=new Base(id,position,owner,garrison,baseProductionRate,role);
-        copy.evolution=evolution;
+        copy.evolution=evolution;copy.biome=biome;
         copy.playerCaptureRewarded=playerCaptureRewarded;
         copy.level=level;
         copy.productionProgress=productionProgress;
@@ -57,7 +58,7 @@ public final class Base {
 
     public BaseRole getRole(){return role;}
     public int getArmorCarry(){return armorCarry;}
-    void applyEvolution(EvolutionRules rules){evolution=Objects.requireNonNull(rules);}
+    void applyRules(EvolutionRules rules,BiomeRule biome){evolution=Objects.requireNonNull(rules);this.biome=Objects.requireNonNull(biome);}
     public int armorPeriod(){return evolution.armorPeriod(owner,role);}
     public long previewHostileDamage(long attackers){return previewHostileDamage(attackers,armorCarry);}
     public long previewHostileDamage(long attackers,int carry){
@@ -94,7 +95,7 @@ public final class Base {
     public BaseLevel getLevel() { return level; }
     public double getProductionRate() {
         return owner == Faction.NEUTRAL ? 0
-            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier() * evolution.production(owner,role));
+            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier() * evolution.production(owner,role) * biome.production(role));
     }
     public double getProductionProgress() { return productionProgress; }
     public long getArrivalSerial() { return arrivalSerial; }

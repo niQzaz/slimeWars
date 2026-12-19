@@ -15,6 +15,7 @@ public final class GameWorld {
     private final NavigableMap<Long, LivingTrail> trails = new TreeMap<>();
     private final boolean livingTrailsEnabled;
     private final EvolutionRules evolution;
+    private final BiomeRule biome;
     private long nextArmyId = 1;
     private long tick;
 
@@ -25,11 +26,17 @@ public final class GameWorld {
         this(livingTrailsEnabled,EvolutionRules.NONE);
     }
     public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution){
+        this(livingTrailsEnabled,evolution,BiomeRule.NONE);
+    }
+    public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome){
         this.livingTrailsEnabled=livingTrailsEnabled;
         this.evolution=livingTrailsEnabled?Objects.requireNonNull(evolution):EvolutionRules.NONE;
+        this.biome=livingTrailsEnabled?Objects.requireNonNull(biome):BiomeRule.NONE;
     }
 
     public EvolutionRules evolution(){return evolution;}
+    public BiomeRule biome(){return biome;}
+    public int extraTrailTicks(Base source){return source.getRole().trailExtensionTicks()+evolution.trailTicks(source.getOwner())+biome.trailTicks();}
     public boolean isLivingTrailsEnabled() { return livingTrailsEnabled; }
     public long getTick() { return tick; }
 
@@ -38,7 +45,7 @@ public final class GameWorld {
         if (bases.putIfAbsent(base.getId(), base) != null) {
             throw new IllegalArgumentException("Duplicate base ID: " + base.getId());
         }
-        base.applyEvolution(evolution);
+        base.applyRules(evolution,biome);
     }
 
     public Base getBase(int id) { return bases.get(id); }
@@ -98,7 +105,7 @@ public final class GameWorld {
         }
         LivingTrail trail = getTrail(sourceId, targetId);
         return trail != null && trail.owner() == issuer
-            ? Math.min(Double.MAX_VALUE, baseSpeed * trail.speedMultiplier()) : Math.min(Double.MAX_VALUE,baseSpeed * evolution.speed(issuer));
+            ? Math.min(Double.MAX_VALUE, baseSpeed * trail.speedMultiplier()) : Math.min(Double.MAX_VALUE,baseSpeed * evolution.speed(issuer) * biome.offTrailSpeed());
     }
 
     /**
@@ -166,7 +173,7 @@ public final class GameWorld {
                     || army.getInitialSize() < LivingTrail.MIN_PROGRESS_UNITS) return;
                 level = Math.min(LivingTrail.MAX_LEVEL, previous.level() + 1);
             }
-            long lifetime = Math.max(1,LivingTrail.lifetimeTicks(level) + source.getRole().trailExtensionTicks() + evolution.trailTicks(army.getOwner()));
+            long lifetime = Math.max(1,LivingTrail.lifetimeTicks(level) + extraTrailTicks(source));
             long expires = created > Long.MAX_VALUE - lifetime ? Long.MAX_VALUE : created + lifetime;
             LivingTrail trail = new LivingTrail(source.getId(), target.getId(), army.getOwner(),
                 created, expires, source.getOwnershipRevision(), target.getOwnershipRevision(), level);

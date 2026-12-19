@@ -16,7 +16,14 @@ public class RouteSmokeFixture {
     }
     public static void main(String[] args)throws Exception{
         RouteRun r=RouteRun.start(42,Difficulty.NORMAL);
-        for(int stage=0;stage<5;stage++){
+        if(args[1].equals("legacy-ready")){
+            r=RouteRun.decode("1|1|42|NORMAL|B,W,R:-,C:0|READY|1|19N,12N|");
+        }else if(args[1].equals("forest-ready")||args[1].equals("ice-ready")){
+            BiomeRule wanted=args[1].equals("forest-ready")?BiomeRule.FOREST:BiomeRule.ICE;
+            java.util.Random random=new java.util.Random(17);
+            for(int attempt=0;attempt<100&&r.biome()!=wanted;attempt++)r=RouteRun.start(random.nextLong(),Difficulty.NORMAL);
+            if(r.biome()!=wanted)throw new IllegalStateException("Missing biome fixture");
+        }else for(int stage=0;stage<5;stage++){
             r=resolve(r,!args[1].equals("failed"));
             if(args[1].equals("failed")||args[1].equals("complete")&&r.finished())break;
             if(args[1].equals("reward")&&stage==0||args[1].equals("elite-reward")&&stage==1||args[1].equals("replacement")&&stage==2)break;
@@ -26,8 +33,9 @@ public class RouteSmokeFixture {
                 r=r.event(RouteRun.Event.ADAPT);
             }
             if(r.phase()==RouteRun.Phase.ROUTE){
-                if(args[1].equals("branch"))break;
+                if(args[1].equals("branch")||args[1].equals("dual-branch")&&stage==1)break;
                 r=r.branch(stage==0?1:0);
+                if(args[1].equals("dual-ready")&&stage==1)break;
             }
         }
         String data=r.encode();CRC32 crc=new CRC32();crc.update(data.getBytes(StandardCharsets.UTF_8));
