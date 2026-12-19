@@ -7,6 +7,7 @@ import com.badlogic.gdx.Screen;
 import io.github.niqzaz.slimewars.campaign.*;
 import java.util.function.Supplier;
 import io.github.niqzaz.slimewars.evolution.*;
+import io.github.niqzaz.slimewars.challenge.*;
 import io.github.niqzaz.slimewars.mastery.*;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.match.BattleSession;
@@ -19,6 +20,7 @@ public final class SlimeWarsGame extends Game {
     private EvolutionStore evolution;
     private RouteStore route;
     private MasteryStore mastery;
+    private ChallengeStore challenges;
     private boolean transitionPending;
     private GelArt art;
     private AudioDirector audio;
@@ -56,8 +58,51 @@ public final class SlimeWarsGame extends Game {
         evolution=new EvolutionStore(checkpoint);
         route=new RouteStore(checkpoint.resolveSibling("route-v1"));
         mastery=new MasteryStore(checkpoint.resolveSibling("mastery-v1"));
+        challenges=new ChallengeStore(checkpoint.resolveSibling("challenges-v1"));
         refreshMastery();
         setScreen(new MenuScreen(this,campaign,MenuLayout.Page.HOME));
+    }
+    ChallengeStore challenges(){return challenges;}
+    void openChallenge(ChallengeSpec spec){
+        navigate(()->new MenuScreen(this,campaign,spec));
+    }
+    boolean startChallenge(ChallengeSpec spec){
+        if(transitionPending||challenges.blocked(spec))return false;
+        ChallengeAttempt attempt=challenges.get(spec);
+        if(attempt!=null&&!attempt.finished())return true;
+        return challenges.save(attempt==null?ChallengeAttempt.start(spec):attempt.retry());
+    }
+    void continueChallenge(ChallengeSpec spec){
+        if(transitionPending)return;
+        ChallengeAttempt current=challenges.get(spec);
+        if(current==null||current.finished())return;
+        ChallengeAttempt next=current.begin();
+        if(challenges.save(next)){
+            RunBattle battle=next.run();
+            Expedition expedition=battle instanceof EvolutionRun e?e.expedition():((RouteRun)battle).expedition();
+            navigate(()->new GameScreen(this,campaign,null,expedition,battle,spec));
+        }
+    }
+    void chooseChallenge(ChallengeSpec spec,Mutation mutation){
+        ChallengeAttempt a=challenges.get(spec);
+        if(!transitionPending&&a!=null)challenges.save(a.choose(mutation));
+    }
+    void branchChallenge(ChallengeSpec spec,int branch){
+        ChallengeAttempt a=challenges.get(spec);
+        if(!transitionPending&&a!=null)challenges.save(a.branch(branch));
+    }
+    void eventChallenge(ChallengeSpec spec,RouteRun.Event event){
+        ChallengeAttempt a=challenges.get(spec);
+        if(!transitionPending&&a!=null)challenges.save(a.event(event));
+    }
+    boolean finishChallenge(ChallengeSpec spec,RunBattle battle,BattleSession session){
+        ChallengeAttempt current=challenges.get(spec);
+        if(current==null)return false;
+        if(!current.run().equals(battle)){
+            RunBattle expected=battle instanceof EvolutionRun e?e.finish(session):((RouteRun)battle).finish(session);
+            return current.run().equals(expected);
+        }
+        return challenges.save(current.finish(session));
     }
     MasteryStore mastery(){return mastery;}
     void refreshMastery(){

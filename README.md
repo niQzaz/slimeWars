@@ -267,3 +267,12 @@ store release and physical-device profiling remain separate future work.
 See [mobile product and production plan](docs/mobile-product-plan.md) for
 concept, differentiator, art and audio direction, architecture, milestone gates,
 performance budgets, and the device QA plan.
+
+### 0.20.0-dev — Challenges & Sharing
+
+The home screen now includes offline daily (3 battles) and weekly (5 battles,
+Apex finale) challenges, free past dates, local best records and a played-code
+history. Copy a short challenge code to share the same generator, seed and
+starting rules; paste it into Challenges to play independently. Active attempts
+and records are isolated per code, and ordinary progression stays untouched.
+See [design and save semantics](docs/challenges-sharing-design.md).

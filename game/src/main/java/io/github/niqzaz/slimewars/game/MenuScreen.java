@@ -14,6 +14,8 @@ import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
 import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.match.Expedition;
+import io.github.niqzaz.slimewars.challenge.*;
+import java.time.*;
 import io.github.niqzaz.slimewars.evolution.*;
 import io.github.niqzaz.slimewars.mastery.*;
 import io.github.niqzaz.slimewars.model.BiomeRule;
@@ -45,6 +47,11 @@ final class MenuScreen extends ScreenAdapter {
     private MenuLayout.Page page;
     private int levelPage,sector;
     private int masteryTab;
+    private ChallengeSpec challenge, selectedChallenge;
+    private boolean challengeHistory;
+    private int challengeHistoryPage;
+    private boolean dateDialog;
+
     private Starter starter=Starter.BALANCED;
     private Expedition expedition;
     private GameWorld expeditionPreview;
@@ -58,6 +65,29 @@ final class MenuScreen extends ScreenAdapter {
         this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.atmosphere=new Atmosphere(art);this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
         selectSector(Math.min(sector,campaign.progress().expeditions().frontier()));
     }
+
+    MenuScreen(SlimeWarsGame game,CampaignController campaign,ChallengeSpec spec){
+        this(game,campaign,spec.shortRun()?MenuLayout.Page.EVOLUTION:MenuLayout.Page.ROUTE);
+        selectedChallenge=spec;challenge=spec;
+    }
+    private EvolutionRun evolutionRun(){
+        if(challenge==null)return game.evolution().run();
+        ChallengeAttempt a=game.challenges().get(challenge);
+        return a==null?null:(EvolutionRun)a.run();
+    }
+    private RouteRun routeRun(){
+        if(challenge==null)return game.route().run();
+        ChallengeAttempt a=game.challenges().get(challenge);
+        return a==null?null:(RouteRun)a.run();
+    }
+    private boolean evolutionBlocked(){return challenge==null?game.evolution().blocked():game.challenges().blocked(challenge);}
+    private boolean routeBlocked(){return challenge==null?game.route().blocked():game.challenges().blocked(challenge);}
+    private String evolutionWarning(){return challenge==null?game.evolution().warning():game.challenges().warning();}
+    private String routeWarning(){return challenge==null?game.route().warning():game.challenges().warning();}
+    private void chooseEvolution(Mutation m){if(challenge==null)game.chooseEvolution(m);else game.chooseChallenge(challenge,m);}
+    private void chooseRoute(Mutation m){if(challenge==null)game.chooseRoute(m);else game.chooseChallenge(challenge,m);}
+    private void branchRoute(int i){if(challenge==null)game.branchRoute(i);else game.branchChallenge(challenge,i);}
+    private void eventRoute(RouteRun.Event e){if(challenge==null)game.eventRoute(e);else game.eventChallenge(challenge,e);}
 
     @Override public void show() {
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
@@ -109,6 +139,7 @@ final class MenuScreen extends ScreenAdapter {
             case ROUTE->routeShapes();
             case MASTERY->masteryShapes();
             case STARTER->starterShapes();
+            case CHALLENGES->challengeShapes();
         }
         shapes.end();
         batch.begin();batch.setColor(Color.WHITE);
@@ -127,6 +158,7 @@ final class MenuScreen extends ScreenAdapter {
             case ROUTE->routeText();
             case MASTERY->masteryText();
             case STARTER->starterText();
+            case CHALLENGES->challengeText();
         }
         if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
             centerFit(t(campaign.warning()),550,119,19,900,CORAL);
@@ -151,6 +183,8 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.SETTINGS,UiSurface.Role.SECONDARY);
         button(MenuLayout.EXPEDITIONS,UiSurface.Role.SECONDARY);
         button(MenuLayout.MASTERY,UiSurface.Role.SECONDARY);
+        button(MenuLayout.CHALLENGES,UiSurface.Role.SECONDARY);
+        homeIcon(MenuLayout.CHALLENGES,UiIcons.Kind.COMPASS,GOLD);
         homeIcon(MenuLayout.MASTERY,UiIcons.Kind.FLAG,game.mastery().profile().earned(Achievement.ROUTE)?GOLD:MINT);
         homeIcon(MenuLayout.CONTINUE,UiIcons.Kind.FLAG,INK);
         homeIcon(MenuLayout.LEVELS,UiIcons.Kind.GRID,MINT);
@@ -172,6 +206,7 @@ final class MenuScreen extends ScreenAdapter {
         centerFit(t("Skirmish"),MenuLayout.SKIRMISH.centerX()+20,MenuLayout.SKIRMISH.centerY()+14,30,345,WHITE);
         centerFit(ui().difficulty(game.settings().difficulty()),MenuLayout.SKIRMISH.centerX()+20,MenuLayout.SKIRMISH.centerY()-20,21,345,MUTED);
         centerFit(t("Expeditions")+"  "+progress.expeditions().cleared()+"/"+Expedition.COUNT,MenuLayout.EXPEDITIONS.centerX()+20,MenuLayout.EXPEDITIONS.centerY(),28,395,WHITE);
+        centerFit(t("Challenges"),MenuLayout.CHALLENGES.centerX()+20,MenuLayout.CHALLENGES.centerY(),28,395,WHITE);
         centerFit(t("Colony profile")+"  "+game.mastery().profile().achievements()+"/6",MenuLayout.MASTERY.centerX()+20,MenuLayout.MASTERY.centerY(),28,395,WHITE);
         centerFit(t("Settings"),MenuLayout.SETTINGS.centerX()+20,MenuLayout.SETTINGS.centerY(),26,345,WHITE);
         fit(t(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION"),578,325,20,280,MINT);
@@ -245,22 +280,22 @@ final class MenuScreen extends ScreenAdapter {
     }
     private List<HudLayout.Area> evolutionAreas(){
         List<HudLayout.Area> areas=new ArrayList<>();
-        EvolutionRun run=game.evolution().run();
+        EvolutionRun run=evolutionRun();
         areas.add(MenuLayout.BACK);
-        if(game.evolution().blocked())return areas;
+        if(evolutionBlocked())return areas;
         if(run==null||run.finished()){
-            for(Difficulty d:DIFFICULTIES)areas.add(MenuLayout.difficulty(d,1100));
-            areas.add(MenuLayout.EV_PRIMARY);
+            if(challenge==null)for(Difficulty d:DIFFICULTIES)areas.add(MenuLayout.difficulty(d,1100));
+            areas.add(MenuLayout.EV_PRIMARY);if(run!=null)areas.add(MenuLayout.CH_RUN_COPY);
         }else if(run.phase()==EvolutionRun.Phase.REWARD){
             for(int i=0;i<run.offers().size();i++)areas.add(MenuLayout.mutation(i));
             areas.add(MenuLayout.EV_SKIP);
-        }else areas.add(MenuLayout.EV_PRIMARY);
+        }else {areas.add(MenuLayout.EV_PRIMARY);areas.add(MenuLayout.CH_RUN_COPY);}
         return areas;
     }
     private void evolutionShapes(){
-        EvolutionRun run=game.evolution().run();
+        EvolutionRun run=evolutionRun();
         button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
-        if(game.evolution().blocked())return;
+        if(evolutionBlocked())return;
         if(run!=null&&run.phase()==EvolutionRun.Phase.REWARD){
             for(int i=0;i<run.offers().size();i++)button(MenuLayout.mutation(i),UiSurface.Role.SECONDARY);
             button(MenuLayout.EV_SKIP,UiSurface.Role.SECONDARY);
@@ -273,15 +308,16 @@ final class MenuScreen extends ScreenAdapter {
             }
             panel(65,142,981,120,DARK_GLASS);
             button(MenuLayout.EV_PRIMARY,UiSurface.Role.PRIMARY);
-            if(run==null||run.finished())for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
+            if(run!=null)button(MenuLayout.CH_RUN_COPY,UiSurface.Role.SECONDARY);
+            if(challenge==null&&(run==null||run.finished()))for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
         }
     }
     private void evolutionText(){
-        EvolutionRun run=game.evolution().run();
-        heading(t("Evolution"),65,665,UiTypography.TITLE,490,WHITE);
-        center(t("Expeditions"),MenuLayout.BACK.centerX(),72,26,WHITE);
-        if(game.evolution().blocked()){
-            fit(t(game.evolution().warning()),65,540,28,970,CORAL);return;
+        EvolutionRun run=evolutionRun();
+        heading(t(challenge==null?"Evolution":"Challenge run"),65,665,UiTypography.TITLE,490,WHITE);
+        centerFit(t(challenge==null?"Expeditions":"Challenges"),MenuLayout.BACK.centerX(),72,26,188,WHITE);
+        if(evolutionBlocked()){
+            fit(t(evolutionWarning()),65,540,28,970,CORAL);return;
         }
         if(run!=null&&run.phase()==EvolutionRun.Phase.REWARD){
             fit(t("Choose one mutation for the next battles."),65,597,31,970,MINT);
@@ -299,12 +335,12 @@ final class MenuScreen extends ScreenAdapter {
             fit(t("Active")+": "+MutationPresentation.names(run.mutations(),ui()),65,145,23,970,MUTED);
             centerFit(t("Skip mutation"),MenuLayout.EV_SKIP.centerX(),72,28,360,WHITE);
         }else{
-            if(run==null||run.finished()){
+            if(challenge==null&&(run==null||run.finished())){
                 for(Difficulty d:DIFFICULTIES){
                     HudLayout.Area a=MenuLayout.difficulty(d,1100);
                     centerFit(ui().difficulty(d),a.centerX(),a.centerY()-(game.settings().difficulty()==d?8:0),22,a.width()-16,game.settings().difficulty()==d?INK:WHITE);
                 }
-            }else fit(ui().difficulty(run.difficulty()),765,650,29,270,MUTED);
+            }else fit(ui().difficulty(challenge!=null?challenge.difficulty():run.difficulty()),765,650,29,270,MUTED);
             String subtitle=run==null?t("Three battles. Two choices. One colony."):run.finished()
                 ?t(run.phase()==EvolutionRun.Phase.COMPLETE?"Expedition complete":"Run ended")+"  "+run.wins()+"/3":t("Battle")+" "+(run.stage()+1)+"/3";
             fit(subtitle+(run!=null&&run.finished()?" / "+ui().difficulty(run.difficulty()):""),65,565,30,975,MINT);
@@ -319,11 +355,12 @@ final class MenuScreen extends ScreenAdapter {
                 }
             }
             fit(t("Active")+": "+(run==null?t("No mutations yet"):MutationPresentation.names(run.mutations(),ui())),85,242,26,940,WHITE);
-            fit(run==null?t("Win a battle to evolve. Garrisons reset between battles."):t("Seed")+": "+run.seed(),85,198,22,950,MUTED);
-            fit(t("Leaving a battle restarts that battle."),280,89,21,360,MUTED);
+            fit(run==null?t("Win a battle to evolve. Garrisons reset between battles."):challenge!=null&&run.finished()?t("Personal best")+": "+challengeBest(challenge,game.challenges().get(challenge)):t("Seed")+": "+run.seed(),85,198,22,950,MUTED);
+            if(run==null)fit(t("Leaving a battle restarts that battle."),280,89,21,360,MUTED);else {centerFit(t("Copy challenge code"),MenuLayout.CH_RUN_COPY.centerX(),72,25,330,WHITE);if(!run.finished())fit(t("Leaving a battle restarts that battle."),85,168,18,940,MUTED);}
             action(t(run==null||run.finished()?"New run":run.phase()==EvolutionRun.Phase.BATTLE?"Continue run":"Start battle"),MenuLayout.EV_PRIMARY.centerX(),72,29,345,INK);
         }
-        if(!game.evolution().warning().isEmpty())fit(t(game.evolution().warning()),65,133,20,950,CORAL);
+        if(!evolutionWarning().isEmpty())fit(t(evolutionWarning()),65,133,20,950,CORAL);
+        else if(!toolsStatus.isEmpty())centerFit(t(toolsStatus),550,12,19,950,toolsError?CORAL:MINT);
     }
     /** Two deliberate lines rather than a tiny single line on long localized cards. */
     private void mutationLines(String value,float x,float top,float size,float width,Color color,boolean bold){
@@ -342,15 +379,17 @@ final class MenuScreen extends ScreenAdapter {
         typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
+        if(page==MenuLayout.Page.CHALLENGES)return challengePick(x,y);
         if(page==MenuLayout.Page.ROUTE)return routePick(x,y);
         if(page==MenuLayout.Page.MASTERY)return masteryPick(x,y);
         if(page==MenuLayout.Page.STARTER)return starterPick(x,y);
         if(page!=MenuLayout.Page.EVOLUTION)return MenuLayout.pick(page,x,y,campaign.progress(),viewport.getWorldWidth(),levelPage,sector);
         if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
-        EvolutionRun run=game.evolution().run();
-        if(!game.evolution().blocked()){
+        EvolutionRun run=evolutionRun();
+        if(!evolutionBlocked()){
+            if(run!=null&&run.phase()!=EvolutionRun.Phase.REWARD&&MenuLayout.CH_RUN_COPY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_RUN_COPY,null);
             if(run==null||run.finished()){
-                for(Difficulty d:DIFFICULTIES)if(MenuLayout.difficulty(d,1100).contains(x,y))
+                if(challenge==null)for(Difficulty d:DIFFICULTIES)if(MenuLayout.difficulty(d,1100).contains(x,y))
                     return new MenuLayout.Choice(MenuLayout.Action.DIFFICULTY,null,d);
                 if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.EV_START,null);
             }else if(run.phase()==EvolutionRun.Phase.REWARD){
@@ -362,7 +401,7 @@ final class MenuScreen extends ScreenAdapter {
         return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
     }
     private int routeCardCount(RouteRun run){
-        if(run==null||game.route().blocked())return 0;
+        if(run==null||routeBlocked())return 0;
         return switch(run.phase()){
             case REWARD->run.offers().size();case ROUTE->2;case EVENT->run.mutations().isEmpty()?2:3;default->0;
         };
@@ -370,13 +409,13 @@ final class MenuScreen extends ScreenAdapter {
     private List<HudLayout.Area> routeAreas(){
         List<HudLayout.Area> areas=new ArrayList<>();
         areas.add(MenuLayout.BACK);
-        if(game.route().blocked())return areas;
-        RouteRun run=game.route().run();
+        if(routeBlocked())return areas;
+        RouteRun run=routeRun();
         if(run==null||run.finished()){
-            for(Difficulty d:DIFFICULTIES)areas.add(MenuLayout.difficulty(d,1100));
+            if(challenge==null)for(Difficulty d:DIFFICULTIES)areas.add(MenuLayout.difficulty(d,1100));
             areas.add(MenuLayout.EV_PRIMARY);
-            areas.add(MenuLayout.STARTER);
-        }else if(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE)areas.add(MenuLayout.EV_PRIMARY);
+            if(challenge==null){areas.add(MenuLayout.STARTER);if(run!=null)areas.add(MenuLayout.CH_TERMINAL_COPY);}else if(run!=null)areas.add(MenuLayout.CH_RUN_COPY);
+        }else if(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE){areas.add(MenuLayout.EV_PRIMARY);areas.add(MenuLayout.CH_RUN_COPY);}
         else{
             int count=routeCardCount(run);
             for(int i=0;i<count;i++)areas.add(MenuLayout.routeCard(i,count));
@@ -386,13 +425,15 @@ final class MenuScreen extends ScreenAdapter {
     }
     private MenuLayout.Choice routePick(float x,float y){
         if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
-        RouteRun run=game.route().run();
-        if(!game.route().blocked()){
+        RouteRun run=routeRun();
+        if(!routeBlocked()){
+            if(challenge==null&&run!=null&&run.finished()&&MenuLayout.CH_TERMINAL_COPY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_RUN_COPY,null);
+            if(run!=null&&(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE||challenge!=null&&run.finished())&&MenuLayout.CH_RUN_COPY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_RUN_COPY,null);
             if(run==null||run.finished()){
-                for(Difficulty d:DIFFICULTIES)if(MenuLayout.difficulty(d,1100).contains(x,y))
+                if(challenge==null)for(Difficulty d:DIFFICULTIES)if(MenuLayout.difficulty(d,1100).contains(x,y))
                     return new MenuLayout.Choice(MenuLayout.Action.DIFFICULTY,null,d);
                 if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.RT_START,null);
-                if(MenuLayout.STARTER.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.STARTER,null);
+                if(challenge==null&&MenuLayout.STARTER.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.STARTER,null);
             }else if(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE){
                 if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.RT_CONTINUE,null);
             }else{
@@ -410,9 +451,9 @@ final class MenuScreen extends ScreenAdapter {
         return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
     }
     private void routeShapes(){
-        RouteRun run=game.route().run();
+        RouteRun run=routeRun();
         button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
-        if(game.route().blocked())return;
+        if(routeBlocked())return;
         for(int i=0;i<RouteRun.STAGES;i++){
             float x=65+i*198;
             panel(x,452,182,82,DARK_GLASS);
@@ -426,9 +467,11 @@ final class MenuScreen extends ScreenAdapter {
         }else{
             panel(65,180,970,252,DARK_GLASS);
             button(MenuLayout.EV_PRIMARY,UiSurface.Role.PRIMARY);
-            if(run==null||run.finished()){
+            if(run!=null&&(!run.finished()||challenge!=null))button(MenuLayout.CH_RUN_COPY,UiSurface.Role.SECONDARY);
+            if(challenge==null&&(run==null||run.finished())){
                 for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
                 button(MenuLayout.STARTER,UiSurface.Role.SECONDARY);
+                if(run!=null)button(MenuLayout.CH_TERMINAL_COPY,UiSurface.Role.SECONDARY);
             }
         }
     }
@@ -436,16 +479,16 @@ final class MenuScreen extends ScreenAdapter {
         case CROSSING->"Crossing";case FLANKS->"Twin fronts";case SIEGE->"Shell siege";
     });}
     private void routeText(){
-        RouteRun run=game.route().run();
-        heading(t("Evolving expeditions"),65,665,UiTypography.TITLE,490,WHITE);
-        centerFit(t("Expeditions"),MenuLayout.BACK.centerX(),72,25,188,WHITE);
-        if(game.route().blocked()){fit(t(game.route().warning()),65,540,28,970,CORAL);return;}
-        if(run==null||run.finished()){
+        RouteRun run=routeRun();
+        heading(t(challenge==null?"Evolving expeditions":"Challenge run"),65,665,UiTypography.TITLE,490,WHITE);
+        centerFit(t(challenge==null?"Expeditions":"Challenges"),MenuLayout.BACK.centerX(),72,25,188,WHITE);
+        if(routeBlocked()){fit(t(routeWarning()),65,540,28,970,CORAL);return;}
+        if(challenge==null&&(run==null||run.finished())){
             for(Difficulty d:DIFFICULTIES){
                 HudLayout.Area a=MenuLayout.difficulty(d,1100);
                 centerFit(ui().difficulty(d),a.centerX(),a.centerY()-(game.settings().difficulty()==d?8:0),22,a.width()-16,game.settings().difficulty()==d?INK:WHITE);
             }
-        }else fit(ui().difficulty(run.difficulty()),765,650,29,270,MUTED);
+        }else fit(ui().difficulty(challenge!=null?challenge.difficulty():run.difficulty()),765,650,29,270,MUTED);
         String subtitle=run==null?t("Five battles. Choose your path."):run.finished()
             ?t(run.phase()==RouteRun.Phase.COMPLETE?"Expedition complete":"Run ended")+"  "+run.wins()+"/5"
             :switch(run.phase()){
@@ -530,8 +573,15 @@ final class MenuScreen extends ScreenAdapter {
                     ?BiomePresentation.instruction(run.objective(),ui()):t("Leaving a battle restarts that battle."),85,263,23,930,MUTED);
                 if(run.objective().apex()||run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY)
                     fit(t("Leaving a battle restarts that battle."),85,223,20,930,MUTED);
-            }else fit(t("Two active mutations maximum."),85,294,24,930,MINT);
-            if(run==null||run.finished()){
+            }else if(challenge!=null){
+                ChallengeAttempt a=game.challenges().get(challenge);
+                fit(t("Personal best")+": "+challengeBest(challenge,a)+"  /  "+t("Attempts")+" "+a.attempts(),85,294,24,930,MINT);
+            }else{
+                fit(t("Two active mutations maximum."),85,294,24,930,MINT);
+                centerFit(t("Copy challenge code"),MenuLayout.CH_TERMINAL_COPY.centerX(),MenuLayout.CH_TERMINAL_COPY.centerY(),25,305,WHITE);
+            }
+            if(run!=null&&(!run.finished()||challenge!=null))centerFit(t("Copy challenge code"),MenuLayout.CH_RUN_COPY.centerX(),72,25,330,WHITE);
+            if(challenge==null&&(run==null||run.finished())){
                 centerFit(t("Starting colony"),MenuLayout.STARTER.centerX(),87,23,342,MUTED);
                 action(starterName(starter),MenuLayout.STARTER.centerX(),58,27,342,WHITE);
             }
@@ -542,7 +592,8 @@ final class MenuScreen extends ScreenAdapter {
             fit(t("Choosing replaces")+": "+MutationPresentation.name(run.replacement(),ui()),65,129,22,970,GOLD);
         else if(run!=null&&run.phase()==RouteRun.Phase.EVENT&&!run.mutations().isEmpty())
             fit(t("Oldest mutation")+": "+MutationPresentation.name(run.mutations().get(0),ui()),65,129,22,970,GOLD);
-        if(!game.route().warning().isEmpty())centerFit(t(game.route().warning()),550,12,20,950,CORAL);
+        if(!routeWarning().isEmpty())centerFit(t(routeWarning()),550,12,20,950,CORAL);
+        else if(!toolsStatus.isEmpty())centerFit(t(toolsStatus),550,12,19,950,toolsError?CORAL:MINT);
     }
     private String achievementName(Achievement a){return t(switch(a){
         case FIRST_WIN->"First conquest";case TRAIL->"Living network";case RELAY->"Relay guardian";
@@ -681,6 +732,200 @@ final class MenuScreen extends ScreenAdapter {
             if(open)action(t(selected?"Selected":"Choose"),r.centerX(),r.y()+45,26,w,foreground);
         }
         centerFit(t("Route"),MenuLayout.BACK.centerX(),72,28,188,WHITE);
+    }
+    private LocalDate challengeToday(){return ChallengeSpec.today(Clock.systemUTC());}
+    private void openChallengeHub(){
+        page=MenuLayout.Page.CHALLENGES;challenge=null;
+        if(selectedChallenge==null)selectedChallenge=ChallengeSpec.daily(challengeToday());
+        challengeHistory=false;toolsStatus="";game.challenges().clearWarning();
+    }
+    private void backPage(){
+        if(challenge!=null&&(page==MenuLayout.Page.ROUTE||page==MenuLayout.Page.EVOLUTION)){
+            selectedChallenge=challenge;openChallengeHub();return;
+        }
+        page=page==MenuLayout.Page.STARTER?MenuLayout.Page.ROUTE:
+            (page==MenuLayout.Page.EVOLUTION||page==MenuLayout.Page.ROUTE)?MenuLayout.Page.EXPEDITIONS:
+            page==MenuLayout.Page.TOOLS?MenuLayout.Page.SETTINGS:MenuLayout.Page.HOME;
+        toolsStatus="";
+    }
+    private void selectCalendar(boolean weekly){
+        selectedChallenge=weekly?ChallengeSpec.weekly(challengeToday()):ChallengeSpec.daily(challengeToday());
+        challengeHistory=false;toolsStatus="";game.challenges().clearWarning();
+    }
+    private boolean canMoveChallenge(int direction){
+        if(challengeHistory){
+            int n=game.challenges().recent().size();
+            return direction<0?challengeHistoryPage>0:(challengeHistoryPage+1)*4<n;
+        }
+        if(selectedChallenge==null||!selectedChallenge.calendar())return false;
+        LocalDate date=selectedChallenge.date();
+        if(direction<0)return selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY?
+            date.isAfter(ChallengeSpec.weekly(ChallengeSpec.MIN_DATE).date()):date.isAfter(ChallengeSpec.MIN_DATE);
+        LocalDate today=challengeToday();
+        return date.isBefore(selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY?ChallengeSpec.weekly(today).date():today);
+    }
+    private void moveChallenge(int direction){
+        if(!canMoveChallenge(direction))return;
+        if(challengeHistory){challengeHistoryPage+=direction;return;}
+        boolean weekly=selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY;
+        LocalDate date=selectedChallenge.date().plusDays(direction*(weekly?7:1));
+        if(date.isBefore(ChallengeSpec.MIN_DATE))date=ChallengeSpec.MIN_DATE;
+        selectedChallenge=weekly?ChallengeSpec.weekly(date):ChallengeSpec.daily(date);
+        toolsStatus="";game.challenges().clearWarning();
+    }
+    private void enterChallengeDate(){
+        if(dateDialog||selectedChallenge==null||!selectedChallenge.calendar())return;
+        boolean weekly=selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY;
+        dateDialog=true;
+        try{
+            Gdx.input.getTextInput(new Input.TextInputListener(){
+                public void input(String value){Gdx.app.postRunnable(()->{
+                    dateDialog=false;
+                    if(game.getScreen()!=MenuScreen.this||page!=MenuLayout.Page.CHALLENGES)return;
+                    try{
+                        LocalDate date=LocalDate.parse(value.trim());
+                        if(date.isAfter(challengeToday()))throw new IllegalArgumentException();
+                        selectedChallenge=weekly?ChallengeSpec.weekly(date):ChallengeSpec.daily(date);
+                        challengeHistory=false;toolsStatus="";game.challenges().clearWarning();
+                    }catch(RuntimeException e){toolsError=true;toolsStatus="Enter a valid past or current date (YYYY-MM-DD).";}
+                });}
+                public void canceled(){Gdx.app.postRunnable(()->dateDialog=false);}
+            },t("Choose date (UTC)"),selectedChallenge.date().toString(),"YYYY-MM-DD");
+        }catch(RuntimeException e){dateDialog=false;toolsError=true;toolsStatus="Date input unavailable. Use the arrows.";}
+    }
+    private void copyChallenge(ChallengeSpec spec){
+        if(spec==null)return;
+        try{Gdx.app.getClipboard().setContents(spec.code());toolsError=false;toolsStatus="Challenge code copied.";}
+        catch(RuntimeException e){toolsError=true;toolsStatus="Clipboard unavailable.";}
+    }
+    private void pasteChallenge(){
+        String code;
+        try{code=Gdx.app.getClipboard().getContents();}
+        catch(RuntimeException e){toolsError=true;toolsStatus="Clipboard unavailable.";return;}
+        try{
+            selectedChallenge=ChallengeSpec.decode(code);challengeHistory=false;
+            game.challenges().clearWarning();toolsError=false;toolsStatus="Challenge loaded. Start when ready.";
+        }catch(RuntimeException e){toolsError=true;toolsStatus="Invalid or unsupported challenge code.";}
+    }
+    private void playChallenge(){
+        if(selectedChallenge==null||challengeHistory||game.challenges().blocked(selectedChallenge))return;
+        ChallengeAttempt a=game.challenges().get(selectedChallenge);
+        if(a==null&&!game.startChallenge(selectedChallenge)){toolsError=true;toolsStatus=game.challenges().warning();return;}
+        challenge=selectedChallenge;
+        page=challenge.shortRun()?MenuLayout.Page.EVOLUTION:MenuLayout.Page.ROUTE;
+        toolsStatus="";
+    }
+    private void selectHistory(int row){
+        List<ChallengeSpec> history=game.challenges().recent();int i=challengeHistoryPage*4+row;
+        if(i<history.size()){selectedChallenge=history.get(i);challengeHistory=false;toolsStatus="";game.challenges().clearWarning();}
+    }
+    private List<HudLayout.Area> challengeAreas(){
+        List<HudLayout.Area> a=new ArrayList<>();
+        for(int i=0;i<3;i++)a.add(MenuLayout.challengeTab(i));
+        a.add(MenuLayout.BACK);a.add(MenuLayout.CH_PASTE);
+        if(canMoveChallenge(-1))a.add(MenuLayout.CH_PREV);
+        if(canMoveChallenge(1))a.add(MenuLayout.CH_NEXT);
+        if(challengeHistory){
+            for(int i=0;i<4&&challengeHistoryPage*4+i<game.challenges().recent().size();i++)a.add(MenuLayout.challengeRow(i));
+        }else if(selectedChallenge!=null){
+            if(selectedChallenge.calendar()){a.add(MenuLayout.CH_DATE);a.add(MenuLayout.CH_TODAY);}
+            a.add(MenuLayout.CH_COPY);
+            if(!game.challenges().blocked(selectedChallenge))a.add(MenuLayout.CH_PLAY);
+        }
+        return a;
+    }
+    private MenuLayout.Choice challengePick(float x,float y){
+        for(int i=0;i<3;i++)if(MenuLayout.challengeTab(i).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.values()[MenuLayout.Action.CH_DAILY.ordinal()+i],null);
+        if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
+        if(MenuLayout.CH_PASTE.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_PASTE,null);
+        if(canMoveChallenge(-1)&&MenuLayout.CH_PREV.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_PREV,null);
+        if(canMoveChallenge(1)&&MenuLayout.CH_NEXT.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_NEXT,null);
+        if(challengeHistory){
+            for(int i=0;i<4&&challengeHistoryPage*4+i<game.challenges().recent().size();i++)
+                if(MenuLayout.challengeRow(i).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.values()[MenuLayout.Action.CH_ROW_0.ordinal()+i],null);
+        }else if(selectedChallenge!=null){
+            if(selectedChallenge.calendar()){
+                if(MenuLayout.CH_DATE.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_DATE,null);
+                if(MenuLayout.CH_TODAY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_TODAY,null);
+            }
+            if(MenuLayout.CH_COPY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_COPY,null);
+            if(!game.challenges().blocked(selectedChallenge)&&MenuLayout.CH_PLAY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CH_PLAY,null);
+        }
+        return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
+    }
+    private int challengeTab(){
+        return challengeHistory?2:selectedChallenge.kind()==ChallengeSpec.Kind.DAILY?0:selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY?1:-1;
+    }
+    private void challengeShapes(){
+        for(int i=0;i<3;i++)button(MenuLayout.challengeTab(i),challengeTab()==i?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY);
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);button(MenuLayout.CH_PASTE,UiSurface.Role.SECONDARY);
+        if(challengeHistory||selectedChallenge.calendar()){
+            button(MenuLayout.CH_PREV,canMoveChallenge(-1)?UiSurface.Role.SECONDARY:UiSurface.Role.DISABLED);
+            button(MenuLayout.CH_NEXT,canMoveChallenge(1)?UiSurface.Role.SECONDARY:UiSurface.Role.DISABLED);
+        }
+        if(challengeHistory){
+            for(int i=0;i<4&&challengeHistoryPage*4+i<game.challenges().recent().size();i++)button(MenuLayout.challengeRow(i),UiSurface.Role.SECONDARY);
+        }else{
+            if(selectedChallenge.calendar()){button(MenuLayout.CH_DATE,UiSurface.Role.SECONDARY);button(MenuLayout.CH_TODAY,UiSurface.Role.SECONDARY);}
+            else panel(65,434,970,70,DARK_GLASS);
+            panel(65,145,548,263,DARK_GLASS);panel(625,145,410,263,DARK_GLASS);
+            button(MenuLayout.CH_COPY,UiSurface.Role.SECONDARY);
+            button(MenuLayout.CH_PLAY,game.challenges().blocked(selectedChallenge)?UiSurface.Role.DISABLED:UiSurface.Role.PRIMARY);
+        }
+    }
+    private String challengeName(ChallengeSpec spec){
+        return t(switch(spec.kind()){case DAILY->"Daily";case WEEKLY->"Weekly";case ROUTE,SHORT->"Shared challenge";});
+    }
+    private String challengeDate(ChallengeSpec spec){
+        return spec.kind()==ChallengeSpec.Kind.WEEKLY?spec.date()+" — "+spec.date().plusDays(6):spec.date().toString();
+    }
+    private String challengeBest(ChallengeSpec spec,ChallengeAttempt a){
+        return a==null||a.bestWins()==0?"0/"+spec.stages():a.bestWins()+"/"+spec.stages()+"  /  "+preciseTime(a.bestTicks());
+    }
+    private void challengeText(){
+        heading(t("Challenges"),65,665,UiTypography.TITLE,610,WHITE);
+        fit(t("Offline · UTC"),790,655,23,245,MUTED);
+        String[] tabs={"Daily","Weekly","History"};
+        for(int i=0;i<3;i++){HudLayout.Area a=MenuLayout.challengeTab(i);action(t(tabs[i]),a.centerX(),a.centerY(),28,a.width()-20,challengeTab()==i?INK:WHITE);}
+        centerFit(t("Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
+        centerFit(t("Paste code"),MenuLayout.CH_PASTE.centerX(),72,24,165,WHITE);
+        if(challengeHistory||selectedChallenge.calendar()){
+            centerFit(t("Previous"),MenuLayout.CH_PREV.centerX(),469,20,78,canMoveChallenge(-1)?WHITE:MUTED);
+            centerFit(t("Next"),MenuLayout.CH_NEXT.centerX(),469,20,78,canMoveChallenge(1)?WHITE:MUTED);
+        }
+        if(challengeHistory){
+            List<ChallengeSpec> history=game.challenges().recent();int pages=Math.max(1,(history.size()+3)/4);
+            centerFit(t("Played challenges")+"  "+(challengeHistoryPage+1)+"/"+pages,MenuLayout.CH_DATE.centerX(),469,24,420,WHITE);
+            if(history.isEmpty())fit(t("No attempts yet. Play any date to start your history."),65,388,27,970,MUTED);
+            for(int i=0;i<4&&challengeHistoryPage*4+i<history.size();i++){
+                ChallengeSpec spec=history.get(challengeHistoryPage*4+i);
+                ChallengeAttempt a=game.challenges().get(spec);HudLayout.Area r=MenuLayout.challengeRow(i);
+                fit(challengeName(spec)+"  "+(spec.calendar()?challengeDate(spec):spec.code()),r.x()+18,r.y()+57,24,600,WHITE);
+                fit(a==null?t("Save unavailable for transfer."):t(a.finished()?"Finished":"In progress")+"  /  "+t("Attempts")+" "+a.attempts(),r.x()+18,r.y()+27,19,600,MUTED);
+                centerFit(challengeBest(spec,a),r.x()+r.width()-162,r.centerY(),23,292,MINT);
+            }
+        }else{
+            ChallengeSpec spec=selectedChallenge;ChallengeAttempt a=game.challenges().get(spec);
+            if(spec.calendar()){
+                centerFit(challengeDate(spec),MenuLayout.CH_DATE.centerX(),481,26,420,WHITE);
+                centerFit(t("Choose date"),MenuLayout.CH_DATE.centerX(),452,18,420,MUTED);
+                centerFit(t("Current period"),MenuLayout.CH_TODAY.centerX(),469,25,280,WHITE);
+            }else centerFit(spec.code(),550,469,29,930,MINT);
+            heading(challengeName(spec)+"  /  "+spec.stages()+" "+t("Battles"),85,386,31,510,WHITE);
+            fit(ui().difficulty(spec.difficulty())+"  /  "+starterName(spec.starter()),85,338,25,510,MINT);
+            fit(t(spec.shortRun()?"Three battles. Two choices. One colony.":"Five battles. Choose your path."),85,294,23,510,WHITE);
+            fit(t("Generator")+" "+spec.generator()+"  /  "+spec.code(),85,251,20,510,MUTED);
+            fit(t("Same code, same rules. No expiry."),85,204,23,510,MUTED);
+            heading(t("Personal best"),645,386,29,370,WHITE);
+            heading(challengeBest(spec,a),645,333,36,370,GOLD);
+            fit(t("Attempts")+": "+(a==null?0:a.attempts()),645,274,25,370,MUTED);
+            fit(a==null?t("Not started"):t(a.finished()?"Finished":"In progress")+"  "+a.wins()+"/"+spec.stages(),645,225,24,370,MINT);
+            centerFit(t("Copy code"),MenuLayout.CH_COPY.centerX(),72,25,165,WHITE);
+            centerFit(t(a==null?"Start challenge":a.finished()?"View result":"Continue run"),MenuLayout.CH_PLAY.centerX(),72,29,350,game.challenges().blocked(spec)?MUTED:INK);
+            if(game.challenges().blocked(spec))centerFit(t("Challenge save unavailable; original preserved."),550,129,21,950,CORAL);
+        }
+        if(!toolsStatus.isEmpty())centerFit(t(toolsStatus),550,12,20,950,toolsError?CORAL:MINT);
+        else if(!challengeHistory&&!game.challenges().warning().isEmpty())centerFit(t(game.challenges().warning()),550,12,19,950,CORAL);
     }
     private void copyMastery(){
         try{String code=game.mastery().exportCode();if(code==null){toolsError=true;toolsStatus="Save unavailable for transfer.";return;}
@@ -894,28 +1139,41 @@ final class MenuScreen extends ScreenAdapter {
         switch(choice.action()) {
             case CONTINUE,LEVEL -> game.openBattle(choice.level());
             case SKIRMISH -> game.openBattle(null);
+            case CHALLENGES -> {openChallengeHub();}
+            case CH_DAILY -> selectCalendar(false);
+            case CH_WEEKLY -> selectCalendar(true);
+            case CH_HISTORY -> {challengeHistory=true;challengeHistoryPage=0;toolsStatus="";}
+            case CH_PREV -> moveChallenge(-1);
+            case CH_NEXT -> moveChallenge(1);
+            case CH_DATE -> enterChallengeDate();
+            case CH_TODAY -> selectCalendar(selectedChallenge.kind()==ChallengeSpec.Kind.WEEKLY);
+            case CH_COPY -> copyChallenge(selectedChallenge);
+            case CH_PASTE -> pasteChallenge();
+            case CH_PLAY -> playChallenge();
+            case CH_ROW_0,CH_ROW_1,CH_ROW_2,CH_ROW_3 -> selectHistory(choice.action().ordinal()-MenuLayout.Action.CH_ROW_0.ordinal());
+            case CH_RUN_COPY -> copyChallenge(challenge!=null?challenge:page==MenuLayout.Page.ROUTE?ChallengeSpec.from(routeRun()):ChallengeSpec.from(evolutionRun()));
             case EXPEDITIONS -> {selectSector(campaign.progress().expeditions().frontier());page=MenuLayout.Page.EXPEDITIONS;}
             case EXP_PLAY -> game.openExpedition(expedition);
-            case EVOLUTION -> page=MenuLayout.Page.EVOLUTION;
-            case ROUTE -> {page=MenuLayout.Page.ROUTE;starter=Starter.BALANCED;}
+            case EVOLUTION -> {page=MenuLayout.Page.EVOLUTION;toolsStatus="";}
+            case ROUTE -> {page=MenuLayout.Page.ROUTE;starter=Starter.BALANCED;toolsStatus="";}
             case MASTERY -> {game.refreshMastery();page=MenuLayout.Page.MASTERY;masteryTab=0;toolsStatus="";}
             case MASTER_ACH,MASTER_MUT,MASTER_BIO,MASTER_REC -> {masteryTab=choice.action().ordinal()-MenuLayout.Action.MASTER_ACH.ordinal();toolsStatus="";}
             case MASTER_COPY -> copyMastery();
             case MASTER_IMPORT -> importMastery();
             case STARTER -> page=MenuLayout.Page.STARTER;
             case STARTER_0,STARTER_1,STARTER_2 -> {Starter chosen=Starter.values()[choice.action().ordinal()-MenuLayout.Action.STARTER_0.ordinal()];if(game.mastery().profile().unlocked(chosen)){starter=chosen;page=MenuLayout.Page.ROUTE;}}
-            case RT_START -> game.startRoute(starter);
-            case RT_CONTINUE -> game.continueRoute();
-            case RT_BRANCH_0,RT_BRANCH_1 -> game.branchRoute(choice.action().ordinal()-MenuLayout.Action.RT_BRANCH_0.ordinal());
-            case RT_REWARD_0,RT_REWARD_1,RT_REWARD_2 -> game.chooseRoute(game.route().run().offers().get(choice.action().ordinal()-MenuLayout.Action.RT_REWARD_0.ordinal()));
-            case RT_SKIP -> game.chooseRoute(null);
-            case RT_KEEP -> game.eventRoute(RouteRun.Event.KEEP);
-            case RT_ADAPT -> game.eventRoute(RouteRun.Event.ADAPT);
-            case RT_REMOVE -> game.eventRoute(RouteRun.Event.REMOVE);
-            case EV_START -> game.startEvolution();
-            case EV_CONTINUE -> game.continueEvolution();
-            case EV_REWARD_0,EV_REWARD_1,EV_REWARD_2 -> game.chooseEvolution(game.evolution().run().offers().get(choice.action().ordinal()-MenuLayout.Action.EV_REWARD_0.ordinal()));
-            case EV_SKIP -> game.chooseEvolution(null);
+            case RT_START -> {if(challenge==null)game.startRoute(starter);else game.startChallenge(challenge);}
+            case RT_CONTINUE -> {if(challenge==null)game.continueRoute();else game.continueChallenge(challenge);}
+            case RT_BRANCH_0,RT_BRANCH_1 -> branchRoute(choice.action().ordinal()-MenuLayout.Action.RT_BRANCH_0.ordinal());
+            case RT_REWARD_0,RT_REWARD_1,RT_REWARD_2 -> chooseRoute(routeRun().offers().get(choice.action().ordinal()-MenuLayout.Action.RT_REWARD_0.ordinal()));
+            case RT_SKIP -> chooseRoute(null);
+            case RT_KEEP -> eventRoute(RouteRun.Event.KEEP);
+            case RT_ADAPT -> eventRoute(RouteRun.Event.ADAPT);
+            case RT_REMOVE -> eventRoute(RouteRun.Event.REMOVE);
+            case EV_START -> {if(challenge==null)game.startEvolution();else game.startChallenge(challenge);}
+            case EV_CONTINUE -> {if(challenge==null)game.continueEvolution();else game.continueChallenge(challenge);}
+            case EV_REWARD_0,EV_REWARD_1,EV_REWARD_2 -> chooseEvolution(evolutionRun().offers().get(choice.action().ordinal()-MenuLayout.Action.EV_REWARD_0.ordinal()));
+            case EV_SKIP -> chooseEvolution(null);
             case EXP_PREV -> selectSector(sector-1);
             case EXP_NEXT -> selectSector(sector+1);
             case LEVELS -> {page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());}
@@ -932,7 +1190,7 @@ final class MenuScreen extends ScreenAdapter {
             case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
             case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
             case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);
-            case BACK -> page=page==MenuLayout.Page.STARTER?MenuLayout.Page.ROUTE:(page==MenuLayout.Page.EVOLUTION||page==MenuLayout.Page.ROUTE)?MenuLayout.Page.EXPEDITIONS:page==MenuLayout.Page.TOOLS?MenuLayout.Page.SETTINGS:MenuLayout.Page.HOME;
+            case BACK -> backPage();
             case NONE -> {}
         }
     }
@@ -967,7 +1225,7 @@ final class MenuScreen extends ScreenAdapter {
             float width=viewport.getWorldWidth();
             switch(page){
                 case HOME -> {candidates.add(MenuLayout.CONTINUE);candidates.add(MenuLayout.LEVELS);
-                    candidates.add(MenuLayout.SKIRMISH);candidates.add(MenuLayout.SETTINGS);candidates.add(MenuLayout.EXPEDITIONS);candidates.add(MenuLayout.MASTERY);}
+                    candidates.add(MenuLayout.SKIRMISH);candidates.add(MenuLayout.SETTINGS);candidates.add(MenuLayout.EXPEDITIONS);candidates.add(MenuLayout.MASTERY);candidates.add(MenuLayout.CHALLENGES);}
                 case LEVELS -> {
                     for(Difficulty d:DIFFICULTIES)candidates.add(MenuLayout.difficulty(d,width));
                     for(CampaignLevel l:CampaignLevel.values())if(MenuLayout.pageOf(l)==levelPage&&campaign.progress().unlocked(l))
@@ -992,6 +1250,7 @@ final class MenuScreen extends ScreenAdapter {
                 case ROUTE -> candidates.addAll(routeAreas());
                 case MASTERY -> candidates.addAll(masteryAreas());
                 case STARTER -> candidates.addAll(starterAreas());
+                case CHALLENGES -> candidates.addAll(challengeAreas());
             }
             return candidates;
         }
@@ -1039,11 +1298,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             if(keycode==Input.Keys.BACK||keycode==Input.Keys.ESCAPE){
                 focus=null;
-                if(page==MenuLayout.Page.STARTER)page=MenuLayout.Page.ROUTE;
-                else if(page==MenuLayout.Page.EVOLUTION||page==MenuLayout.Page.ROUTE)page=MenuLayout.Page.EXPEDITIONS;
-                else if(page==MenuLayout.Page.TOOLS)page=MenuLayout.Page.SETTINGS;
-                else if(page!=MenuLayout.Page.HOME)page=MenuLayout.Page.HOME;
-                else Gdx.app.exit();
+                if(page!=MenuLayout.Page.HOME)backPage();else Gdx.app.exit();
                 return true;
             }
             if(keycode==Input.Keys.ENTER&&page==MenuLayout.Page.HOME){game.openBattle(campaign.progress().continueLevel());return true;}

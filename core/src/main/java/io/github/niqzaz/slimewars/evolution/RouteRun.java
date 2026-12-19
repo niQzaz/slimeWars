@@ -47,6 +47,13 @@ public final class RouteRun implements RunBattle {
     public static RouteRun startApex(long seed,Difficulty difficulty,Starter starter){
         return new RouteRun(APEX_GENERATOR,seed,difficulty,List.of("S:"+Objects.requireNonNull(starter).id));
     }
+    /** Shared-code replay of the original generator, never re-rolls legacy routes. */
+    public static RouteRun startVersioned(int generator,long seed,Difficulty difficulty,Starter starter){
+        Objects.requireNonNull(starter);
+        if(generator<SPECIALIZATION_GENERATOR&&starter!=Starter.BALANCED)
+            throw new IllegalArgumentException("Legacy route requires balanced starter");
+        return new RouteRun(generator,seed,difficulty,generator>=SPECIALIZATION_GENERATOR?List.of("S:"+starter.id):List.of());
+    }
     public boolean hasApex(){return generator==APEX_GENERATOR;}
     public ExpeditionObjective finale(){return !hasApex()?ExpeditionObjective.CONQUEST:
         (seed&1)==0?ExpeditionObjective.APEX_SYMBIONT:ExpeditionObjective.APEX_PULSAR;}
