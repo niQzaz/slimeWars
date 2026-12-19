@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 /** Versioned, immutable five-battle route. All saved decisions are replayed and validated. */
 public final class RouteRun implements RunBattle {
-    public static final int GENERATOR=2, SPECIALIZATION_GENERATOR=3, STAGES=5;
+    public static final int GENERATOR=2, SPECIALIZATION_GENERATOR=3, APEX_GENERATOR=4, STAGES=5;
     public enum Phase { READY, BATTLE, REWARD, ROUTE, EVENT, COMPLETE, FAILED }
     public enum Event { KEEP, ADAPT, REMOVE }
     public record Node(Expedition expedition,boolean elite) {}
@@ -24,16 +24,16 @@ public final class RouteRun implements RunBattle {
     private final Phase phase;
     private final int wins;
     private RouteRun(int generator,long seed,Difficulty difficulty,List<String> history){
-        if(generator!=1&&generator!=GENERATOR&&generator!=SPECIALIZATION_GENERATOR)throw new IllegalArgumentException("Unknown route generator");
+        if(generator!=1&&generator!=GENERATOR&&generator!=SPECIALIZATION_GENERATOR&&generator!=APEX_GENERATOR)throw new IllegalArgumentException("Unknown route generator");
         this.generator=generator;this.seed=seed;this.difficulty=Objects.requireNonNull(difficulty);this.history=List.copyOf(history);
         State s=new State(generator,seed);
-        if(generator==SPECIALIZATION_GENERATOR){
+        if(generator>=SPECIALIZATION_GENERATOR){
             if(history.isEmpty()||!history.get(0).startsWith("S:"))throw new IllegalArgumentException("Missing starter");
             starter=Starter.byId(history.get(0).substring(2));
-            if(starter==Starter.BALANCED)throw new IllegalArgumentException("Invalid specialized route");
-            s.add(starter.mutation);
+            if(starter==Starter.BALANCED&&generator==SPECIALIZATION_GENERATOR)throw new IllegalArgumentException("Invalid specialized route");
+            if(starter.mutation!=null)s.add(starter.mutation);
         }else starter=Starter.BALANCED;
-        for(int i=generator==SPECIALIZATION_GENERATOR?1:0;i<history.size();i++)s.apply(history.get(i));
+        for(int i=generator>=SPECIALIZATION_GENERATOR?1:0;i<history.size();i++)s.apply(history.get(i));
         nodes=List.copyOf(s.nodes);mutations=List.copyOf(s.mutations);discovered=List.copyOf(s.discovered);phase=s.phase;wins=s.wins;
     }
     public static RouteRun start(long seed,Difficulty difficulty){
@@ -43,6 +43,13 @@ public final class RouteRun implements RunBattle {
         Objects.requireNonNull(starter);
         return starter==Starter.BALANCED?start(seed,difficulty):new RouteRun(SPECIALIZATION_GENERATOR,seed,difficulty,List.of("S:"+starter.id));
     }
+    /** New routes only. Old factory methods remain deterministic for legacy replays. */
+    public static RouteRun startApex(long seed,Difficulty difficulty,Starter starter){
+        return new RouteRun(APEX_GENERATOR,seed,difficulty,List.of("S:"+Objects.requireNonNull(starter).id));
+    }
+    public boolean hasApex(){return generator==APEX_GENERATOR;}
+    public ExpeditionObjective finale(){return !hasApex()?ExpeditionObjective.CONQUEST:
+        (seed&1)==0?ExpeditionObjective.APEX_SYMBIONT:ExpeditionObjective.APEX_PULSAR;}
     public Starter starter(){return starter;}
     public int generator(){return generator;}
     public long seed(){return seed;}
@@ -59,7 +66,7 @@ public final class RouteRun implements RunBattle {
     public Expedition expedition(){return node().expedition();}
     public BiomeRule biome(Node n){return generator==1?BiomeRule.NONE:BiomeRule.forSectorIndex(n.expedition().biomeIndex());}
     public ExpeditionObjective objective(int stage,Node n){
-        return generator>=2&&stage==2?ExpeditionObjective.DUAL_RELAY:ExpeditionObjective.legacy(n.expedition());
+        return hasApex()&&stage==STAGES-1?finale():generator>=2&&stage==2?ExpeditionObjective.DUAL_RELAY:ExpeditionObjective.legacy(n.expedition());
     }
     public BiomeRule biome(){return biome(node());}
     public ExpeditionObjective objective(){return objective(stage(),node());}

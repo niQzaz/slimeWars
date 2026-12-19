@@ -96,7 +96,7 @@ public final class SlimeWarsGame extends Game {
     void startRoute(Starter starter){
         if(transitionPending)return;
         RouteRun run=route.run();
-        if((run==null||run.finished())&&mastery.profile().unlocked(starter)&&route.save(RouteRun.start(new java.util.Random().nextLong(),settings.difficulty(),starter)))refreshMastery();
+        if((run==null||run.finished())&&mastery.profile().unlocked(starter)&&route.save(RouteRun.startApex(new java.util.Random().nextLong(),settings.difficulty(),starter)))refreshMastery();
     }
     void continueRoute(){
         if(transitionPending)return;

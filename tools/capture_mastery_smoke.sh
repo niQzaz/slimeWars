@@ -57,7 +57,7 @@ for size in '800 450' '1600 686'; do
 done
 xdotool windowsize "$window" 1100 700; sleep .5
 click 550 370; capture chosen-starter; click 846 628
-grep -q '^1|3|.*|S:network|READY|0|' "$profile/.slimewars/route-v1"
+grep -q '^1|4|.*|S:network|READY|0|' "$profile/.slimewars/route-v1"
 capture specialized-ready; click 846 628; capture specialized-battle; click 1020 53; capture specialized-paused
 stop; launch; enter_route; capture specialized-resume; grep -q '|S:network,B|BATTLE|' "$profile/.slimewars/route-v1"
 stop

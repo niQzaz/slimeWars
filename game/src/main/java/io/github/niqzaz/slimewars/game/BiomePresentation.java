@@ -27,13 +27,15 @@ final class BiomePresentation {
         return rule==BiomeRule.CRYSTAL?ui.t("Crystals")+": "+effect(rule,ui):preview(sector,rule,ui);
     }
     static String objective(ExpeditionObjective o,UiText ui){
-        return ui.t(switch(o){case CONQUEST->"Total conquest";case RELAY_HOLD->"Hold the relay";case DUAL_RELAY->"Capture both relays";});
+        return ui.t(switch(o){case CONQUEST->"Total conquest";case RELAY_HOLD->"Hold the relay";case DUAL_RELAY->"Capture both relays";case APEX_SYMBIONT->"Symbiont";case APEX_PULSAR->"Pulsar";});
     }
     static String instruction(ExpeditionObjective o,UiText ui){
         return ui.t(switch(o){
             case CONQUEST->"Eliminate all enemy bases and armies.";
             case RELAY_HOLD->"Hold the golden relay for 20 seconds.";
             case DUAL_RELAY->"Capture both marked relays before your rival.";
+            case APEX_SYMBIONT->"Hold both feeders, then capture the core.";
+            case APEX_PULSAR->"Own a feeder and a linked tier II trail; capture the core.";
         });
     }
     private BiomePresentation(){}

@@ -56,6 +56,8 @@ public final class BattleSession {
         this.opponent = opponent;
         this.goal=expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
         this.world = Objects.requireNonNull(world, "world");
+        if(objective.apex()!=(world.apex()!=null)||(objective.apex()&&world.apex().kind()!=objective.apexKind()))
+            throw new IllegalArgumentException("Apex objective and world must agree");
         this.simulation = new GameSimulation(world);
         this.state = MatchState.evaluate(world);
     }

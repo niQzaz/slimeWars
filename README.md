@@ -30,6 +30,14 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Apex Colonies (0.19.0-dev)
+New long routes end with Symbiont or Pulsar. Break the shield by taking
+feeding relays or building an earned tier II trail linked to a captured
+feeder, maintain the condition through a two-second warning, then capture
+the core. New arena, visible phase and fair counterplay; old route versions
+and fixed sectors unchanged. See [design](docs/apex-colonies-design.md)
+and [QA](docs/apex-colonies-qa.md).
+
 ## Colony Mastery (0.18.0-dev)
 Home → Colony profile: six tactical achievements, collections of discovered
 mutations and eight biomes, best run progress and fastest battle per difficulty.

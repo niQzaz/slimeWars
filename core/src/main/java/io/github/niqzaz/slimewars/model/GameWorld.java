@@ -18,6 +18,7 @@ public final class GameWorld {
     private final BiomeRule biome;
     private long nextArmyId = 1;
     private long tick;
+    private ApexColony apex;
 
     public GameWorld() { this(true); }
 
@@ -34,6 +35,16 @@ public final class GameWorld {
         this.biome=livingTrailsEnabled?Objects.requireNonNull(biome):BiomeRule.NONE;
     }
 
+    public ApexColony apex(){return apex;}
+    /** Must be configured before the first tick; only the new finale uses it. */
+    public void configureApex(ApexColony.Kind kind){
+        if(!livingTrailsEnabled||tick!=0||apex!=null||!armies.isEmpty()
+            ||getBase(ApexColony.CORE)==null||getBase(ApexColony.CORE).getOwner()!=Faction.ENEMY
+            ||getBase(ApexColony.FEEDER_A)==null||getBase(ApexColony.FEEDER_B)==null)
+            throw new IllegalStateException("Invalid Apex arena");
+        apex=new ApexColony(kind);
+        getBase(ApexColony.CORE).setShielded(true);
+    }
     public EvolutionRules evolution(){return evolution;}
     public BiomeRule biome(){return biome;}
     public int extraTrailTicks(Base source){return source.getRole().trailExtensionTicks()+evolution.trailTicks(source.getOwner())+biome.trailTicks();}
@@ -83,6 +94,12 @@ public final class GameWorld {
         return false;
     }
 
+    boolean hasTrailAtLevelIncident(Faction faction,int minimum,int a,int b){
+        for(LivingTrail trail:trails.values())
+            if(trail.owner()==faction&&trail.level()>=minimum&&active(trail)
+                &&(trail.sourceBaseId()==a||trail.sourceBaseId()==b||trail.targetBaseId()==a||trail.targetBaseId()==b))return true;
+        return false;
+    }
     /** Weighted incident connections; an important junction is worth defending or disrupting. */
     public int networkImportance(int baseId) {
         int value = 0;
@@ -185,6 +202,7 @@ public final class GameWorld {
     public void finishTick() {
         tick = Math.incrementExact(tick);
         if (!trails.isEmpty()) trails.values().removeIf(trail -> !active(trail));
+        if(apex!=null)apex.update(this);
     }
 
     public void removeArmy(long id) {

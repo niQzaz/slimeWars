@@ -27,6 +27,7 @@ final class ExpeditionGoal {
         if(holder!=Faction.NEUTRAL&&held<Expedition.HOLD_TICKS)held++;
     }
     MatchState state(GameWorld world){
+        if(objective.apex()&&world.apex().phase()==ApexColony.Phase.DEFEATED)return MatchState.VICTORY;
         MatchState elimination=MatchState.evaluate(world);
         if(elimination!=MatchState.RUNNING)return elimination;
         if(objective==ExpeditionObjective.DUAL_RELAY){

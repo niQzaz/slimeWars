@@ -57,6 +57,20 @@ public record Expedition(int number) {
     private static void add(GameWorld world,int id,int x,int y,Faction owner,int n,BaseRole role){
         world.addBase(new Base(id,new Position(x,y),owner,n,Base.DEFAULT_PRODUCTION_RATE,role));
     }
+    /** New original, asymmetric boss arena. No fixed sector map is changed. */
+    private GameWorld apexWorld(EvolutionRules rules,BiomeRule biome,ExpeditionObjective objective){
+        GameWorld world=new GameWorld(true,rules,biome);
+        add(world,1,160,365,Faction.PLAYER,68,BaseRole.STANDARD);
+        add(world,3,235,515,Faction.PLAYER,48,BaseRole.NURSERY);
+        add(world,5,375,215,Faction.NEUTRAL,10,BaseRole.NURSERY);
+        add(world,6,460,495,Faction.NEUTRAL,14,BaseRole.FORTRESS);
+        add(world,7,650,215,Faction.ENEMY,20,BaseRole.RELAY);
+        add(world,8,650,505,Faction.ENEMY,22,BaseRole.RELAY);
+        add(world,2,935,525,Faction.ENEMY,25,BaseRole.STANDARD);
+        world.addBase(new Base(ApexColony.CORE,new Position(895,355),Faction.ENEMY,44,.65,BaseRole.STANDARD));
+        world.configureApex(objective.apexKind());
+        return world;
+    }
     public BattleSession newSession(Difficulty difficulty){return newSession(difficulty,EvolutionRules.NONE,0);}
     public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int evolutionStage){
         return newSession(difficulty,rules,evolutionStage,evolutionStage>0?3:0,false);
@@ -67,6 +81,11 @@ public record Expedition(int number) {
     }
     public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int stage,int total,boolean elite,BiomeRule biome,ExpeditionObjective objective){
         EnemyAi.Settings base=new EnemyAi.Settings(elite?50:80,elite?28:40,8,2,true).withStrategy();
+        if(objective.apex()){
+            if(stage!=5||total!=5||!layout().equals(Layout.SIEGE)||control())throw new IllegalArgumentException("Apex is a route finale");
+            EnemyAi ai=new EnemyAi(difficulty.tune(base),Set.of(ApexColony.FEEDER_A,ApexColony.FEEDER_B,ApexColony.CORE));
+            return new BattleSession(apexWorld(rules,biome,objective),ai,this,stage,total,objective);
+        }
         EnemyAi ai=new EnemyAi(difficulty.tune(base),Set.copyOf(objective.targets(this)));
         return new BattleSession(newWorld(rules,biome),ai,this,stage,total,objective);
     }

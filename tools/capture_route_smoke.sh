@@ -21,7 +21,7 @@ click(){ xdotool mousemove --window "$window" "$1" "$2" click 1; sleep .45; }
 capture(){ kill -0 "$pid"; import -window "$window" "visual-evidence/route-$1.png"; }
 enter(){ click 800 648; click 926 516; }
 check_phase(){ grep -q "|$1|" "$profile/.slimewars/route-v1"; }
-launch; enter; capture entry; click 665 83; click 846 628; check_phase READY; grep -q "^1|2|" "$profile/.slimewars/route-v1"; capture ready
+launch; enter; capture entry; click 665 83; click 846 628; check_phase READY; grep -q "^1|4|" "$profile/.slimewars/route-v1"; capture ready
 click 846 628; check_phase BATTLE; capture battle-1
 click 1020 53; capture paused
 stop; launch; enter; check_phase BATTLE; capture resume; click 846 628; capture resumed; stop

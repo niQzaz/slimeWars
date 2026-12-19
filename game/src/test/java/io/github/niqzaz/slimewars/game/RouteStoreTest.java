@@ -22,6 +22,13 @@ class RouteStoreTest {
         Files.writeString(dir.resolve("route-abandoned.tmp"),"partial");
         assertEquals(run,new RouteStore(file).run());assertArrayEquals(before,Files.readAllBytes(old));
     }
+    @Test void newApexCheckpointAndLocalization() throws Exception {
+        Path file=dir.resolve("route-v1");
+        var run=RouteRun.startApex(123,Difficulty.NORMAL,io.github.niqzaz.slimewars.mastery.Starter.BALANCED).begin();
+        assertTrue(new RouteStore(file).save(run));assertEquals(run,new RouteStore(file).run());
+        for(String key:new String[]{"Symbiont","Pulsar","Shield active","Shield opening","Core exposed","Trail II needed"})
+            assertNotEquals(key,UiText.RU.t(key));
+    }
     @Test void corruptFileIsPreserved() throws Exception {
         Path file=dir.resolve("route-v1");
         Files.writeString(file,"invalid");

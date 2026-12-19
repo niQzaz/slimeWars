@@ -12,6 +12,7 @@ public final class Base {
     private final double baseProductionRate;
     private final BaseRole role;
     private int armorCarry;
+    private boolean shielded;
     private EvolutionRules evolution=EvolutionRules.NONE;
     private BiomeRule biome=BiomeRule.NONE;
     private boolean playerCaptureRewarded;
@@ -52,16 +53,20 @@ public final class Base {
         copy.level=level;
         copy.productionProgress=productionProgress;
         copy.armorCarry=armorCarry;
+        copy.shielded=shielded;
         copy.ownershipRevision=ownershipRevision;
         return copy;
     }
 
     public BaseRole getRole(){return role;}
     public int getArmorCarry(){return armorCarry;}
+    public boolean isShielded(){return shielded;}
+    void setShielded(boolean value){shielded=value;}
     void applyRules(EvolutionRules rules,BiomeRule biome){evolution=Objects.requireNonNull(rules);this.biome=Objects.requireNonNull(biome);}
     public int armorPeriod(){return evolution.armorPeriod(owner,role);}
     public long previewHostileDamage(long attackers){return previewHostileDamage(attackers,armorCarry);}
     public long previewHostileDamage(long attackers,int carry){
+        if(shielded)return 0;
         int period=armorPeriod();
         return period==0?attackers:attackers-attackers/period-(attackers%period+carry)/period;
     }
@@ -71,6 +76,7 @@ public final class Base {
     }
     public long rawForDamage(long damage){
         if(damage<=0)return 0;
+        if(shielded)return Long.MAX_VALUE;
         if(armorPeriod()==0)return damage;
         long lo=damage,hi=damage>Long.MAX_VALUE/2?Long.MAX_VALUE:damage*2+1;
         while(lo<hi){
@@ -83,6 +89,7 @@ public final class Base {
     /** Called only by combat, after confirming the arrival is hostile. */
     public int absorbHostileWave(int units){
         if(units<=0)throw new IllegalArgumentException("Invalid wave");
+        if(shielded)return 0;
         int effective=(int)previewHostileDamage(units);
         armorCarry=nextArmorCarry(units,armorCarry);
         return effective;
@@ -135,6 +142,7 @@ public final class Base {
             throw new IllegalArgumentException("Invalid capture");
         }
         owner = newOwner;
+        shielded=false;
         ownershipRevision++;
         garrison = survivors;
         // Captured nests restart progression based only on the surviving attackers.

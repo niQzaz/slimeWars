@@ -460,7 +460,7 @@ final class MenuScreen extends ScreenAdapter {
             RouteRun.Node n=run!=null&&i<run.nodes().size()?run.nodes().get(i):null;
             String label=i==4?t("Finale"):t("Battle")+" "+(i+1);
             fit(label,x,525,22,157,WHITE);
-            String node=n==null?t(i==4?"Shell siege":i==0?"Crossing":"Branch"):
+            String node=i==4&&(run==null||run.hasApex())?(run==null?t("Apex colony"):ApexPresentation.name(run.finale(),ui())):n==null?t(i==4?"Shell siege":i==0?"Crossing":"Branch"):
                 (n.elite()?t("Elite"):t("Standard"))+" / "+n.expedition().number();
             fit(node,x,495,20,157,n!=null&&n.elite()?GOLD:MUTED);
         }
@@ -510,25 +510,25 @@ final class MenuScreen extends ScreenAdapter {
             String title,info;
             if(run==null){
                 title=t("Choose between standard and elite battles.");
-                info=t("After battle 3, visit the recovery chamber.");
+                info=t("Fight an Apex colony in the finale.");
             }else if(run.finished()){
                 title=t(run.phase()==RouteRun.Phase.COMPLETE?"All five battles won!":"Your colony can try a new route.");
                 info=t("Seed")+": "+run.seed();
             }else{
                 RouteRun.Node n=run.node();Expedition e=n.expedition();
-                title=routeLayout(e)+" / "+t("Sector")+" "+e.number()+" / "+t(n.elite()?"Elite":"Standard");
-                info=BiomePresentation.objective(run.objective(),ui())+(n.elite()?" / "+t("Faster enemy decisions"):"");
+                title=run.objective().apex()?t("Apex colony")+": "+ApexPresentation.name(run.objective(),ui()):routeLayout(e)+" / "+t("Sector")+" "+e.number()+" / "+t(n.elite()?"Elite":"Standard");
+                info=run.objective().apex()?ApexPresentation.instruction(run.objective(),ui()):BiomePresentation.objective(run.objective(),ui())+(n.elite()?" / "+t("Faster enemy decisions"):"");
             }
             heading(title,85,404,32,930,WHITE);
             fit(info,85,349,26,930,MUTED);
             if(run==null){
-                fit(t("Forest, ice and crystals affect both factions."),85,299,24,930,MINT);
+                fit(t("After battle 3, visit the recovery chamber."),85,299,24,930,MINT);
                 fit(t("Leaving a battle restarts that battle."),85,244,22,930,MUTED);
             }else if(!run.finished()){
                 fit(BiomePresentation.preview(run.expedition(),run.biome(),ui())+" / "+t("Both factions"),85,309,24,930,GOLD);
-                fit(run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY
+                fit(run.objective().apex()?t("After 2 seconds the shield opens. Keep the condition active."):run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY
                     ?BiomePresentation.instruction(run.objective(),ui()):t("Leaving a battle restarts that battle."),85,263,23,930,MUTED);
-                if(run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY)
+                if(run.objective().apex()||run.objective()==io.github.niqzaz.slimewars.match.ExpeditionObjective.DUAL_RELAY)
                     fit(t("Leaving a battle restarts that battle."),85,223,20,930,MUTED);
             }else fit(t("Two active mutations maximum."),85,294,24,930,MINT);
             if(run==null||run.finished()){
