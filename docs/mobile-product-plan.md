@@ -177,7 +177,7 @@ separate signing and handheld validation gate.
 | S6d | Campaign expansion | Four original missions teaching roles and network tactics, preserve all original records | 0.12.0-dev implementation; human balance and handheld QA pending |
 | S6e | AI and gameplay balance | Visible-wave forecasts, equal dispatch shares, network defense and counterplay, preserve fair shared rules | 0.13.0-dev implementation; human playtest pending |
 | S6f | Replayable Expeditions | 24 seeded tactical sectors, conquest/relay control, independent mastery and durable transfer | 0.14.0-dev replayability beta; human retention and device QA pending |
-| S6g | Premium visual polish | Unified UI geometry and tokens, accessible states, screenshot comparisons, no additional modes | 0.14.1-dev in validation; device and player checks remain release gates |
+| S6g | Premium visual polish | Unified UI geometry and tokens, accessible states, screenshot comparisons, no additional modes | 0.14.1-dev: desktop visual iterations, JUnit and debug APK validated (PR #17); device and player checks remain release gates |
 | S6g | Release preparation | Polish tutorial/HUD, stress and handheld profiling, debug-to-release signing plan, device matrix | Next stable increment |
 | S6h | Optional replayability follow-up | Shareable seeds and rule modifiers, unrestricted challenge archive only if playtest supports them | Post-feedback |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
