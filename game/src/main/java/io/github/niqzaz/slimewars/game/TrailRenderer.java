@@ -76,7 +76,7 @@ final class TrailRenderer {
     List<Visual> visuals() { return visuals; }
     boolean hasPlayerTrail() { return playerTrail; }
 
-    void draw(ShapeRenderer shapes, Color player, Color enemy, Color board, double clock,
+    void draw(ShapeRenderer shapes, UiSurface surface, Color player, Color enemy, Color board, double clock,
               boolean reducedMotion, GraphicsQuality quality) {
         for (Fade fade : fades) {
             Visual v = fade.visual();
@@ -134,12 +134,9 @@ final class TrailRenderer {
             if (v.label()!=null) {
                 TrailLayout.Point p=v.label();
                 float x=p.x()-TrailLayout.LABEL_WIDTH/2,y=p.y()-TrailLayout.LABEL_HEIGHT/2;
-                shapes.setColor(board.r,board.g,board.b,.95f);
-                shapes.rect(x,y,TrailLayout.LABEL_WIDTH,TrailLayout.LABEL_HEIGHT);
-                shapes.setColor(color.r,color.g,color.b,.38f);
-                shapes.rect(x,y,TrailLayout.LABEL_WIDTH,2);
+                surface.fill(x,y,TrailLayout.LABEL_WIDTH,TrailLayout.LABEL_HEIGHT,7,board);
+                surface.progress(x+5,y+2,TrailLayout.LABEL_WIDTH-10,3,v.remaining(),color);
                 shapes.setColor(color);
-                shapes.rect(x,y,TrailLayout.LABEL_WIDTH*v.remaining(),2);
                 for (int i=0;i<level;i++) shapes.circle(p.x()+(i-(level-1)*.5f)*7,y+TrailLayout.LABEL_HEIGHT-3,2,8);
             }
         }

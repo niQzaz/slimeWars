@@ -4,9 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
@@ -29,9 +26,7 @@ final class WorldRenderer implements Disposable {
     private final UiSurface surface=new UiSurface(shapes);
     private final UiIcons icons=new UiIcons(shapes);
     private final SpriteBatch batch = new SpriteBatch();
-    private final BitmapFont font = new BitmapFont(Gdx.files.classpath("ui/slime-ui.fnt"),
-        Gdx.files.classpath("ui/slime-ui.png"), false);
-    private final GlyphLayout layout = new GlyphLayout();
+    private final UiTypography typography=new UiTypography();
     private final GelArt art;
     private final UiText ui;
     private final Difficulty difficulty;
@@ -43,7 +38,6 @@ final class WorldRenderer implements Disposable {
 
     WorldRenderer(GelArt art,UiText ui,Difficulty difficulty) {
         this.ui=ui;this.difficulty=difficulty;this.art=art; swarms=new SwarmRenderer(art);atmosphere=new Atmosphere(art);fxRenderer=new BattleFxRenderer(art);
-        font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
     void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
@@ -75,7 +69,7 @@ final class WorldRenderer implements Disposable {
         Base source = dragging ? gesture.source() : selected;
         Base hover = dragging ? gesture.hover() : null;
         trails.prepare(session.getWorld(), source, hover, clock, reducedMotion);
-        trails.draw(shapes, PLAYER, ENEMY, BOARD, clock, reducedMotion, quality);
+        trails.draw(shapes,surface, PLAYER, ENEMY, BOARD, clock, reducedMotion, quality);
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         LivingTrail preview = source != null && hover != null
             ? session.getWorld().getTrail(source.getId(), hover.getId()) : null;
@@ -415,7 +409,8 @@ final class WorldRenderer implements Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
         boolean rated=state==MatchState.VICTORY&&!sandbox;
-        centered(t(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw"),550,(rated?462:444)+(paused||reduced?0:12*(1-VisualMotion.ease(age/.3f))),49,color);
+        typography.center(batch,t(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw"),
+            550,(rated?462:444)+(paused||reduced?0:8*(1-VisualMotion.ease(age/.3f))),UiTypography.TITLE,496,color,true);
         if(rated){
             int stars=VisualMotion.revealedStars(sector!=null?Integer.bitCount(sector.medals(session)):level.stars(session.getTick()),age,reduced);
             centered(UiText.stars(stars),490,420,35,GOLD);
@@ -483,28 +478,22 @@ final class WorldRenderer implements Disposable {
     }
 
     private String t(String en){return ui.t(en);}
-    private float fitted(String s,float size,float width){
-        font.getData().setScale(size/40f);layout.setText(font,s);
-        return layout.width>width?size*width/layout.width:size;
+    private void fitLeft(String s,float x,float y,float size,float width,Color color){
+        typography.left(batch,s,x,y,size,width,color,false);
     }
-    private void fitLeft(String s,float x,float y,float size,float width,Color color){left(s,x,y,fitted(s,size,width),color);}
-    private void fitCenter(String s,float x,float y,float size,float width,Color color){centered(s,x,y,fitted(s,size,width),color);}
-    private void left(String text,float x,float top,float size,Color color) {
-        font.getData().setScale(size/40f);
-        font.setColor(color);
-        font.draw(batch,text,x,top);
+    private void fitCenter(String s,float x,float y,float size,float width,Color color){
+        typography.center(batch,s,x,y,size,width,color,false);
     }
-
-    private void centered(String text,float x,float y,float size,Color color) {
-        font.getData().setScale(size/40f);
-        font.setColor(color);
-        layout.setText(font,text);
-        font.draw(batch,layout,x-layout.width/2,y+layout.height/2);
+    private void left(String s,float x,float top,float size,Color color){
+        fitLeft(s,x,top,size,Float.MAX_VALUE,color);
+    }
+    private void centered(String s,float x,float y,float size,Color color){
+        fitCenter(s,x,y,size,Float.MAX_VALUE,color);
     }
 
     @Override
     public void dispose() {
-        font.dispose();
+        typography.dispose();
         batch.dispose();
         shapes.dispose();
     }

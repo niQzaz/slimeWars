@@ -9,7 +9,7 @@ final class UiTheme {
         WHITE=Color.valueOf("F3F7F9"), MUTED=Color.valueOf("B8CBD2"),
         MINT=Color.valueOf("83F1C0"), CORAL=Color.valueOf("FF9C88"),
         LILAC=Color.valueOf("C5BFE3"), INK=Color.valueOf("122733"),
-        GOLD=Color.valueOf("FFE4A6"), RELAY=Color.valueOf("9EE6F2"),
+        PROGRESS_TRACK=Color.valueOf("3E6267"), GOLD=Color.valueOf("FFE4A6"), RELAY=Color.valueOf("9EE6F2"),
         FORTRESS=Color.valueOf("D7C8FF");
     static final Color SURFACE_TOP=Color.valueOf("223E45"), SURFACE_BOTTOM=Color.valueOf("172D36"),
         PRIMARY_TOP=Color.valueOf("A9F6D0"), PRIMARY_BOTTOM=Color.valueOf("78D9B3"),

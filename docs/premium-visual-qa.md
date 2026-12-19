@@ -15,3 +15,8 @@ Shared vertex-gradient surface, role tokens, non-color selection/lock cues, icon
 - Inspect actual screenshots and compare each iteration with baseline.
 - Physical Android: landscape safe inset/cutout, touch dp, 30/60 FPS and memory/thermal, debug install/update signature, suspend/resume and save restoration.
 - Human playtest and remaining localization/collisions. A build artifact is not a production release.
+
+### Iteration 1 observed
+- [Actions run 50448452072](https://github.com/niQzaz/slimeWars/actions/runs/50448452072), desktop JUnit/build/captures and Android completed successfully.
+- Actual home normal, hover, pressed, keyboard focus, locked cards, RU/EN settings/tools, expedition selector, pause and result screenshots inspected; the previous hard rectangle edges and floating top stripes are absent. Large home CTA and subdued expedition action now establish a clearer hierarchy.
+- Remaining: contour raster stair-step at 2×, empty progress track too subdued against dark surface, Russian Normal check mark close to label, headings visually too similar to regular text, trail-label square shape. Iteration 2 responds with an analytic one-unit alpha fringe, a brighter track, a separate check line, licensed same-family bold headings, and rounded trail label/progress.

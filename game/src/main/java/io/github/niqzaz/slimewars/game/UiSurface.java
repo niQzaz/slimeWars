@@ -12,16 +12,28 @@ final class UiSurface {
     enum Role { PRIMARY, SECONDARY, SELECTED, DISABLED, DANGER, NEUTRAL }
     private static final int CURVE_STEPS=10;
     private static final float[] Y=new float[CURVE_STEPS+1], INSET=new float[CURVE_STEPS+1];
+    private static final float[] COS=new float[4*CURVE_STEPS+1], SIN=new float[4*CURVE_STEPS+1];
+    private static final float AA=1.15f;
     static {
         for(int i=0;i<=CURVE_STEPS;i++){
             double angle=Math.PI*.5*i/CURVE_STEPS;
             Y[i]=(float)(1-Math.cos(angle)); INSET[i]=(float)(1-Math.sin(angle));
         }
         Y[0]=0; Y[CURVE_STEPS]=1; INSET[0]=1; INSET[CURVE_STEPS]=0;
+        for(int i=0;i<COS.length;i++){
+            double angle=i*Math.PI/(2*CURVE_STEPS);
+            COS[i]=(float)Math.cos(angle);SIN[i]=(float)Math.sin(angle);
+        }
+        // Exact axes match the band endpoints.
+        for(int i=0;i<5;i++){
+            COS[i*CURVE_STEPS]=(i==0||i==4)?1:i==2?-1:0;
+            SIN[i*CURVE_STEPS]=i==1?1:i==3?-1:0;
+        }
     }
     private final ShapeRenderer shapes;
     // Mutable scratch colors belong to this renderer only; tokens are never modified.
-    private final Color row0=new Color(),row1=new Color(),bottom=new Color(),top=new Color();
+    private final Color row0=new Color(),row1=new Color(),bottom=new Color(),top=new Color(),transparent=new Color();
+    private float lastX,lastY,lastOX,lastOY;
 
     UiSurface(ShapeRenderer shapes){this.shapes=shapes;}
 
@@ -58,8 +70,34 @@ final class UiSurface {
         if(w<=0||h<=0)return;
         r=radius(w,h,r);
         stroke=Math.max(0,Math.min(stroke,Math.min(w,h)*.5f));
-        if(stroke>0)fill(x,y,w,h,r,edge);
+        if(stroke>0){
+            fringe(x,y,w,h,r,edge);
+            fill(x,y,w,h,r,edge);
+        }
         gradient(x+stroke,y+stroke,w-2*stroke,h-2*stroke,Math.max(0,r-stroke),low,high);
+    }
+
+    /** A one-unit transparent contour fringe, with no overlapping triangles or MSAA requirement. */
+    private void fringe(float x,float y,float w,float h,float r,Color edge){
+        if(r<2||Math.min(w,h)<8)return;
+        transparent.set(edge);transparent.a=0;
+        float firstX=0,firstY=0,firstOX=0,firstOY=0;
+        for(int corner=0;corner<4;corner++){
+            float cx=(corner==0||corner==3)?x+w-r:x+r;
+            float cy=corner<2?y+h-r:y+r;
+            for(int i=0;i<=CURVE_STEPS;i++){
+                int k=corner*CURVE_STEPS+i;
+                float px=cx+r*COS[k],py=cy+r*SIN[k],ox=px+AA*COS[k],oy=py+AA*SIN[k];
+                if(corner==0&&i==0){firstX=px;firstY=py;firstOX=ox;firstOY=oy;}
+                else fringeQuad(px,py,ox,oy,edge);
+                lastX=px;lastY=py;lastOX=ox;lastOY=oy;
+            }
+        }
+        fringeQuad(firstX,firstY,firstOX,firstOY,edge);
+    }
+    private void fringeQuad(float x,float y,float ox,float oy,Color edge){
+        shapes.triangle(lastX,lastY,lastOX,lastOY,ox,oy,edge,transparent,transparent);
+        shapes.triangle(lastX,lastY,ox,oy,x,y,edge,transparent,edge);
     }
 
     void panel(float x,float y,float w,float h,float r){
@@ -94,7 +132,7 @@ final class UiSurface {
     }
 
     void progress(float x,float y,float w,float h,float fraction,Color accent){
-        fill(x,y,w,h,h*.5f,UiTheme.BOARD);
+        fill(x,y,w,h,h*.5f,UiTheme.PROGRESS_TRACK);
         float progressWidth=w*VisualMotion.clamp(fraction);
         if(progressWidth>0)fill(x,y,progressWidth,h,h*.5f,accent);
     }

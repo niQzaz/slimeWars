@@ -68,3 +68,10 @@ test "$(identify -format '%wx%h' visual-evidence/expedition-small.png)" = '800x4
 xdotool windowsize "$window" 1100 700
 sleep 18
 capture expedition-control-result
+if [[ "${PREMIUM_LOSS_PROBE:-}" == 1 ]]; then
+  # The player earned the relay victory above. Replay through the real result UI,
+  # then deliberately leave the opposing force uncontested; no state injection.
+  click 550 482
+  sleep 65
+  capture expedition-loss-probe
+fi

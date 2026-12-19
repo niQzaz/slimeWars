@@ -27,7 +27,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xdotool xclip imagemagick libgl1-mesa-dri
           xvfb-run -a -s "-screen 0 1800x1100x24" bash tools/capture_premium_smoke.sh
-          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/capture_expeditions_smoke.sh
+          PREMIUM_LOSS_PROBE=1 xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/capture_expeditions_smoke.sh
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/capture_visual_smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
