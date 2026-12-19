@@ -5,7 +5,7 @@ import io.github.niqzaz.slimewars.match.*;
 import java.util.*;
 
 /** Immutable checkpoint; one legal transition per battle or reward, no permanent power. */
-public record EvolutionRun(long seed,Difficulty difficulty,int stage,Phase phase,List<String> decisions) {
+public record EvolutionRun(long seed,Difficulty difficulty,int stage,Phase phase,List<String> decisions) implements RunBattle {
     public static final int GENERATOR=1, STAGES=3;
     public enum Phase { READY,BATTLE,REWARD,COMPLETE,FAILED }
     public EvolutionRun {
@@ -47,7 +47,7 @@ public record EvolutionRun(long seed,Difficulty difficulty,int stage,Phase phase
         return expedition().newSession(difficulty,rules(),stage+1);
     }
     public EvolutionRun finish(BattleSession session){
-        if(phase!=Phase.BATTLE||session.evolutionStage()!=stage+1||!expedition().equals(session.expedition())
+        if(phase!=Phase.BATTLE||session.evolutionStage()!=stage+1||session.evolutionStages()!=STAGES||!expedition().equals(session.expedition())
             ||!session.getWorld().evolution().mutations().equals(rules().mutations())||session.getState()==MatchState.RUNNING)
             throw new IllegalStateException("Invalid result");
         Phase next=session.getState()!=MatchState.VICTORY?Phase.FAILED:stage==2?Phase.COMPLETE:Phase.REWARD;

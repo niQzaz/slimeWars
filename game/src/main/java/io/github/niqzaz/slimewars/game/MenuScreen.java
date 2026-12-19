@@ -102,6 +102,7 @@ final class MenuScreen extends ScreenAdapter {
             case TOOLS->toolsShapes();
             case EXPEDITIONS->expeditionShapes();
             case EVOLUTION->evolutionShapes();
+            case ROUTE->routeShapes();
         }
         shapes.end();
         batch.begin();batch.setColor(Color.WHITE);
@@ -117,6 +118,7 @@ final class MenuScreen extends ScreenAdapter {
             case TOOLS->toolsText(progress);
             case EXPEDITIONS->expeditionText(progress.expeditions());
             case EVOLUTION->evolutionText();
+            case ROUTE->routeText();
         }
         if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
             centerFit(t(campaign.warning()),550,119,19,900,CORAL);
@@ -182,6 +184,7 @@ final class MenuScreen extends ScreenAdapter {
         if(sector<campaign.progress().expeditions().frontier())button(MenuLayout.EXP_NEXT,UiSurface.Role.SECONDARY);
         button(MenuLayout.EXP_PLAY,UiSurface.Role.PRIMARY);
         button(MenuLayout.EVOLUTION,UiSurface.Role.SECONDARY);
+        button(MenuLayout.ROUTE,UiSurface.Role.SECONDARY);
         for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
     }
     private void expeditionText(ExpeditionProgress progress){
@@ -221,7 +224,8 @@ final class MenuScreen extends ScreenAdapter {
         medalLine("Build a level II trail and win",4,bits,288);
         fit(t("Best time")+": "+(record==null?t("No record"):preciseTime(record.ticks())),
             642,228,27,375,GOLD);
-        centerFit(t("Evolution"),MenuLayout.EVOLUTION.centerX(),MenuLayout.EVOLUTION.centerY(),28,345,WHITE);
+        centerFit(t("Evolution")+" · 3",MenuLayout.EVOLUTION.centerX(),MenuLayout.EVOLUTION.centerY(),25,176,WHITE);
+        centerFit(t("Route")+" · 5",MenuLayout.ROUTE.centerX(),MenuLayout.ROUTE.centerY(),25,151,MINT);
         center(t("Home"),MenuLayout.BACK.centerX(),72,28,WHITE);
         if(sector>1)centerFit(t("Previous"),MenuLayout.EXP_PREV.centerX(),72,25,155,WHITE);
         if(sector<progress.frontier())centerFit(t("Next"),MenuLayout.EXP_NEXT.centerX(),72,25,155,WHITE);
@@ -327,6 +331,7 @@ final class MenuScreen extends ScreenAdapter {
         typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
+        if(page==MenuLayout.Page.ROUTE)return routePick(x,y);
         if(page!=MenuLayout.Page.EVOLUTION)return MenuLayout.pick(page,x,y,campaign.progress(),viewport.getWorldWidth(),levelPage,sector);
         if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
         EvolutionRun run=game.evolution().run();
@@ -342,6 +347,172 @@ final class MenuScreen extends ScreenAdapter {
             }else if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.EV_CONTINUE,null);
         }
         return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
+    }
+    private int routeCardCount(RouteRun run){
+        if(run==null||game.route().blocked())return 0;
+        return switch(run.phase()){
+            case REWARD->run.offers().size();case ROUTE->2;case EVENT->run.mutations().isEmpty()?2:3;default->0;
+        };
+    }
+    private List<HudLayout.Area> routeAreas(){
+        List<HudLayout.Area> areas=new ArrayList<>();
+        areas.add(MenuLayout.BACK);
+        if(game.route().blocked())return areas;
+        RouteRun run=game.route().run();
+        if(run==null||run.finished()){
+            for(Difficulty d:DIFFICULTIES)areas.add(MenuLayout.difficulty(d,1100));
+            areas.add(MenuLayout.EV_PRIMARY);
+        }else if(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE)areas.add(MenuLayout.EV_PRIMARY);
+        else{
+            int count=routeCardCount(run);
+            for(int i=0;i<count;i++)areas.add(MenuLayout.routeCard(i,count));
+            if(run.phase()==RouteRun.Phase.REWARD)areas.add(MenuLayout.EV_SKIP);
+        }
+        return areas;
+    }
+    private MenuLayout.Choice routePick(float x,float y){
+        if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
+        RouteRun run=game.route().run();
+        if(!game.route().blocked()){
+            if(run==null||run.finished()){
+                for(Difficulty d:DIFFICULTIES)if(MenuLayout.difficulty(d,1100).contains(x,y))
+                    return new MenuLayout.Choice(MenuLayout.Action.DIFFICULTY,null,d);
+                if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.RT_START,null);
+            }else if(run.phase()==RouteRun.Phase.READY||run.phase()==RouteRun.Phase.BATTLE){
+                if(MenuLayout.EV_PRIMARY.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.RT_CONTINUE,null);
+            }else{
+                int count=routeCardCount(run);
+                MenuLayout.Action first=switch(run.phase()){
+                    case REWARD->MenuLayout.Action.RT_REWARD_0;case ROUTE->MenuLayout.Action.RT_BRANCH_0;
+                    case EVENT->MenuLayout.Action.RT_KEEP;default->throw new IllegalStateException();
+                };
+                for(int i=0;i<count;i++)if(MenuLayout.routeCard(i,count).contains(x,y))
+                    return new MenuLayout.Choice(MenuLayout.Action.values()[first.ordinal()+i],null);
+                if(run.phase()==RouteRun.Phase.REWARD&&MenuLayout.EV_SKIP.contains(x,y))
+                    return new MenuLayout.Choice(MenuLayout.Action.RT_SKIP,null);
+            }
+        }
+        return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
+    }
+    private void routeShapes(){
+        RouteRun run=game.route().run();
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
+        if(game.route().blocked())return;
+        for(int i=0;i<RouteRun.STAGES;i++){
+            float x=65+i*198;
+            panel(x,452,182,82,DARK_GLASS);
+            if(run!=null&&i<run.wins())surface.progress(x+10,459,162,6,1,MINT);
+            else if(run!=null&&i==run.stage()&&!run.finished())surface.progress(x+10,459,162,6,1,GOLD);
+        }
+        int count=routeCardCount(run);
+        if(count>0){
+            for(int i=0;i<count;i++)button(MenuLayout.routeCard(i,count),UiSurface.Role.SECONDARY);
+            if(run.phase()==RouteRun.Phase.REWARD)button(MenuLayout.EV_SKIP,UiSurface.Role.SECONDARY);
+        }else{
+            panel(65,180,970,252,DARK_GLASS);
+            button(MenuLayout.EV_PRIMARY,UiSurface.Role.PRIMARY);
+            if(run==null||run.finished())for(Difficulty d:DIFFICULTIES)difficultyButton(d,1100);
+        }
+    }
+    private String routeObjective(Expedition e){return t(e.control()?"Hold the relay":"Total conquest");}
+    private String routeLayout(Expedition e){return t(switch(e.layout()){
+        case CROSSING->"Crossing";case FLANKS->"Twin fronts";case SIEGE->"Shell siege";
+    });}
+    private void routeText(){
+        RouteRun run=game.route().run();
+        heading(t("Evolving expeditions"),65,665,UiTypography.TITLE,490,WHITE);
+        centerFit(t("Expeditions"),MenuLayout.BACK.centerX(),72,25,188,WHITE);
+        if(game.route().blocked()){fit(t(game.route().warning()),65,540,28,970,CORAL);return;}
+        if(run==null||run.finished()){
+            for(Difficulty d:DIFFICULTIES){
+                HudLayout.Area a=MenuLayout.difficulty(d,1100);
+                centerFit(ui().difficulty(d),a.centerX(),a.centerY()-(game.settings().difficulty()==d?8:0),22,a.width()-16,game.settings().difficulty()==d?INK:WHITE);
+            }
+        }else fit(ui().difficulty(run.difficulty()),765,650,29,270,MUTED);
+        String subtitle=run==null?t("Five battles. Choose your path."):run.finished()
+            ?t(run.phase()==RouteRun.Phase.COMPLETE?"Expedition complete":"Run ended")+"  "+run.wins()+"/5"
+            :switch(run.phase()){
+                case ROUTE->t("Choose the next battle.");
+                case REWARD->t("Choose one mutation for the next battles.");
+                case EVENT->t("Recovery chamber");
+                default->t("Battle")+" "+(run.stage()+1)+"/5";
+            };
+        fit(subtitle,65,566,30,970,MINT);
+        for(int i=0;i<RouteRun.STAGES;i++){
+            float x=77+i*198;
+            RouteRun.Node n=run!=null&&i<run.nodes().size()?run.nodes().get(i):null;
+            String label=i==4?t("Finale"):t("Battle")+" "+(i+1);
+            fit(label,x,525,22,157,WHITE);
+            String node=n==null?t(i==4?"Shell siege":i==0?"Crossing":"Branch"):
+                (n.elite()?t("Elite"):t("Standard"))+" · "+n.expedition().number();
+            fit(node,x,495,20,157,n!=null&&n.elite()?GOLD:MUTED);
+        }
+        int count=routeCardCount(run);
+        if(count>0&&run.phase()==RouteRun.Phase.ROUTE){
+            for(int i=0;i<2;i++){
+                RouteRun.Node n=run.branches().get(i);Expedition e=n.expedition();HudLayout.Area a=MenuLayout.routeCard(i,count);
+                float x=a.x()+22,w=a.width()-44;
+                heading(t(n.elite()?"Elite battle":"Standard battle"),x,410,32,w,n.elite()?GOLD:MINT);
+                fit(routeLayout(e)+" · "+t("Sector")+" "+e.number(),x,365,25,w,WHITE);
+                fit(routeObjective(e),x,330,25,w,WHITE);
+                fit(t(n.elite()?"Faster enemy decisions":"Regular enemy decisions"),x,287,23,w,n.elite()?CORAL:MUTED);
+                fit(t("Mutation options")+": "+(n.elite()?3:2),x,248,23,w,MINT);
+                action(t("Choose"),a.centerX(),209,27,w,WHITE);
+            }
+        }else if(count>0&&run.phase()==RouteRun.Phase.REWARD){
+            for(int i=0;i<count;i++){
+                Mutation m=run.offers().get(i);HudLayout.Area a=MenuLayout.routeCard(i,count);
+                float x=a.x()+18,w=a.width()-36;
+                mutationLines(MutationPresentation.name(m,ui()),x,414,30,w,WHITE,true);
+                fit(t("Benefit"),x,350,21,w,MINT);
+                mutationLines(MutationPresentation.plus(m,ui()),x,321,22,w,WHITE,false);
+                fit(t("Trade-off"),x,270,21,w,CORAL);
+                mutationLines(MutationPresentation.minus(m,ui()),x,241,22,w,WHITE,false);
+            }
+            centerFit(t("Skip mutation"),MenuLayout.EV_SKIP.centerX(),72,28,360,WHITE);
+        }else if(count>0&&run.phase()==RouteRun.Phase.EVENT){
+            for(int i=0;i<count;i++){
+                HudLayout.Area a=MenuLayout.routeCard(i,count);float x=a.x()+18,w=a.width()-36;
+                heading(t(i==0?"Stabilize":i==1?"Adapt":"Purge"),x,414,30,w,WHITE);
+                if(i==0){
+                    mutationLines(t("Keep your current mutations."),x,352,25,w,MUTED,false);
+                }else if(i==1){
+                    Mutation m=run.eventMutation();
+                    fit(t(run.mutations().isEmpty()?"Gain mutation":"Replace oldest mutation"),x,374,22,w,GOLD);
+                    mutationLines(MutationPresentation.name(m,ui()),x,341,25,w,WHITE,true);
+                    mutationLines(MutationPresentation.plus(m,ui()),x,280,22,w,MINT,false);
+                    mutationLines(MutationPresentation.minus(m,ui()),x,230,22,w,CORAL,false);
+                }else{
+                    fit(t("Remove oldest mutation"),x,374,22,w,GOLD);
+                    mutationLines(MutationPresentation.name(run.mutations().get(0),ui()),x,341,25,w,WHITE,true);
+                    mutationLines(t("Lose its benefit and cost."),x,264,23,w,MUTED,false);
+                }
+            }
+        }else{
+            String title,info;
+            if(run==null){
+                title=t("Choose between standard and elite battles.");
+                info=t("After battle 3, visit the recovery chamber.");
+            }else if(run.finished()){
+                title=t(run.phase()==RouteRun.Phase.COMPLETE?"All five battles won!":"Your colony can try a new route.");
+                info=t("Seed")+": "+run.seed();
+            }else{
+                RouteRun.Node n=run.node();Expedition e=n.expedition();
+                title=routeLayout(e)+" · "+t("Sector")+" "+e.number()+" · "+t(n.elite()?"Elite":"Standard");
+                info=routeObjective(e)+(n.elite()?" · "+t("Faster enemy decisions"):"");
+            }
+            heading(title,85,404,32,930,WHITE);
+            fit(info,85,349,26,930,MUTED);
+            fit(t("Two active mutations maximum."),85,294,24,930,MINT);
+            fit(t("Leaving a battle restarts that battle."),85,244,22,930,MUTED);
+            action(t(run==null||run.finished()?"New run":run.phase()==RouteRun.Phase.BATTLE?"Continue run":"Start battle"),MenuLayout.EV_PRIMARY.centerX(),72,29,345,INK);
+        }
+        fit(t("Active")+": "+(run==null?t("No mutations yet"):MutationPresentation.names(run.mutations(),ui())),65,161,24,970,WHITE);
+        if(run!=null&&run.phase()==RouteRun.Phase.REWARD&&run.replacement()!=null)
+            fit(t("Choosing replaces")+": "+MutationPresentation.name(run.replacement(),ui()),65,129,22,970,GOLD);
+        else if(run!=null&&run.phase()==RouteRun.Phase.EVENT&&!run.mutations().isEmpty())
+            fit(t("Oldest mutation")+": "+MutationPresentation.name(run.mutations().get(0),ui()),65,129,22,970,GOLD);
+        if(!game.route().warning().isEmpty())centerFit(t(game.route().warning()),550,12,20,950,CORAL);
     }
     private void medalLine(String label,int flag,int bits,float y){medalLine(label,flag,bits,y,false);}
     private void medalLine(String label,int flag,int bits,float y,boolean translated){
@@ -545,6 +716,15 @@ final class MenuScreen extends ScreenAdapter {
             case EXPEDITIONS -> {selectSector(campaign.progress().expeditions().frontier());page=MenuLayout.Page.EXPEDITIONS;}
             case EXP_PLAY -> game.openExpedition(expedition);
             case EVOLUTION -> page=MenuLayout.Page.EVOLUTION;
+            case ROUTE -> page=MenuLayout.Page.ROUTE;
+            case RT_START -> game.startRoute();
+            case RT_CONTINUE -> game.continueRoute();
+            case RT_BRANCH_0,RT_BRANCH_1 -> game.branchRoute(choice.action().ordinal()-MenuLayout.Action.RT_BRANCH_0.ordinal());
+            case RT_REWARD_0,RT_REWARD_1,RT_REWARD_2 -> game.chooseRoute(game.route().run().offers().get(choice.action().ordinal()-MenuLayout.Action.RT_REWARD_0.ordinal()));
+            case RT_SKIP -> game.chooseRoute(null);
+            case RT_KEEP -> game.eventRoute(RouteRun.Event.KEEP);
+            case RT_ADAPT -> game.eventRoute(RouteRun.Event.ADAPT);
+            case RT_REMOVE -> game.eventRoute(RouteRun.Event.REMOVE);
             case EV_START -> game.startEvolution();
             case EV_CONTINUE -> game.continueEvolution();
             case EV_REWARD_0,EV_REWARD_1,EV_REWARD_2 -> game.chooseEvolution(game.evolution().run().offers().get(choice.action().ordinal()-MenuLayout.Action.EV_REWARD_0.ordinal()));
@@ -565,7 +745,7 @@ final class MenuScreen extends ScreenAdapter {
             case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
             case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
             case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);
-            case BACK -> page=page==MenuLayout.Page.EVOLUTION?MenuLayout.Page.EXPEDITIONS:page==MenuLayout.Page.TOOLS?MenuLayout.Page.SETTINGS:MenuLayout.Page.HOME;
+            case BACK -> page=(page==MenuLayout.Page.EVOLUTION||page==MenuLayout.Page.ROUTE)?MenuLayout.Page.EXPEDITIONS:page==MenuLayout.Page.TOOLS?MenuLayout.Page.SETTINGS:MenuLayout.Page.HOME;
             case NONE -> {}
         }
     }
@@ -619,9 +799,10 @@ final class MenuScreen extends ScreenAdapter {
                     candidates.add(MenuLayout.BACK);
                     if(sector>1)candidates.add(MenuLayout.EXP_PREV);
                     if(sector<campaign.progress().expeditions().frontier())candidates.add(MenuLayout.EXP_NEXT);
-                    candidates.add(MenuLayout.EXP_PLAY);candidates.add(MenuLayout.EVOLUTION);
+                    candidates.add(MenuLayout.EXP_PLAY);candidates.add(MenuLayout.EVOLUTION);candidates.add(MenuLayout.ROUTE);
                 }
                 case EVOLUTION -> candidates.addAll(evolutionAreas());
+                case ROUTE -> candidates.addAll(routeAreas());
             }
             return candidates;
         }
@@ -669,7 +850,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             if(keycode==Input.Keys.BACK||keycode==Input.Keys.ESCAPE){
                 focus=null;
-                if(page==MenuLayout.Page.EVOLUTION)page=MenuLayout.Page.EXPEDITIONS;
+                if(page==MenuLayout.Page.EVOLUTION||page==MenuLayout.Page.ROUTE)page=MenuLayout.Page.EXPEDITIONS;
                 else if(page==MenuLayout.Page.TOOLS)page=MenuLayout.Page.SETTINGS;
                 else if(page!=MenuLayout.Page.HOME)page=MenuLayout.Page.HOME;
                 else Gdx.app.exit();

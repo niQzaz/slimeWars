@@ -55,8 +55,13 @@ public record Expedition(int number) {
     }
     public BattleSession newSession(Difficulty difficulty){return newSession(difficulty,EvolutionRules.NONE,0);}
     public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int evolutionStage){
-        EnemyAi ai=new EnemyAi(difficulty.tune(new EnemyAi.Settings(80,40,8,2,true).withStrategy()),control()?targetId():0);
-        return new BattleSession(newWorld(rules),ai,this,evolutionStage);
+        return newSession(difficulty,rules,evolutionStage,evolutionStage>0?3:0,false);
+    }
+    /** Elite foes act sooner and more frequently, with identical units and rules. */
+    public BattleSession newSession(Difficulty difficulty,EvolutionRules rules,int stage,int total,boolean elite){
+        EnemyAi.Settings base=new EnemyAi.Settings(elite?50:80,elite?28:40,8,2,true).withStrategy();
+        EnemyAi ai=new EnemyAi(difficulty.tune(base),control()?targetId():0);
+        return new BattleSession(newWorld(rules),ai,this,stage,total);
     }
     public int medals(BattleSession session){
         if(!equals(session.expedition())||session.getState()!=MatchState.VICTORY)return 0;

@@ -362,7 +362,7 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(session.evolutionStage()>0?t("Evolution")+" "+session.evolutionStage()+"/3":sector!=null?t("Sector")+" "+sector.number():level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.evolutionStage()>0?t(session.evolutionStages()>3?"Route":"Evolution")+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
         if(sector!=null){
@@ -502,10 +502,10 @@ final class WorldRenderer implements Disposable {
             if(sandbox) {
                 centered(t(session.getWorld().isLivingTrailsEnabled()?"Restart: Classic":"Restart: Trails"),HudLayout.MODE_HALF.centerX(),HudLayout.MODE_HALF.centerY(),23,WHITE);
                 centered(t("Home"),HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
-            } else centered(t(evolution?"Evolution":sector!=null?"Expeditions":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+            } else centered(t(evolution?(session.evolutionStages()>3?"Route":"Evolution"):sector!=null?"Expeditions":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
         }else{
-            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<3?"Next mutation":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
-            centered(t(evolution?"Evolution":sector!=null?"Expeditions":sandbox?"Home":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next mutation":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            centered(t(evolution?(session.evolutionStages()>3?"Route":"Evolution"):sector!=null?"Expeditions":sandbox?"Home":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(hasNext)centered(t("Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);

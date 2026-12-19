@@ -12,7 +12,8 @@ import io.github.niqzaz.slimewars.match.LevelFactory;
 import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.campaign.*;
-import io.github.niqzaz.slimewars.evolution.EvolutionRun;
+import io.github.niqzaz.slimewars.evolution.RunBattle;
+import io.github.niqzaz.slimewars.evolution.RouteRun;
 
 /** A single match screen, with safe-area fit, explicit pause and a fresh opponent on restart. */
 public final class GameScreen extends ScreenAdapter {
@@ -24,7 +25,7 @@ public final class GameScreen extends ScreenAdapter {
     private final CampaignController campaign;
     private final Difficulty difficulty;
     private final Expedition expedition;
-    private final EvolutionRun evolution;
+    private final RunBattle evolution;
     private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
@@ -43,7 +44,7 @@ public final class GameScreen extends ScreenAdapter {
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level, Expedition expedition) {
         this(game,campaign,level,expedition,null);
     }
-    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level, Expedition expedition,EvolutionRun evolution) {
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level, Expedition expedition,RunBattle evolution) {
         this.game=game;
         this.evolution=evolution;
         this.expedition=expedition;
@@ -66,8 +67,8 @@ public final class GameScreen extends ScreenAdapter {
     }
     private void exit() {
         if(evolution!=null){
-            if(session.getState()!=MatchState.RUNNING&&!game.finishEvolution(evolution,session))return;
-            game.openEvolution();return;
+            if(session.getState()!=MatchState.RUNNING&&!game.finishRun(evolution,session))return;
+            if(evolution instanceof RouteRun)game.openRoute();else game.openEvolution();return;
         }
         if(expedition!=null)game.openExpeditions(expedition.number());else game.openMenu(level!=null); }
     private void resultPrimary() { if(evolution!=null){exit();return;} if(hasNext()){if(expedition!=null)game.openExpedition(new Expedition(expedition.number()+1));else game.openBattle(level.next());}else restart(); }
@@ -98,7 +99,7 @@ public final class GameScreen extends ScreenAdapter {
         if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             resultRecorded=true;
-            if(evolution!=null)game.finishEvolution(evolution,session);
+            if(evolution!=null)game.finishRun(evolution,session);
             else if(level!=null) campaign.recordResult(level,difficulty,session);
             else if(expedition!=null)campaign.recordExpedition(difficulty,session);
         }
@@ -109,7 +110,7 @@ public final class GameScreen extends ScreenAdapter {
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():game.evolution().warning(),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
+            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {

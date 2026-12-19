@@ -15,6 +15,7 @@ import io.github.niqzaz.slimewars.match.Expedition;
 public final class SlimeWarsGame extends Game {
     private CampaignController campaign;
     private EvolutionStore evolution;
+    private RouteStore route;
     private boolean transitionPending;
     private GelArt art;
     private AudioDirector audio;
@@ -50,6 +51,7 @@ public final class SlimeWarsGame extends Game {
             ?java.nio.file.Paths.get(System.getProperty("user.home"),".slimewars","evolution-v1")
             :Gdx.files.local("evolution-v1").file().toPath();
         evolution=new EvolutionStore(checkpoint);
+        route=new RouteStore(checkpoint.resolveSibling("route-v1"));
         setScreen(new MenuScreen(this,campaign,MenuLayout.Page.HOME));
     }
     EvolutionStore evolution(){return evolution;}
@@ -76,6 +78,44 @@ public final class SlimeWarsGame extends Game {
         if(current==null)return false;
         if(!current.equals(battle))return current.equals(battle.finish(session));
         return evolution.save(battle.finish(session));
+    }
+    RouteStore route(){return route;}
+    void openRoute(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.ROUTE));}
+    void startRoute(){
+        if(transitionPending)return;
+        RouteRun run=route.run();
+        if(run==null||run.finished())route.save(RouteRun.start(new java.util.Random().nextLong(),settings.difficulty()));
+    }
+    void continueRoute(){
+        if(transitionPending)return;
+        RouteRun run=route.run();
+        if(run==null||run.phase()!=RouteRun.Phase.READY&&run.phase()!=RouteRun.Phase.BATTLE)return;
+        RouteRun next=run.begin();
+        if(route.save(next))navigate(()->new GameScreen(this,campaign,null,next.expedition(),next));
+    }
+    void chooseRoute(Mutation mutation){
+        RouteRun run=route.run();
+        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.REWARD)route.save(run.choose(mutation));
+    }
+    void branchRoute(int index){
+        RouteRun run=route.run();
+        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.ROUTE)route.save(run.branch(index));
+    }
+    void eventRoute(RouteRun.Event event){
+        RouteRun run=route.run();
+        if(!transitionPending&&run!=null&&run.phase()==RouteRun.Phase.EVENT)route.save(run.event(event));
+    }
+    boolean finishRoute(RouteRun battle,BattleSession session){
+        RouteRun current=route.run();
+        if(current==null)return false;
+        if(!current.equals(battle))return current.equals(battle.finish(session));
+        return route.save(battle.finish(session));
+    }
+    boolean finishRun(RunBattle battle,BattleSession session){
+        return battle instanceof RouteRun r?finishRoute(r,session):finishEvolution((EvolutionRun)battle,session);
+    }
+    String runWarning(RunBattle battle){
+        return battle instanceof RouteRun?route.warning():evolution.warning();
     }
     void openBattle(CampaignLevel level) {
         if(level!=null&&!campaign.progress().unlocked(level))return;

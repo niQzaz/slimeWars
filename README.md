@@ -30,6 +30,12 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Evolving Expeditions (0.16.0-dev)
+Expeditions → Route: five seeded battles, three standard/elite junctions,
+mutation replacement and a recovery event. Independent local checkpoint,
+same battle/sector mechanics, no permanent stat boosts. See
+[design](docs/evolving-expeditions-design.md) and [QA](docs/evolving-expeditions-qa.md).
+
 ## Evolution (0.15.0-dev)
 Expeditions → Evolution: a seeded three-battle run with two mutation choices and six distinct trade-offs, using the existing original maps and Living Trails. A run can be continued from its separate local checkpoint; leaving a battle restarts the same stage. No changes to campaign/sector records and no persistent combat power. See [design](docs/evolution-design.md) and [QA](docs/evolution-qa.md).
 
