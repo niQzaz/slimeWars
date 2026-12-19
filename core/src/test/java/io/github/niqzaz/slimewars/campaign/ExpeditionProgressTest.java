@@ -47,6 +47,19 @@ class ExpeditionProgressTest {
         assertEquals(ProgressCodec.Status.READY,ProgressTransfer.decode(code).status());
         assertEquals(Expedition.COUNT,p.expeditions().cleared());
     }
+    @Test void routeVictoryCannotUnlockOrRecordFixedSector(){
+        var store=new ProgressTransferTest.Storage("v2");
+        var c=new CampaignController(store);var e=new Expedition(1);
+        var session=e.newSession(Difficulty.EASY,io.github.niqzaz.slimewars.evolution.EvolutionRules.NONE,
+            3,5,false,io.github.niqzaz.slimewars.model.BiomeRule.FOREST,ExpeditionObjective.DUAL_RELAY);
+        session.update(.05);
+        session.getWorld().getBase(7).capture(Faction.PLAYER,10);
+        session.getWorld().getBase(8).capture(Faction.PLAYER,10);
+        session.update(.05);assertEquals(MatchState.VICTORY,session.getState());
+        assertEquals(0,e.medals(session));
+        c.recordExpedition(Difficulty.EASY,session);
+        assertEquals(0,store.writes);assertEquals(1,c.progress().expeditions().frontier());
+    }
     @Test void controllerWritesOnlyVictoryAndImportsNewProgress(){
         var store=new ProgressTransferTest.Storage("v2");
         CampaignController c=new CampaignController(store);
