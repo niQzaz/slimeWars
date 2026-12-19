@@ -20,3 +20,6 @@ The source of truth is `game/.../UiTheme.java`. Geometry is expressed in 1100×7
 
 ## Review
 Check both endpoints of gradients for text contrast, all four corners at 2×, hover/pressed/focus/selected/disabled state, and Russian/English copy at compact widths. Test 16:9, 18:9, 19.5:9, 20:9, 21:9, 4:3 and compact desktop. Physical dp/safe cuts and Android FPS must be validated on devices; design units alone do not prove accessibility.
+
+## Continuous battlefield (0.14.2-dev)
+The world biome covers the full window without distortion; the original camera and safe hit coordinates remain unchanged. Background-only projection covers safe-area and letterbox margins. Soft vertical scrims (0.85 at the outer edge, fading to zero in the field) protect header/footer text and replace the three separate framed panels. Pause and share controls remain discrete interactive surfaces. The modal scrim covers the full image; its actual dialog stays inside the safe viewport. No board frame or horizontal gutters.

@@ -6,6 +6,9 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.utils.Disposable;
 import io.github.niqzaz.slimewars.match.*;
 import io.github.niqzaz.slimewars.ai.Difficulty;
@@ -17,7 +20,7 @@ import java.util.Locale;
 
 /** Original "gel garden" geometry and a single readable bitmap-font atlas. State is read-only. */
 final class WorldRenderer implements Disposable {
-    private static final Color BG=UiTheme.BG,PANEL=UiTheme.PANEL,BOARD=UiTheme.BOARD,BORDER=UiTheme.BORDER,
+    private static final Color BOARD=UiTheme.BOARD,
         WHITE=UiTheme.WHITE,FADED=UiTheme.MUTED,PLAYER=UiTheme.MINT,ENEMY=UiTheme.CORAL,
         NEUTRAL=UiTheme.LILAC,INK=UiTheme.INK,NURSERY=UiTheme.GOLD,FORTRESS=UiTheme.FORTRESS,RELAY=UiTheme.RELAY,
         GOLD=UiTheme.GOLD;
@@ -26,6 +29,8 @@ final class WorldRenderer implements Disposable {
     private final UiSurface surface=new UiSurface(shapes);
     private final UiIcons icons=new UiIcons(shapes);
     private final SpriteBatch batch = new SpriteBatch();
+    private final Matrix4 backdropProjection = new Matrix4();
+    private BackdropLayout backdrop;
     private final UiTypography typography=new UiTypography();
     private final GelArt art;
     private final UiText ui;
@@ -40,30 +45,30 @@ final class WorldRenderer implements Disposable {
         this.ui=ui;this.difficulty=difficulty;this.art=art; swarms=new SwarmRenderer(art);atmosphere=new Atmosphere(art);fxRenderer=new BattleFxRenderer(art);
     }
 
-    void render(Camera camera, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
+    void resize(Viewport viewport, int displayWidth, int displayHeight) {
+        Camera camera=viewport.getCamera();
+        backdrop=BackdropLayout.fullWindow(camera.position.x-camera.viewportWidth/2,
+            camera.position.y-camera.viewportHeight/2,camera.viewportWidth,camera.viewportHeight,
+            viewport.getScreenX(),viewport.getScreenY(),viewport.getScreenWidth(),viewport.getScreenHeight(),
+            Math.max(1,displayWidth),Math.max(1,displayHeight));
+        backdropProjection.setToOrtho2D(backdrop.x(),backdrop.y(),backdrop.width(),backdrop.height());
+    }
+
+    void render(Viewport viewport, BattleSession session, String feedback, DispatchGesture gesture, ShareMenu menu,
                 CampaignLevel level, TutorialGuide.Hint hint, boolean hasNext, String warning, BattleFx fx, boolean reducedMotion,GraphicsQuality quality,float resultAge,String frameSummary,BattleInputController input) {
+        Camera camera=viewport.getCamera();
+        float worldWidth=camera.viewportWidth;
+        Biome biome=session.expedition()==null?Biome.forLevel(level):Biome.values()[session.expedition().biomeIndex()];
+        double clock=session.getTick()*.05+session.getRenderOffsetSeconds();
+        // Full-window environment is purely visual; the safe viewport is restored
+        // before any game geometry, labels or hit targets are drawn.
+        drawEnvironment(viewport,biome,quality,reducedMotion,clock);
         shapes.setProjectionMatrix(camera.combined);
         batch.setProjectionMatrix(camera.combined);
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        float worldWidth = camera.viewportWidth;
-        drawBackground(session, worldWidth,input,reducedMotion);
-        shapes.end();
-        Gdx.gl.glDisable(GL20.GL_BLEND);
-        batch.begin();
-        batch.setColor(Color.WHITE);
-        Biome biome=session.expedition()==null?Biome.forLevel(level):Biome.values()[session.expedition().biomeIndex()];
-        float boardLeft=HudLayout.left(worldWidth)+17;
-        double clock = session.getTick() * .05 + session.getRenderOffsetSeconds();
-        batch.setColor(.83f,.83f,.87f,1);
-        art.floor(batch,biome,boardLeft,HudLayout.BOARD_BOTTOM+4,worldWidth-34,467);
-        batch.setColor(1,1,1,1);
-        atmosphere.draw(batch,biome,quality,reducedMotion,clock,boardLeft,HudLayout.BOARD_BOTTOM+4,worldWidth-34,467);
-        batch.end();
-        Gdx.gl.glEnable(GL20.GL_BLEND);
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        drawHudControls(session,worldWidth,input,reducedMotion);
         Base selected = session.getSelectedBase();
         boolean dragging = gesture != null && gesture.isDragging();
         Base source = dragging ? gesture.source() : selected;
@@ -141,7 +146,7 @@ final class WorldRenderer implements Disposable {
         drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null || level.hasSpecializations());
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
-        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(session, worldWidth, level, hasNext, warning,resultAge,reducedMotion,input);
+        if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(viewport,session, worldWidth, level, hasNext, warning,resultAge,reducedMotion,input);
     }
 
     private void drawTutorialCue(BattleSession session,TutorialGuide.Hint hint,double clock) {
@@ -168,12 +173,41 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawBackground(BattleSession session, float worldWidth,BattleInputController input,boolean reduced) {
-        float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
-        rect(BG, left, 0, worldWidth, 700);
-        glass(left+12,598,worldWidth-24,94);
-        glass(left+12,8,worldWidth-24,99);
-        surface.outlined(left+12,HudLayout.BOARD_BOTTOM,worldWidth-24,475,8,UiTheme.STROKE,BORDER,BOARD,BOARD);
+    /** Single biome, no board frame: aspect-preserving cover extends behind the HUD
+     * and into any notch/letterbox area, without extending simulation or touch bounds. */
+    private void drawEnvironment(Viewport viewport,Biome biome,GraphicsQuality quality,boolean reduced,double clock){
+        HdpiUtils.glViewport(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
+        batch.setProjectionMatrix(backdropProjection);
+        batch.begin();
+        batch.setColor(.83f,.83f,.87f,1);
+        art.floor(batch,biome,backdrop.x(),backdrop.y(),backdrop.width(),backdrop.height());
+        batch.setColor(Color.WHITE);
+        atmosphere.draw(batch,biome,quality,reduced,clock,backdrop.x(),backdrop.y(),backdrop.width(),backdrop.height());
+        batch.end();
+
+        shapes.setProjectionMatrix(backdropProjection);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        Color shade=UiTheme.HUD_SHADE, clear=UiTheme.HUD_CLEAR;
+        float x=backdrop.x(), y=backdrop.y(), width=backdrop.width(), top=y+backdrop.height();
+        // Hold text contrast near the edges; fade beneath the central battlefield.
+        // No opaque plate, stroke or gap interrupts the living background.
+        shadeBand(x,y,width,BackdropLayout.FOOTER_SOLID,shade,shade);
+        shadeBand(x,BackdropLayout.FOOTER_SOLID,width,BackdropLayout.FOOTER_FADE,shade,clear);
+        shadeBand(x,BackdropLayout.HEADER_FADE,width,BackdropLayout.HEADER_SOLID,clear,shade);
+        shadeBand(x,BackdropLayout.HEADER_SOLID,width,top,shade,shade);
+        shapes.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        viewport.apply();
+    }
+
+    private void shadeBand(float x,float low,float width,float high,Color bottom,Color top){
+        if(high>low)shapes.rect(x,low,width,high-low,bottom,bottom,top,top);
+    }
+
+    private void drawHudControls(BattleSession session, float worldWidth,BattleInputController input,boolean reduced) {
+        float left=HudLayout.left(worldWidth);
         HudLayout.Area pause=HudLayout.pause(worldWidth);
         if(session.isPaused()||session.getState()!=MatchState.RUNNING)
             surface.button(pause,UiSurface.Role.SECONDARY,false,0,false);
@@ -393,17 +427,24 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawOverlay(BattleSession session, float worldWidth, CampaignLevel level, boolean hasNext, String warning,float age,boolean reduced,BattleInputController input) {
+    private void drawOverlay(Viewport viewport,BattleSession session, float worldWidth, CampaignLevel level, boolean hasNext, String warning,float age,boolean reduced,BattleInputController input) {
         MatchState state=session.getState();
         Expedition sector=session.expedition();
         boolean paused=state==MatchState.RUNNING && session.isPaused(), sandbox=level==null&&sector==null;
         Color color=paused?WHITE:state==MatchState.VICTORY?PLAYER:state==MatchState.DEFEAT?ENEMY:NEUTRAL;
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        // Dim the entire continuous background, including any safe-area margins.
+        HdpiUtils.glViewport(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
+        shapes.setProjectionMatrix(backdropProjection);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         float opacity=reduced?UiTheme.SCRIM.a:.60f+(UiTheme.SCRIM.a-.60f)*VisualMotion.ease(age/.16f);
         shapes.setColor(UiTheme.SCRIM.r,UiTheme.SCRIM.g,UiTheme.SCRIM.b,opacity);
-        shapes.rect(HudLayout.left(worldWidth),0,worldWidth,700);
+        shapes.rect(backdrop.x(),backdrop.y(),backdrop.width(),backdrop.height());
+        shapes.end();
+        viewport.apply();
+        shapes.setProjectionMatrix(viewport.getCamera().combined);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
         surface.fill(280,144,540,347,UiTheme.DIALOG_RADIUS,UiTheme.SHADOW);
         surface.panel(280,149,540,347,UiTheme.DIALOG_RADIUS);
         button(HudLayout.RESUME,paused||state==MatchState.VICTORY?UiSurface.Role.PRIMARY:
@@ -467,20 +508,12 @@ final class WorldRenderer implements Disposable {
         };
     }
 
-    private void glass(float x,float y,float w,float h){
-        surface.panel(x,y,w,h,UiTheme.RADIUS);
-    }
     private void button(HudLayout.Area a,UiSurface.Role role,BattleInputController input,boolean reduced) {
         surface.button(a,role,input.hovered(a),input.press(a,reduced),input.focused(a));
     }
 
     private void rounded(Color color,float x,float y,float w,float h,float radius){
         surface.fill(x,y,w,h,radius,color);
-    }
-
-    private void rect(Color color,float x,float y,float w,float h) {
-        shapes.setColor(color);
-        shapes.rect(x,y,w,h);
     }
 
     private String t(String en){return ui.t(en);}

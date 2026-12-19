@@ -30,6 +30,10 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Continuous battlefield (0.14.2-dev)
+
+Full-window biome art extends behind the HUD and safe-area margins; soft edge gradients replace the framed board/header/footer. Base coordinates, simulation and interactions are unchanged.
+
 ## Premium visual polish (0.14.1-dev)
 
 Original gel-garden art, unified rounded UI surfaces and input states, calmer controls and HUD. See [research](docs/design-research.md) and [design system](docs/design-system.md). Visual acceptance and device QA tracked separately.

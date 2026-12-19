@@ -19,7 +19,8 @@ final class UiTheme {
         NEUTRAL_TOP=Color.valueOf("DCD4F2"), NEUTRAL_BOTTOM=Color.valueOf("B8ABD8"),
         SHADOW=new Color(0.018f,0.038f,0.06f,.55f),
         DARK_PANEL=new Color(.030f,.067f,.09f,.91f),
-        SCRIM=new Color(.022f,.038f,.058f,.83f);
+        SCRIM=new Color(.022f,.038f,.058f,.83f),
+        HUD_SHADE=new Color(.022f,.038f,.050f,.85f), HUD_CLEAR=new Color(.022f,.038f,.050f,0);
     static final float RADIUS=16, DIALOG_RADIUS=24, STROKE=2, FOCUS_STROKE=3,
         SPACE_SMALL=8, SPACE=16, SPACE_LARGE=24, PRESS_SECONDS=.10f;
     private UiTheme(){}

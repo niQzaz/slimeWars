@@ -95,7 +95,7 @@ public final class GameScreen extends ScreenAdapter {
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
-        renderer.render(viewport.getCamera(), session, feedback, input.getGesture(), input.getShareMenu(),
+        renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
             level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), campaign.warning(),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
@@ -116,6 +116,7 @@ public final class GameScreen extends ScreenAdapter {
         // Keep the original map centered; wide phones gain usable space beside it, not stretched bases.
         viewport.getCamera().position.set(LevelFactory.WORLD_WIDTH / 2f, LevelFactory.WORLD_HEIGHT / 2f, 0);
         viewport.apply();
+        renderer.resize(viewport,width,height);
         input.resetGesture();
     }
 
