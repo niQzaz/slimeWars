@@ -6,11 +6,15 @@ import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.Screen;
 import io.github.niqzaz.slimewars.campaign.*;
 import java.util.function.Supplier;
+import io.github.niqzaz.slimewars.evolution.*;
+import io.github.niqzaz.slimewars.match.BattleSession;
+import java.nio.file.Path;
 import io.github.niqzaz.slimewars.match.Expedition;
 
 /** Owns navigation and the one local progression snapshot; old screens are disposed. */
 public final class SlimeWarsGame extends Game {
     private CampaignController campaign;
+    private EvolutionStore evolution;
     private boolean transitionPending;
     private GelArt art;
     private AudioDirector audio;
@@ -42,7 +46,36 @@ public final class SlimeWarsGame extends Game {
             public String read(){return preferences().getString("snapshot","");}
             public void write(String snapshot){Preferences p=preferences();p.putString("snapshot",snapshot);p.flush();}
         });
+        Path checkpoint=Gdx.app.getType()==com.badlogic.gdx.Application.ApplicationType.Desktop
+            ?java.nio.file.Paths.get(System.getProperty("user.home"),".slimewars","evolution-v1")
+            :Gdx.files.local("evolution-v1").file().toPath();
+        evolution=new EvolutionStore(checkpoint);
         setScreen(new MenuScreen(this,campaign,MenuLayout.Page.HOME));
+    }
+    EvolutionStore evolution(){return evolution;}
+    void openEvolution(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.EVOLUTION));}
+    void startEvolution(){
+        if(transitionPending)return;
+        EvolutionRun run=evolution.run();
+        if(run==null||run.finished())
+            evolution.save(EvolutionRun.start(new java.util.Random().nextLong(),settings.difficulty()));
+    }
+    void continueEvolution(){
+        if(transitionPending)return;
+        EvolutionRun run=evolution.run();
+        if(run==null||run.finished()||run.phase()==EvolutionRun.Phase.REWARD)return;
+        EvolutionRun next=run.begin();
+        if(evolution.save(next))navigate(()->new GameScreen(this,campaign,null,next.expedition(),next));
+    }
+    void chooseEvolution(Mutation mutation){
+        EvolutionRun run=evolution.run();
+        if(!transitionPending&&run!=null&&run.phase()==EvolutionRun.Phase.REWARD)evolution.save(run.choose(mutation));
+    }
+    boolean finishEvolution(EvolutionRun battle,BattleSession session){
+        EvolutionRun current=evolution.run();
+        if(current==null)return false;
+        if(!current.equals(battle))return current.equals(battle.finish(session));
+        return evolution.save(battle.finish(session));
     }
     void openBattle(CampaignLevel level) {
         if(level!=null&&!campaign.progress().unlocked(level))return;
