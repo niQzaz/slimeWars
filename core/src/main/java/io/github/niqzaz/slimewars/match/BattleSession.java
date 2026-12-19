@@ -10,6 +10,7 @@ import io.github.niqzaz.slimewars.model.Position;
 import io.github.niqzaz.slimewars.simulation.GameSimulation;
 
 import java.util.Objects;
+import java.util.List;
 
 /**
  * Headless match controller. Translates a player selection/dispatch into a validated
@@ -24,6 +25,7 @@ public final class BattleSession {
     private final GameSimulation simulation;
     private final EnemyAi opponent;
     private final ExpeditionGoal goal;
+    private final int evolutionStage, evolutionStages;
     private MatchState state;
     private boolean paused;
     private Integer selectedBaseId;
@@ -40,14 +42,32 @@ public final class BattleSession {
     }
 
     public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition) {
+        this(world,opponent,expedition,0);
+    }
+    public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition,int evolutionStage){
+        this(world,opponent,expedition,evolutionStage,evolutionStage>0?3:0);
+    }
+    public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition,int evolutionStage,int evolutionStages){
+        this(world,opponent,expedition,evolutionStage,evolutionStages,expedition==null?ExpeditionObjective.CONQUEST:ExpeditionObjective.legacy(expedition));
+    }
+    public BattleSession(GameWorld world,EnemyAi opponent,Expedition expedition,int evolutionStage,int evolutionStages,ExpeditionObjective objective){
+        if(evolutionStage<0||evolutionStage>evolutionStages)throw new IllegalArgumentException("Invalid run stage");
+        this.evolutionStage=evolutionStage;this.evolutionStages=evolutionStages;
         this.opponent = opponent;
-        this.goal=expedition==null?null:new ExpeditionGoal(expedition);
+        this.goal=expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
         this.world = Objects.requireNonNull(world, "world");
+        if(objective.apex()!=(world.apex()!=null)||(objective.apex()&&world.apex().kind()!=objective.apexKind()))
+            throw new IllegalArgumentException("Apex objective and world must agree");
         this.simulation = new GameSimulation(world);
         this.state = MatchState.evaluate(world);
     }
 
+    public int evolutionStage(){return evolutionStage;}
+    public int evolutionStages(){return evolutionStages;}
     public Expedition expedition(){return goal==null?null:goal.expedition;}
+    public ExpeditionObjective objective(){return goal==null?ExpeditionObjective.CONQUEST:goal.objective;}
+    public List<Integer> objectiveTargets(){return goal==null?List.of():goal.targets;}
+    public int objectiveOwned(Faction faction){return goal==null?0:goal.owned(world,faction);}
     public int expeditionHeldTicks(){return goal==null?0:goal.held();}
     public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}
     public boolean expeditionTrailMastered(){return goal!=null&&goal.mastered();}

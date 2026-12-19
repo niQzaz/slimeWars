@@ -67,7 +67,9 @@ public final class CampaignController {
     public void recordExpedition(Difficulty difficulty,BattleSession session){
         Expedition sector=session.expedition();
         if(sector==null||session.getState()!=MatchState.VICTORY||session.getTick()<=0||!progress.expeditions().unlocked(sector.number()))return;
-        CampaignProgress updated=progress.withExpeditions(progress.expeditions().win(sector,difficulty,session.getTick(),sector.medals(session)));
+        int medals=sector.medals(session);
+        if(medals==0)return;
+        CampaignProgress updated=progress.withExpeditions(progress.expeditions().win(sector,difficulty,session.getTick(),medals));
         if(updated!=progress){progress=updated;dirty=true;}
         persistVictory();
     }
