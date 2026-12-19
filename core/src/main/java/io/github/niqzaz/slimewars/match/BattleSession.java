@@ -23,6 +23,7 @@ public final class BattleSession {
     private final GameWorld world;
     private final GameSimulation simulation;
     private final EnemyAi opponent;
+    private final ExpeditionGoal goal;
     private MatchState state;
     private boolean paused;
     private Integer selectedBaseId;
@@ -35,11 +36,22 @@ public final class BattleSession {
 
     /** A new session gets its own opponent and tick schedule. */
     public BattleSession(GameWorld world, EnemyAi opponent) {
+        this(world,opponent,null);
+    }
+
+    public BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition) {
         this.opponent = opponent;
+        this.goal=expedition==null?null:new ExpeditionGoal(expedition);
         this.world = Objects.requireNonNull(world, "world");
         this.simulation = new GameSimulation(world);
         this.state = MatchState.evaluate(world);
     }
+
+    public Expedition expedition(){return goal==null?null:goal.expedition;}
+    public int expeditionHeldTicks(){return goal==null?0:goal.held();}
+    public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}
+    public boolean expeditionTrailMastered(){return goal!=null&&goal.mastered();}
+    private MatchState evaluate(){return goal==null?MatchState.evaluate(world):goal.state(world);}
 
     public GameWorld getWorld() { return world; }
     public MatchState getState() { return state; }
@@ -89,12 +101,12 @@ public final class BattleSession {
         if (state != MatchState.RUNNING || paused) {
             return;
         }
-        simulation.updateWhile(seconds, () -> MatchState.evaluate(world) == MatchState.RUNNING, () -> {
+        simulation.updateWhile(seconds, () -> evaluate() == MatchState.RUNNING, () -> {
             if (opponent != null) {
                 opponent.update(world, simulation.getTick());
             }
-        });
-        state = MatchState.evaluate(world);
+        }, () -> {if(goal!=null)goal.tick(world);});
+        state = evaluate();
         if (state != MatchState.RUNNING || getSelectedBase() == null) {
             cancelSelection();
         }

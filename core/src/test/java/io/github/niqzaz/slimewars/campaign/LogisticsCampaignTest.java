@@ -28,7 +28,7 @@ final class LogisticsCampaignTest {
         for(CampaignLevel level:CampaignLevel.values())if(!level.hasSpecializations())
             for(Difficulty d:Difficulty.values())assertEquals(original.bestTicks(level,d),transferred.progress().bestTicks(level,d));
         assertEquals(ProgressCodec.Status.CORRUPT,ProgressCodec.decode(OLD+"|rootworks:normal:600").status());
-        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v4|future").status());
+        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v5|future").status());
     }
     @Test void expandedSaveSupportsEveryRecordAtMaximumTickCount(){
         CampaignProgress full=new CampaignProgress();

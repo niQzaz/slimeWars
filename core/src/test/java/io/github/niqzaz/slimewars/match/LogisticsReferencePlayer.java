@@ -8,6 +8,9 @@ public final class LogisticsReferencePlayer {
     public record Order(int from,int to,DispatchShare share,double score){}
     private LogisticsReferencePlayer(){}
     public static Order choose(GameWorld world){
+        return choose(world,0);
+    }
+    public static Order choose(GameWorld world,int priority){
         Order best=null;
         for(Base from:world.getBases())if(from.getOwner()==Faction.PLAYER&&from.getGarrison()>1)
             for(Base to:world.getBases())if(to!=from){
@@ -22,7 +25,7 @@ public final class LogisticsReferencePlayer {
                 for(DispatchShare sh:DispatchShare.values()){
                     int units=sh.unitsFrom(from.getGarrison());
                     if(units<need||from.getGarrison()-units<from.previewHostileDamage(Math.max(0,hostile-friendly))-2)continue;
-                    double score=(defend?180:to.getOwner()==Faction.NEUTRAL?85:130)-eta*9-units*.65
+                    double score=(defend?180:to.getOwner()==Faction.NEUTRAL?85:130)+(to.getId()==priority?150:0)-eta*9-units*.65
                         +(to.getRole()==BaseRole.NURSERY?10:0)+Math.min(10,world.networkImportance(to.getId())*2);
                     if(best==null||score>best.score())best=new Order(from.getId(),to.getId(),sh,score);
                     break;

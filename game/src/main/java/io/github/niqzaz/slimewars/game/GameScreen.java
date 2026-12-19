@@ -9,6 +9,7 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
 import io.github.niqzaz.slimewars.match.LevelFactory;
+import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.campaign.*;
 
@@ -21,6 +22,7 @@ public final class GameScreen extends ScreenAdapter {
     private final SlimeWarsGame game;
     private final CampaignController campaign;
     private final Difficulty difficulty;
+    private final Expedition expedition;
     private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
@@ -34,7 +36,11 @@ public final class GameScreen extends ScreenAdapter {
     private int safeLeft, safeRight, safeTop, safeBottom;
 
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level) {
+        this(game,campaign,level,null);
+    }
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level, Expedition expedition) {
         this.game=game;
+        this.expedition=expedition;
         this.campaign=campaign;
         this.level=level;
         this.difficulty=game.settings().difficulty();
@@ -43,15 +49,16 @@ public final class GameScreen extends ScreenAdapter {
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         input=new BattleInputController(viewport,session,this::restart,
-            level==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+            level==null&&expedition==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
     }
 
     private boolean hasNext() {
+        if(expedition!=null)return session.getState()==MatchState.VICTORY&&expedition.number()<Expedition.COUNT&&campaign.progress().expeditions().unlocked(expedition.number()+1);
         return level!=null && session.getState()==MatchState.VICTORY &&
             level.next()!=null && campaign.progress().unlocked(level.next());
     }
-    private void exit() { game.openMenu(level!=null); }
-    private void resultPrimary() { if(hasNext()) game.openBattle(level.next()); else restart(); }
+    private void exit() { if(expedition!=null)game.openExpeditions(expedition.number());else game.openMenu(level!=null); }
+    private void resultPrimary() { if(hasNext()){if(expedition!=null)game.openExpedition(new Expedition(expedition.number()+1));else game.openBattle(level.next());}else restart(); }
 
     @Override
     public void show() {
@@ -80,6 +87,7 @@ public final class GameScreen extends ScreenAdapter {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             resultRecorded=true;
             if(level!=null) campaign.recordResult(level,difficulty,session);
+            else if(expedition!=null)campaign.recordExpedition(difficulty,session);
         }
         game.audio().play(cue);
         if(session.getState()!=MatchState.RUNNING)resultAge=Math.min(2,resultAge+Math.max(0,Math.min(delta,.1f)));
@@ -139,6 +147,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
+        if(expedition!=null)return expedition.newSession(difficulty);
         return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)
             :level.newSession(difficulty);
     }

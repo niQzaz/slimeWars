@@ -38,11 +38,17 @@ public final class EnemyAi {
     private record Threat(long attackers, long reinforcements, double firstArrival) {}
 
     private final Settings settings;
+    private final int priorityTarget;
     private long nextDecisionTick;
     private final Map<Integer,DefenseForecast.Pressure> pressures = new HashMap<>();
 
     public EnemyAi(Settings settings) {
+        this(settings,0);
+    }
+
+    public EnemyAi(Settings settings,int priorityTarget) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.priorityTarget=priorityTarget;
         nextDecisionTick = settings.initialDelayTicks();
     }
 
@@ -55,7 +61,7 @@ public final class EnemyAi {
         nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
         if(settings.strategic()) {
-            Order order=StrategicAi.choose(world,settings);
+            Order order=StrategicAi.choose(world,settings,priorityTarget);
             return order==null?null:new SendArmyCommand(Faction.ENEMY,order.sourceId(),order.targetId(),order.units()).execute(world);
         }
         pressures.clear();

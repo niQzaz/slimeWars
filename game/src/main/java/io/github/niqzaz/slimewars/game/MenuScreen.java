@@ -11,6 +11,9 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.campaign.*;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.model.Faction;
+import io.github.niqzaz.slimewars.model.GameWorld;
+import io.github.niqzaz.slimewars.model.Base;
+import io.github.niqzaz.slimewars.match.Expedition;
 
 import java.util.Locale;
 
@@ -36,12 +39,18 @@ final class MenuScreen extends ScreenAdapter {
     private final GlyphLayout glyph=new GlyphLayout();
     private final MenuInput input=new MenuInput();
     private MenuLayout.Page page;
-    private int levelPage;
+    private int levelPage,sector;
+    private Expedition expedition;
+    private GameWorld expeditionPreview;
     private String toolsStatus="";
     private boolean toolsError;
     private int leftInset,rightInset,topInset,bottomInset;
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
+        this(game,campaign,page,campaign.progress().expeditions().frontier());
+    }
+    MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page,int sector) {
         this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.atmosphere=new Atmosphere(art);this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
+        selectSector(Math.min(sector,campaign.progress().expeditions().frontier()));
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
 
@@ -88,6 +97,7 @@ final class MenuScreen extends ScreenAdapter {
             case LEVELS->levelShapes(progress);
             case SETTINGS->settingsShapes();
             case TOOLS->toolsShapes();
+            case EXPEDITIONS->expeditionShapes();
         }
         shapes.end();
         batch.begin();batch.setColor(Color.WHITE);
@@ -101,6 +111,7 @@ final class MenuScreen extends ScreenAdapter {
             case LEVELS->{levelArt();levelText(progress);}
             case SETTINGS->settingsText();
             case TOOLS->toolsText(progress);
+            case EXPEDITIONS->expeditionText(progress.expeditions());
         }
         if(!campaign.warning().isEmpty()&&page==MenuLayout.Page.LEVELS)
             centerFit(t(campaign.warning()),550,119,19,900,CORAL);
@@ -124,6 +135,7 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.LEVELS,BORDER,false);
         button(MenuLayout.SKIRMISH,BORDER,false);
         button(MenuLayout.SETTINGS,BORDER,false);
+        button(MenuLayout.EXPEDITIONS,MINT,true);
         float fraction=progress.completedCount()/(float)CampaignLevel.values().length;
         panel(578,155,429,11,BORDER);
         if(fraction>0){shapes.setColor(MINT);shapes.rect(578,155,429*fraction,11);}
@@ -139,6 +151,7 @@ final class MenuScreen extends ScreenAdapter {
             MenuLayout.CONTINUE.centerX(),MenuLayout.CONTINUE.centerY(),34,410,INK);
         center(t("Choose level"),MenuLayout.LEVELS.centerX(),MenuLayout.LEVELS.centerY(),31,WHITE);
         centerFit(t("Skirmish")+" / "+ui().difficulty(game.settings().difficulty()),MenuLayout.SKIRMISH.centerX(),MenuLayout.SKIRMISH.centerY(),31,405,WHITE);
+        centerFit(t("Expeditions")+" / "+progress.expeditions().cleared()+" / "+Expedition.COUNT,MenuLayout.EXPEDITIONS.centerX(),MenuLayout.EXPEDITIONS.centerY(),28,455,INK);
         center(t("Settings"),MenuLayout.SETTINGS.centerX(),MenuLayout.SETTINGS.centerY(),26,WHITE);
         fit(t(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION"),578,325,20,280,MINT);
         centerFit(progress.continueLevel().isTutorial()?t("TRAINING"):ui().difficulty(game.settings().difficulty()),952,315,19,135,MUTED);
@@ -146,6 +159,67 @@ final class MenuScreen extends ScreenAdapter {
         fit(t(progress.continueLevel().description()),578,245,21,429,MUTED);
         text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),578,199,25,WHITE);
         fit(t("Best times saved on this device"),578,131,21,429,MUTED);
+    }
+    private void selectSector(int n){
+        sector=Math.max(1,Math.min(n,campaign.progress().expeditions().frontier()));
+        expedition=new Expedition(sector);
+        expeditionPreview=expedition.newWorld();
+    }
+    private void expeditionShapes(){
+        panel(65,151,540,390,DARK_GLASS);
+        panel(624,151,411,390,DARK_GLASS);
+        button(MenuLayout.BACK,BORDER,false);
+        if(sector>1)button(MenuLayout.EXP_PREV,BORDER,false);
+        if(sector<campaign.progress().expeditions().frontier())button(MenuLayout.EXP_NEXT,BORDER,false);
+        button(MenuLayout.EXP_PLAY,MINT,true);
+        for(Difficulty d:Difficulty.values())button(MenuLayout.difficulty(d,1100),
+            game.settings().difficulty()==d?MINT:BORDER,game.settings().difficulty()==d);
+    }
+    private void expeditionText(ExpeditionProgress progress){
+        text(t("Expeditions"),65,665,49,WHITE);
+        fit(t("Sectors cleared")+" "+progress.cleared()+"/"+Expedition.COUNT+"   "+t("Medals")+" "+progress.medals(game.settings().difficulty())+"/"+(Expedition.COUNT*3),
+            66,605,27,485,MINT);
+        for(Difficulty d:Difficulty.values()){
+            HudLayout.Area a=MenuLayout.difficulty(d,1100);
+            centerFit(ui().difficulty(d),a.centerX(),a.centerY(),23,a.width()-12,game.settings().difficulty()==d?INK:WHITE);
+        }
+        fit(t("Sector")+" "+sector+" / "+Expedition.COUNT+"   "+t(switch(expedition.layout()){
+            case CROSSING->"Crossing";case FLANKS->"Twin fronts";case SIEGE->"Shell siege";}),83,520,30,502,WHITE);
+        Biome biome=Biome.values()[expedition.biomeIndex()];
+        art.floor(batch,biome,82,202,506,270);
+        for(Base base:expeditionPreview.getBases()){
+            float x=82+(float)base.getPosition().x()/1100*506;
+            float y=202+((float)base.getPosition().y()-115)/475*270;
+            if(expedition.control()&&base.getId()==expedition.targetId()){
+                batch.setColor(GOLD);
+                batch.draw(art.nest(Faction.NEUTRAL,1),x-24,y-24,48,48);
+                batch.setColor(Color.WHITE);
+            }
+            batch.draw(art.nest(base.getOwner(),1),x-17,y-17,34,34);
+        }
+        fit(t(biome.title),84,185,23,500,MUTED);
+        fit(t(expedition.control()?"Hold the relay":"Total conquest"),642,520,31,375,WHITE);
+        fit(t(expedition.control()?"Hold the golden relay for 20 seconds.":"Eliminate all enemy bases and armies."),642,470,24,375,MUTED);
+        if(expedition.control())fit(t("Both sides can win by holding it."),642,437,22,375,MUTED);
+        var record=progress.record(sector,game.settings().difficulty());
+        int bits=record==null?0:record.medals();
+        medalLine("Win the battle",1,bits,380);
+        medalLine(t("Win within")+" "+expedition.speedSeconds()+" "+t("sec"),2,bits,334,true);
+        medalLine("Build a level II trail and win",4,bits,288);
+        fit(t("Best time")+": "+(record==null?t("No record"):preciseTime(record.ticks())),
+            642,228,27,375,GOLD);
+        fit(t("Medals improve your record, not your army."),642,185,20,375,MUTED);
+        center(t("Home"),MenuLayout.BACK.centerX(),72,28,WHITE);
+        if(sector>1)centerFit(t("Previous"),MenuLayout.EXP_PREV.centerX(),72,25,155,WHITE);
+        if(sector<progress.frontier())centerFit(t("Next"),MenuLayout.EXP_NEXT.centerX(),72,25,155,WHITE);
+        center(t(record==null?"Play":"Replay"),MenuLayout.EXP_PLAY.centerX(),72,31,INK);
+        if(!campaign.warning().isEmpty())centerFit(t(campaign.warning()),550,127,18,900,CORAL);
+    }
+    private void medalLine(String label,int flag,int bits,float y){medalLine(label,flag,bits,y,false);}
+    private void medalLine(String label,int flag,int bits,float y,boolean translated){
+        boolean earned=(bits&flag)!=0;
+        text(earned?"★":"☆",642,y,30,earned?GOLD:MUTED);
+        fit(translated?label:t(label),679,y,24,336,earned?WHITE:MUTED);
     }
     private void levelShapes(CampaignProgress progress) {
         for(CampaignLevel level:CampaignLevel.values()) {
@@ -345,6 +419,10 @@ final class MenuScreen extends ScreenAdapter {
         switch(choice.action()) {
             case CONTINUE,LEVEL -> game.openBattle(choice.level());
             case SKIRMISH -> game.openBattle(null);
+            case EXPEDITIONS -> {selectSector(campaign.progress().expeditions().frontier());page=MenuLayout.Page.EXPEDITIONS;}
+            case EXP_PLAY -> game.openExpedition(expedition);
+            case EXP_PREV -> selectSector(sector-1);
+            case EXP_NEXT -> selectSector(sector+1);
             case LEVELS -> {page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());}
             case SETTINGS -> page=MenuLayout.Page.SETTINGS;
             case MUSIC -> game.changeSettings(game.settings().toggleMusic());
@@ -395,8 +473,8 @@ final class MenuScreen extends ScreenAdapter {
             if(button!=Input.Buttons.LEFT||!touches.remove(pointer))return false;
             if(pointer==active&&!cancelled&&inside(x,y)){
                 unproject(x,y);
-                MenuLayout.Choice a=MenuLayout.pick(page,origin.x,origin.y,campaign.progress(),viewport.getWorldWidth(),levelPage);
-                MenuLayout.Choice b=MenuLayout.pick(page,point.x,point.y,campaign.progress(),viewport.getWorldWidth(),levelPage);
+                MenuLayout.Choice a=MenuLayout.pick(page,origin.x,origin.y,campaign.progress(),viewport.getWorldWidth(),levelPage,sector);
+                MenuLayout.Choice b=MenuLayout.pick(page,point.x,point.y,campaign.progress(),viewport.getWorldWidth(),levelPage,sector);
                 if(origin.dst(point)<=22&&a.equals(b))choose(b);
             }
             if(touches.size==0)reset();return true;

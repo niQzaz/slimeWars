@@ -176,7 +176,9 @@ separate signing and handheld validation gate.
 | S6c | Base specialization | Playable Standard/Nursery/Fortress/Relay skirmish, deterministic role and AI tests, unchanged campaign | 0.11.0-dev role-map beta |
 | S6d | Campaign expansion | Four original missions teaching roles and network tactics, preserve all original records | 0.12.0-dev implementation; human balance and handheld QA pending |
 | S6e | AI and gameplay balance | Visible-wave forecasts, equal dispatch shares, network defense and counterplay, preserve fair shared rules | 0.13.0-dev implementation; human playtest pending |
-| S6f | Release preparation | Polish tutorial/HUD, stress and handheld profiling, debug-to-release signing plan, device matrix | Next increment |
+| S6f | Replayable Expeditions | 24 seeded tactical sectors, conquest/relay control, independent mastery and durable transfer | 0.14.0-dev replayability beta; human retention and device QA pending |
+| S6g | Release preparation | Polish tutorial/HUD, stress and handheld profiling, debug-to-release signing plan, device matrix | Next stable increment |
+| S6h | Optional replayability follow-up | Shareable seeds and rule modifiers, unrestricted challenge archive only if playtest supports them | Post-feedback |
 | S6 | Internal Android beta | Verified APK/AAB, signed build via owner credentials, device matrix, crash/thermal evidence | 1–2 weeks |
 | S7 | Release and later iOS | Recheck official SDK/store/privacy requirements, real-device QA and owner approval | Depends on accounts/devices |
 

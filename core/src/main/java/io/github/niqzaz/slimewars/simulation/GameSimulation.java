@@ -41,6 +41,11 @@ public final class GameSimulation {
 
     /** A deterministic command hook runs once, before each complete simulation tick. */
     public void updateWhile(double elapsedSeconds, BooleanSupplier keepRunning, Runnable beforeTick) {
+        updateWhile(elapsedSeconds, keepRunning, beforeTick, () -> {});
+    }
+
+    public void updateWhile(double elapsedSeconds, BooleanSupplier keepRunning, Runnable beforeTick, Runnable afterTick) {
+        Objects.requireNonNull(afterTick, "afterTick");
         Objects.requireNonNull(keepRunning, "keepRunning");
         Objects.requireNonNull(beforeTick, "beforeTick");
         if (!Double.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
@@ -62,6 +67,7 @@ public final class GameSimulation {
             }
             beforeTick.run();
             step();
+            afterTick.run();
         }
     }
 
