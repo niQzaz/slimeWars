@@ -28,6 +28,18 @@ enum UiText {
         return Collections.unmodifiableMap(map);
     }
     private static final Map<String,String> RUSSIAN=catalog(
+        e("Expeditions","Экспедиции"),e("Sectors cleared","Секторов пройдено"),e("Medals","Медали"),
+        e("Sector","Сектор"),e("Crossing","Переправа"),e("Twin fronts","Два фронта"),e("Shell siege","Осада панциря"),
+        e("Total conquest","Полный захват"),e("Hold the relay","Удержание узла"),
+        e("Hold the golden relay for 20 seconds.","Удерживай золотой узел 20 секунд."),
+        e("Eliminate all enemy bases and armies.","Уничтожь все базы и армии врага."),
+        e("Both sides can win by holding it.","Любая сторона может победить."),
+        e("Win the battle","Победи в сражении"),e("Win within","Победи за"),e("sec","с"),
+        e("Build a level II trail and win","Создай тропу II и победи"),
+        e("Best time","Лучшее время"),e("Medals improve your record, not your army.","Медали не усиливают армию."),
+        e("Trail medal ready: win to claim","Тропа II создана. Победи для медали."),
+        e("Sector cleared","Сектор пройден"),e("Rival held the relay","Враг удержал узел"),e("Battle lost","Бой проигран"),
+        e("Speed medal earned","Медаль скорости"),e("Trail medal earned","Медаль троп"),
         e("Capture. Connect. Conquer.","Захвати. Свяжи. Победи."),
         e("Offline colony strategy","Офлайн-стратегия колоний"),
         e("Start campaign","Начать кампанию"),e("Continue campaign","Продолжить кампанию"),e("Replay final mission","Повторить финал"),

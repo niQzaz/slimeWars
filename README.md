@@ -30,6 +30,14 @@ On Windows use `gradlew.bat`. Versions: Java 17, Gradle 8.13, libGDX 1.13.1,
 JUnit 5.11.4, Android Gradle Plugin 8.11.1. Android module is automatically
 available with an SDK and can be explicitly enabled/disabled via `-Pandroid`.
 
+## Expeditions (0.14.0-dev)
+- Separate replayable mode: 24 reproducible sectors across three layout families
+  and eight biomes. Conquest or a symmetric 20-second central Relay objective.
+- Each victory unlocks the next sector. Optional speed and route mastery medals
+  provide goals without stat buffs or deadlines. Records are separate by
+  difficulty. Campaign progress is preserved and save transfer includes sectors.
+- Select Expeditions from the home screen. See [rules and QA](docs/expeditions-qa.md).
+
 ## Intelligent Rival (0.13.0-dev)
 - Missions 9–12 and skirmish use a visible-wave forecast with the shared combat,
   production and armor rules. The rival avoids redundant attacks, saves hubs

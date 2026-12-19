@@ -61,6 +61,13 @@ public final class GameWorld {
         return trails.values().stream().filter(this::active).toList();
     }
 
+    /** Cheap fixed-tick query for expedition mastery, without constructing a route list. */
+    public boolean hasTrailAtLevel(Faction faction,int minimum){
+        for(LivingTrail trail:trails.values())
+            if(trail.owner()==faction&&trail.level()>=minimum&&active(trail))return true;
+        return false;
+    }
+
     /** Weighted incident connections; an important junction is worth defending or disrupting. */
     public int networkImportance(int baseId) {
         int value = 0;

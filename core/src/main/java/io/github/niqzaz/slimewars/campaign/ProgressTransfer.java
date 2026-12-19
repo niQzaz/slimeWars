@@ -7,7 +7,7 @@ import java.util.zip.CRC32;
 /** Explicit offline transfer. CRC detects accidental truncation, not authentication. */
 public final class ProgressTransfer {
     static final String PREFIX="SLIMEWARS-1:";
-    static final int MAX_LENGTH=4096;
+    static final int MAX_LENGTH=8192;
     private ProgressTransfer() {}
 
     public static String encode(CampaignProgress progress) {

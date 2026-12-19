@@ -62,10 +62,10 @@ final class CampaignTest {
         }
     }
     @Test void futureVersionPreservedEvenAfterVictory(){
-        Memory store=new Memory();store.data="v4|new-format";
+        Memory store=new Memory();store.data="v5|new-format";
         CampaignController c=new CampaignController(store);
         c.recordResult(FIRST,wonTutorial());
-        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v4|new-format",store.data);
+        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v5|new-format",store.data);
         assertFalse(c.warning().isEmpty());
     }
     @Test void victoryPersistsAndReloadOpensNextNotThird(){
