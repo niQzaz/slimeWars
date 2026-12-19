@@ -6,6 +6,7 @@ import io.github.niqzaz.slimewars.model.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /** Plans one visible action per decision interval. No manual troop sizing or future-state access. */
 final class StrategicAi {
@@ -18,6 +19,9 @@ final class StrategicAi {
         return choose(world,settings,0);
     }
     static EnemyAi.Order choose(GameWorld world,EnemyAi.Settings settings,int priorityTarget){
+        return choose(world,settings,priorityTarget==0?Set.of():Set.of(priorityTarget));
+    }
+    static EnemyAi.Order choose(GameWorld world,EnemyAi.Settings settings,Set<Integer> priorityTargets){
         List<Board> boards=new ArrayList<>();
         List<Source> sources=new ArrayList<>();
         for(Base b:world.getBases()){
@@ -26,7 +30,7 @@ final class StrategicAi {
             boards.add(board);
             if(b.getOwner()!=Faction.ENEMY)continue;
             // The share itself must leave a safe reserve, including visible hostile arrivals.
-            int reserve=settings.reserve()+(b.getId()==priorityTarget?8:0)+Math.min(4,board.network())+(world.isLivingTrailsEnabled()&&b.getRole()==BaseRole.RELAY&&settings.tactical()?2:0);
+            int reserve=settings.reserve()+(priorityTargets.contains(b.getId())?8:0)+Math.min(4,board.network())+(world.isLivingTrailsEnabled()&&b.getRole()==BaseRole.RELAY&&settings.tactical()?2:0);
             List<Integer> shares=new ArrayList<>(4);
             int previous=0;
             for(DispatchShare share:SHARES){
@@ -50,7 +54,7 @@ final class StrategicAi {
                         for(int units:source.shares()){
                             var result=board.forecast().withReinforcement(units,eta);
                             if(!result.holds(Faction.ENEMY))continue;
-                            double score=180+(to.getId()==priorityTarget?120:0)+board.network()*5.0+Math.min(18,to.getProductionRate()*5)
+                            double score=180+(priorityTargets.contains(to.getId())?120:0)+board.network()*5.0+Math.min(18,to.getProductionRate()*5)
                                 -units*.65-eta*6;
                             defense=better(defense,new EnemyAi.Order(from.getId(),to.getId(),units,score));
                             break;
@@ -76,9 +80,9 @@ final class StrategicAi {
                 for(int units:source.shares()){
                     BattleForecast.Result result=board.forecast().withReinforcement(units,eta);
                     if(!result.complete()||result.owner()!=Faction.ENEMY||result.garrison()<settings.captureMargin())continue;
-                    double score=(to.getOwner()==Faction.PLAYER?125:95)+(to.getId()==priorityTarget?120:0)-units*1.6-eta*7;
+                    double score=(to.getOwner()==Faction.PLAYER?125:95)+(priorityTargets.contains(to.getId())?120:0)-units*1.6-eta*7;
                     if(to.getRole()==BaseRole.NURSERY)score+=8;
-                    if(world.isLivingTrailsEnabled()&&to.getRole()==BaseRole.RELAY)score+=7;
+                    if(world.isLivingTrailsEnabled()&&to.getRole()==BaseRole.RELAY)score+=7+world.biome().relayProductionPercent*.4;
                     if(settings.tactical()){
                         // An exposed launch point or active junction is an opportunity for a counterattack.
                         score+=Math.min(24,board.network()*4)+Math.min(18,to.getProductionRate()*8);

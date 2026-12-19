@@ -6,8 +6,8 @@ import java.util.Objects;
 
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
-    enum Page { HOME, LEVELS, SETTINGS, TOOLS, EXPEDITIONS }
-    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT }
+    enum Page { HOME, LEVELS, SETTINGS, TOOLS, EXPEDITIONS, EVOLUTION, ROUTE }
+    enum Action { NONE, CONTINUE, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
@@ -17,6 +17,12 @@ final class MenuLayout {
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(65,97,435,86);
     static final HudLayout.Area SETTINGS=new HudLayout.Area(65,20,435,60);
     static final HudLayout.Area EXPEDITIONS=new HudLayout.Area(548,20,489,65);
+    static final HudLayout.Area EVOLUTION=new HudLayout.Area(644,154,194,60);
+    static final HudLayout.Area ROUTE=new HudLayout.Area(846,154,169,60);
+    static HudLayout.Area routeCard(int i,int count){return count==2?new HudLayout.Area(65+i*500,180,480,252):new HudLayout.Area(65+i*333,180,315,252);}
+    static final HudLayout.Area EV_PRIMARY=new HudLayout.Area(660,34,375,76);
+    static final HudLayout.Area EV_SKIP=new HudLayout.Area(638,34,397,76);
+    static HudLayout.Area mutation(int i){return new HudLayout.Area(65+i*333,165,315,354);}
     static final HudLayout.Area EXP_PREV=new HudLayout.Area(280,34,170,76);
     static final HudLayout.Area EXP_NEXT=new HudLayout.Area(470,34,170,76);
     static final HudLayout.Area EXP_PLAY=new HudLayout.Area(660,34,375,76);
@@ -53,6 +59,9 @@ final class MenuLayout {
     }
     static Choice pick(Page page,float x,float y,CampaignProgress progress,float width,int levelPage,int sector){
         Objects.requireNonNull(progress);
+        if(page==Page.EXPEDITIONS&&EVOLUTION.contains(x,y))return new Choice(Action.EVOLUTION,null);
+        if(page==Page.EXPEDITIONS&&ROUTE.contains(x,y))return new Choice(Action.ROUTE,null);
+        if(page==Page.EVOLUTION||page==Page.ROUTE)return new Choice(Action.NONE,null);
         if(page==Page.HOME) {
             if(CONTINUE.contains(x,y))return new Choice(Action.CONTINUE,progress.continueLevel());
             if(LEVELS.contains(x,y))return new Choice(Action.LEVELS,null);

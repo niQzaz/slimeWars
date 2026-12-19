@@ -1,0 +1,65 @@
+name: SlimeWars Evolving Expeditions validation
+on:
+  push:
+    branches: [feature/evolving-expeditions]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Desktop build and JUnit
+        run: |
+          chmod +x gradlew
+          bash tools/gradle_ci_retry.sh -Pandroid=false :core:test :game:test :lwjgl3:distZip :lwjgl3:installDist
+      - name: Actual desktop UI and regressions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xdotool xclip imagemagick libgl1-mesa-dri
+          xvfb-run -a -s "-screen 0 1700x1000x24" bash tools/capture_evolution_smoke.sh
+          xvfb-run -a -s "-screen 0 1700x1000x24" bash tools/capture_route_smoke.sh
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash tools/capture_expeditions_smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SlimeWars-0.16.0-dev-desktop-evidence
+          path: |
+            visual-evidence/
+            core/build/test-results/test/
+            game/build/test-results/test/
+            lwjgl3/build/distributions/
+          if-no-files-found: warn
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Android debug APK
+        run: |
+          chmod +x gradlew
+          bash tools/gradle_ci_retry.sh -Pandroid=true :android:assembleDebug
+          mkdir -p visual-evidence
+          cp android/build/outputs/apk/debug/android-debug.apk visual-evidence/SlimeWars-0.16.0-dev.apk
+          sha256sum visual-evidence/SlimeWars-0.16.0-dev.apk
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: SlimeWars-0.16.0-dev-android
+          path: visual-evidence/SlimeWars-0.16.0-dev.apk

@@ -11,6 +11,7 @@ import io.github.niqzaz.slimewars.model.LivingTrail;
 import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Deterministic, fully visible-state opponent. One validated order per decision interval;
@@ -38,7 +39,7 @@ public final class EnemyAi {
     private record Threat(long attackers, long reinforcements, double firstArrival) {}
 
     private final Settings settings;
-    private final int priorityTarget;
+    private final Set<Integer> priorityTargets;
     private long nextDecisionTick;
     private final Map<Integer,DefenseForecast.Pressure> pressures = new HashMap<>();
 
@@ -47,8 +48,11 @@ public final class EnemyAi {
     }
 
     public EnemyAi(Settings settings,int priorityTarget) {
+        this(settings,priorityTarget==0?Set.of():Set.of(priorityTarget));
+    }
+    public EnemyAi(Settings settings,Set<Integer> priorityTargets){
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.priorityTarget=priorityTarget;
+        this.priorityTargets=Set.copyOf(priorityTargets);
         nextDecisionTick = settings.initialDelayTicks();
     }
 
@@ -61,7 +65,7 @@ public final class EnemyAi {
         nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
         if(settings.strategic()) {
-            Order order=StrategicAi.choose(world,settings,priorityTarget);
+            Order order=StrategicAi.choose(world,settings,priorityTargets);
             return order==null?null:new SendArmyCommand(Faction.ENEMY,order.sourceId(),order.targetId(),order.units()).execute(world);
         }
         pressures.clear();

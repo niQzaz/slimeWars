@@ -1,6 +1,7 @@
 package io.github.niqzaz.slimewars.model;
 
 import java.util.Objects;
+import io.github.niqzaz.slimewars.evolution.EvolutionRules;
 
 /** A stationary base. Production rate is measured in units per second. */
 public final class Base {
@@ -11,6 +12,9 @@ public final class Base {
     private final double baseProductionRate;
     private final BaseRole role;
     private int armorCarry;
+    private EvolutionRules evolution=EvolutionRules.NONE;
+    private BiomeRule biome=BiomeRule.NONE;
+    private boolean playerCaptureRewarded;
     private Faction owner;
     private int garrison;
     private double productionProgress;
@@ -43,6 +47,8 @@ public final class Base {
     /** Isolated snapshot for read-only tactical prediction. Never inserted into a live world. */
     public Base copyForForecast() {
         Base copy=new Base(id,position,owner,garrison,baseProductionRate,role);
+        copy.evolution=evolution;copy.biome=biome;
+        copy.playerCaptureRewarded=playerCaptureRewarded;
         copy.level=level;
         copy.productionProgress=productionProgress;
         copy.armorCarry=armorCarry;
@@ -52,14 +58,33 @@ public final class Base {
 
     public BaseRole getRole(){return role;}
     public int getArmorCarry(){return armorCarry;}
-    public long previewHostileDamage(long attackers){return role.hostileDamage(attackers,armorCarry);}
-    public long rawForDamage(long damage){return role.rawForDamage(damage,armorCarry);}
+    void applyRules(EvolutionRules rules,BiomeRule biome){evolution=Objects.requireNonNull(rules);this.biome=Objects.requireNonNull(biome);}
+    public int armorPeriod(){return evolution.armorPeriod(owner,role);}
+    public long previewHostileDamage(long attackers){return previewHostileDamage(attackers,armorCarry);}
+    public long previewHostileDamage(long attackers,int carry){
+        int period=armorPeriod();
+        return period==0?attackers:attackers-attackers/period-(attackers%period+carry)/period;
+    }
+    public int nextArmorCarry(long attackers,int carry){
+        int period=armorPeriod();
+        return period==0?0:(int)((attackers%period+carry)%period);
+    }
+    public long rawForDamage(long damage){
+        if(damage<=0)return 0;
+        if(armorPeriod()==0)return damage;
+        long lo=damage,hi=damage>Long.MAX_VALUE/2?Long.MAX_VALUE:damage*2+1;
+        while(lo<hi){
+            long mid=lo+(hi-lo)/2;
+            if(previewHostileDamage(mid)>=damage)hi=mid;else lo=mid+1;
+        }
+        return lo;
+    }
 
     /** Called only by combat, after confirming the arrival is hostile. */
     public int absorbHostileWave(int units){
         if(units<=0)throw new IllegalArgumentException("Invalid wave");
         int effective=(int)previewHostileDamage(units);
-        armorCarry=role.nextArmorCarry(units,armorCarry);
+        armorCarry=nextArmorCarry(units,armorCarry);
         return effective;
     }
 
@@ -70,7 +95,7 @@ public final class Base {
     public BaseLevel getLevel() { return level; }
     public double getProductionRate() {
         return owner == Faction.NEUTRAL ? 0
-            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier());
+            : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier() * evolution.production(owner,role) * biome.production(role));
     }
     public double getProductionProgress() { return productionProgress; }
     public long getArrivalSerial() { return arrivalSerial; }
@@ -116,6 +141,10 @@ public final class Base {
         level = BaseLevel.forGarrison(survivors);
         productionProgress = 0.0;
         armorCarry = 0;
+        if(newOwner==Faction.PLAYER&&!playerCaptureRewarded){
+            playerCaptureRewarded=true;
+            addUnits(evolution.captureUnits(newOwner));
+        }
     }
 
     /** Update a fractional-unit accumulator; only complete units enter the garrison. */
