@@ -66,7 +66,8 @@ public final class EnemyAi {
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
         if(settings.strategic()) {
             Order order=StrategicAi.choose(world,settings,priorityTargets);
-            return order==null?null:new SendArmyCommand(Faction.ENEMY,order.sourceId(),order.targetId(),order.units()).execute(world);
+            if(order==null){invest(world);return null;}
+            return new SendArmyCommand(Faction.ENEMY,order.sourceId(),order.targetId(),order.units()).execute(world);
         }
         pressures.clear();
         if (settings.tactical()) {
@@ -81,8 +82,28 @@ public final class EnemyAi {
         if (order == null) {
             order = consolidate(world);
         }
-        return order == null ? null : new SendArmyCommand(Faction.ENEMY, order.sourceId(),
+        if(order==null){invest(world);return null;}
+        return new SendArmyCommand(Faction.ENEMY, order.sourceId(),
             order.targetId(), order.units()).execute(world);
+    }
+
+    /** Only invest when no useful dispatch exists, never at a threatened base.
+     * Leave a normal defense reserve and choose the best marginal production.
+     * The same price and validation as the player; at most one action per decision. */
+    private void invest(GameWorld world) {
+        Base best = null;
+        double score = 0;
+        for (Base base : world.getBases()) {
+            if (!base.canUpgrade(Faction.ENEMY) || base.getProductionRate() <= 0
+                || base.isShielded() || priorityTargets.contains(base.getId())) continue;
+            int cost = base.getLevel().next().getUpgradeCost();
+            if ((long)base.getGarrison()-cost < Math.max(10,settings.reserve()+settings.captureMargin())) continue;
+            if (threatTo(world,base).attackers()>0) continue;
+            double gain = base.getProductionRate()*(base.getLevel().next().getProductionMultiplier()
+                /base.getLevel().getProductionMultiplier()-1)/cost;
+            if (gain>score) {best=base;score=gain;}
+        }
+        if (best!=null) best.upgrade(Faction.ENEMY);
     }
 
     private Order defend(GameWorld world) {

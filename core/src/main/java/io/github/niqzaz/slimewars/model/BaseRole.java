@@ -1,6 +1,6 @@
 package io.github.niqzaz.slimewars.model;
 
-/** Fixed map identity, independent of ownership and automatic production levels. */
+/** Fixed map identity, independent of ownership and production levels. */
 public enum BaseRole {
     STANDARD(1.0,0), NURSERY(1.35,0), FORTRESS(0.85,0), RELAY(1.0,80);
 

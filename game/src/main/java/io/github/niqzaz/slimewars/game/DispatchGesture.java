@@ -45,10 +45,17 @@ final class DispatchGesture {
         return dragged && source() != null && !session.isPaused() && session.getState() == MatchState.RUNNING;
     }
 
-    BattleSession.Action release(Position point) {
+    BattleSession.Action release(Position point) { return release(point,null,0); }
+
+    BattleSession.Action release(Position point, BaseTapTracker taps, long now) {
         move(point);
-        if (!onBoard(point)) return BattleSession.Action.CANCELLED;
-        if (!dragged) return session.clickAt(point, HIT_RADIUS);
+        if (!onBoard(point)) {
+            if(taps!=null)taps.reset();
+            return BattleSession.Action.CANCELLED;
+        }
+        if (!dragged) return taps==null ? session.clickAt(point,HIT_RADIUS)
+            : taps.tap(session,session.findBaseAt(point,HIT_RADIUS),now);
+        if(taps!=null)taps.reset();
         Base target = hover();
         Base source = source();
         if (source == null || target == null) return BattleSession.Action.CANCELLED;

@@ -16,7 +16,7 @@ public class MasteryRouteProbe {
       if(opening>=3){s.setShare(DispatchShare.HALF);s.dispatchFrom(3,s.objectiveTargets().isEmpty()?7:s.objectiveTargets().get(s.objectiveTargets().size()-1));}}
       for(int i=0;i<6000&&s.getState()==MatchState.RUNNING;i++){
        if(i%cadence==0){int priority=s.objectiveTargets().stream().filter(id->s.getWorld().getBase(id).getOwner()!=io.github.niqzaz.slimewars.model.Faction.PLAYER).findFirst().orElse(s.objectiveTargets().isEmpty()?0:s.objectiveTargets().get(0));var order=LogisticsReferencePlayer.choose(s.getWorld(),priority);
-       if(order!=null){s.setShare(order.share());s.dispatchFrom(order.from(),order.to());}}
+       if(order!=null){s.setShare(order.share());s.dispatchFrom(order.from(),order.to());}else LogisticsReferencePlayer.invest(s,15);}
        s.update(.05);
       }
       if(s.getState()==MatchState.VICTORY){victory=s;break;}

@@ -41,7 +41,7 @@ public class ApexBattleProbe {
         if(order!=null){
             s.setShare(order.share());s.dispatchFrom(order.from(),order.to());return true;
         }
-        return false;
+        return LogisticsReferencePlayer.invest(s,15);
     }
     public static void main(String[] args){
         int pass=0,total=0;

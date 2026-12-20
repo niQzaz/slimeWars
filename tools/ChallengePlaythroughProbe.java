@@ -29,7 +29,7 @@ public class ChallengePlaythroughProbe {
                             else{
                                 int priority=s.objectiveTargets().stream().filter(id->s.getWorld().getBase(id).getOwner()!=Faction.PLAYER).findFirst().orElse(s.objectiveTargets().isEmpty()?0:s.objectiveTargets().get(0));
                                 var order=LogisticsReferencePlayer.choose(s.getWorld(),priority);
-                                if(order!=null){s.setShare(order.share());s.dispatchFrom(order.from(),order.to());}
+                                if(order!=null){s.setShare(order.share());s.dispatchFrom(order.from(),order.to());}else LogisticsReferencePlayer.invest(s,15);
                             }
                         }
                         s.update(.05);

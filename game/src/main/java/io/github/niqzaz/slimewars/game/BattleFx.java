@@ -9,7 +9,7 @@ import java.util.Map;
 final class BattleFx {
     enum Kind {
         REINFORCE(.36,1,SoundCue.REINFORCE), IMPACT(.32,1,SoundCue.IMPACT),
-        UPGRADE(.78,2,SoundCue.UPGRADE), CAPTURE(.86,3,SoundCue.CAPTURE);
+        UPGRADE(1.05,2,SoundCue.UPGRADE), CAPTURE(.86,3,SoundCue.CAPTURE);
         final double duration;
         final int priority;
         final SoundCue sound;
@@ -46,7 +46,7 @@ final class BattleFx {
             if(kind==null)continue;
             Faction faction=kind==Kind.IMPACT?base.getLastArrivalFaction():next.owner();
             Cue active=cues.get(base.getId());
-            if(active==null||kind.priority>=active.kind.priority)
+            if(active==null||kind==Kind.UPGRADE||kind.priority>=active.kind.priority)
                 cues.put(base.getId(),new Cue(base.getId(),base.getPosition(),faction,kind,clock));
             if(best==null||kind.priority>best.priority)best=kind;
         }

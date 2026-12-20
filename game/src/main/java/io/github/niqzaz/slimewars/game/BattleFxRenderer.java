@@ -12,7 +12,7 @@ final class BattleFxRenderer {
     void draw(SpriteBatch batch,BattleFx effects,double clock,boolean reduced,GraphicsQuality quality){
         for(BattleFx.Cue cue:effects.active()){
             float t=(float)cue.progress(clock);
-            if(t>=1)continue;
+            if(t>=1||cue.kind()==BattleFx.Kind.UPGRADE&&!reduced)continue;
             float x=(float)cue.position().x(),y=(float)cue.position().y();
             Color c=cue.kind()==BattleFx.Kind.UPGRADE?GOLD:cue.faction()==Faction.PLAYER?MINT:cue.faction()==Faction.ENEMY?CORAL:LILAC;
             boolean big=cue.kind()==BattleFx.Kind.CAPTURE||cue.kind()==BattleFx.Kind.UPGRADE;
@@ -31,6 +31,33 @@ final class BattleFxRenderer {
                 float size=(18+6*(i%3))*(1-.65f*t);
                 batch.setColor(c.r,c.g,c.b,alpha);
                 batch.draw(art.glow(),px-size/2,py-size/2,size,size);
+            }
+        }
+        batch.setColor(1,1,1,1);
+    }
+    /** Ground-level dust after the tower pass. All particles are analytically
+     * positioned, bounded by quality and need no allocation or physics. */
+    void drawConstruction(SpriteBatch batch,BattleFx effects,double clock,boolean reduced,GraphicsQuality quality){
+        if(reduced)return;
+        for(BattleFx.Cue cue:effects.active()){
+            if(cue.kind()!=BattleFx.Kind.UPGRADE)continue;
+            float t=(float)cue.progress(clock);
+            if(t>=1)continue;
+            float x=(float)cue.position().x(),y=(float)cue.position().y();
+            int count=Math.max(5,quality.burstParticles+3);
+            for(int i=0;i<count;i++){
+                float delay=(i%4)*.05f,p=VisualMotion.clamp((t-delay)/(1-delay));
+                if(t<delay)continue;
+                float progress=VisualMotion.ease(p);
+                double angle=i*2.39996+cue.baseId()*.42;
+                float px=x+(float)Math.cos(angle)*(22+44*progress);
+                float py=y-20+(float)Math.sin(angle)*(11+13*progress)+19*(float)Math.sin(Math.PI*p);
+                float size=(24+7*(i%3))*(.65f+.85f*progress);
+                float opacity=.76f*(float)Math.sin(Math.PI*p)*(1-.35f*p);
+                batch.setColor(.73f,.58f,.39f,opacity);
+                batch.draw(art.dust(),px-size/2,py-size/2,size,size);
+                batch.setColor(.98f,.86f,.64f,opacity*.55f);
+                batch.draw(art.dust(),px-size*.27f,py-size*.19f,size*.56f,size*.56f);
             }
         }
         batch.setColor(1,1,1,1);

@@ -33,6 +33,22 @@ public final class LogisticsReferencePlayer {
             }
         return best;
     }
+    /** Legal investment when no practical dispatch is available. Reserve an army
+     * for expansion and avoid consuming defenders already under attack. */
+    public static boolean invest(BattleSession session,int reserve){
+        GameWorld world=session.getWorld();
+        Base best=null;
+        double score=0;
+        for(Base b:world.getBases()){
+            if(!b.canUpgrade(Faction.PLAYER)||b.getProductionRate()<=0)continue;
+            if(b.getGarrison()-b.getLevel().next().getUpgradeCost()<reserve)continue;
+            if(units(world,b,Faction.ENEMY)>0)continue;
+            double gain=b.getProductionRate()*(b.getLevel().next().getProductionMultiplier()/b.getLevel().getProductionMultiplier()-1)
+                /b.getLevel().next().getUpgradeCost();
+            if(gain>score){score=gain;best=b;}
+        }
+        return best!=null&&session.upgradeBase(best.getId())==BattleSession.Action.UPGRADED;
+    }
     private static long units(GameWorld world,Base target,Faction faction){
         long count=0;
         for(Army a:world.getArmies())if(a.getOwner()==faction&&a.getTargetBaseId()==target.getId())count+=a.getSize();

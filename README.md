@@ -202,11 +202,11 @@ See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for a
   apart. Actual arrivals subtract defenders or reinforce the current owner
   wave by wave. Original animated mint/coral slime sprites depict the march.
   Large armies use visual sampling, with 900 sprites maximum per frame.
-- Owned bases upgrade automatically when their garrison reaches 50, 100 or
-  180 units. No troops are consumed. Production multipliers are 1x, 1.5x, 2x,
-  and 2.5x. The level remains after sending troops or defending an attack.
-  Capture recalculates the level from surviving attackers. Neutral bases do
-  not upgrade or produce.
+- Double-tap your own tower within 350 ms to invest 15, 25 or 40 defenders
+  in levels II, III or IV. Production multipliers are 1x, 1.5x, 2x and 2.5x.
+  A single tap selects; tap another tower or drag to send troops. All bases
+  start at level I; capture resets the level. Neutral bases cannot upgrade.
+  The upgrade adds a visible annex and a short construction/dust animation.
 - **Living Trails:** after the last wave of a successful order arrives, a temporary
   directional gel trail connects two friendly nests if at least two units
   were dispatched. Send again along it for a locked +25%, +40% or +55% bonus.
@@ -244,9 +244,10 @@ are defeated, equal forces keep the defender's owner with zero garrison.
 Ownership and count are read again for each wave; a later wave may reinforce
 a newly captured base. Invalid dispatches cannot mutate the world. The match
 freezes on the decisive tick.
-An automatic base upgrade is applied immediately when complete production or
-reinforcement reaches a threshold, and the next tick uses the increased rate.
-Fractional production carries across upgrades; capture resets it.
+A paid base upgrade is an explicit, validated command. The fee comes from the
+current garrison and the next tick uses the increased rate. Production and
+reinforcement never auto-upgrade; fractional production carries across upgrades.
+Capture resets level and fractional production. The AI uses the same prices.
 Living trails are keyed by directed base pair and endpoint ownership revisions,
 with expiry measured in completed simulation ticks. The command locks the speed
 when dispatched; an already travelling army retains that speed. The AI forecasts
@@ -283,3 +284,7 @@ See [design and save semantics](docs/challenges-sharing-design.md).
 - Actual phase and source are shown when resuming; existing challenge codes, generators, mission/sector IDs, mastery and checkpoint file formats are unchanged.
 - Practice lets players choose Trails or Classic before battle. Tutorial hints may be hidden or restored from the first mission's pause menu. Destructive battle actions require confirmation.
 - Development APK only. No stable release or merge until owner playtest and acceptance.
+
+### 0.21.1-dev — Tower investment playtest
+
+See [manual upgrade and construction QA](docs/tower-investment.md). Navigation is unchanged from 0.21.0-dev, intentionally.

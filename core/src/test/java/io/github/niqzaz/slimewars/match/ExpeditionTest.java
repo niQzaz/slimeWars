@@ -85,6 +85,7 @@ class ExpeditionTest {
                 for(int opening=0;opening<5&&victory==null;opening++)
                   for(int cadence:new int[]{12,8,16,6,20,10,4,5,7,9,13,18,24,30}){
                     for(boolean focus:new boolean[]{true,false}){
+                      for(int reserve:new int[]{15,8,-1}){
                         BattleSession session=e.newSession(difficulty);
                         if(opening>0){
                             session.setShare(opening==1||opening==3?DispatchShare.HALF:DispatchShare.THREE_QUARTERS);
@@ -95,12 +96,32 @@ class ExpeditionTest {
                             if(i%cadence==0){
                                 var order=LogisticsReferencePlayer.choose(session.getWorld(),e.control()&&focus?e.targetId():0);
                                 if(order!=null){session.setShare(order.share());session.dispatchFrom(order.from(),order.to());}
+                                else if(reserve>=0)LogisticsReferencePlayer.invest(session,reserve);
                             }
                             session.update(.05);
                         }
                         if(session.getState()==MatchState.VICTORY){victory=session;break;}
+                      }
+                      if(victory!=null)break;
                     }
                     if(victory!=null)break;
+                }
+                // Paid-upgrade opening: invest in the main tower, then commit the
+                // remaining two armies to the flanks. Especially useful for hard sieges.
+                if(victory==null && e.layout()==Expedition.Layout.SIEGE){
+                    BattleSession session=e.newSession(difficulty);
+                    assertEquals(BattleSession.Action.UPGRADED,session.upgradeBase(1));
+                    session.setShare(DispatchShare.ALL);
+                    session.dispatchFrom(1,5);session.dispatchFrom(3,7);
+                    for(int i=0;i<6000&&session.getState()==MatchState.RUNNING;i++){
+                        if(i%16==0){
+                            var order=LogisticsReferencePlayer.choose(session.getWorld());
+                            if(order!=null){session.setShare(order.share());session.dispatchFrom(order.from(),order.to());}
+                            else LogisticsReferencePlayer.invest(session,0);
+                        }
+                        session.update(.05);
+                    }
+                    if(session.getState()==MatchState.VICTORY)victory=session;
                 }
                 System.out.printf("Expedition %02d %s %s %s%n",n,e.layout(),difficulty,victory==null?"not cleared":"tick "+victory.getTick());
                 if(victory==null)failed.add(n+" "+difficulty);
