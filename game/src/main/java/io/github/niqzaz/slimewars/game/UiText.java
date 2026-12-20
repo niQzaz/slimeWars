@@ -319,7 +319,7 @@ enum UiText {
         e("Drag from a mint base to a target.","Проведи от зелёной базы к цели."),
         e("Source lost. Select another mint base.","База потеряна. Выбери другую."),
         e("Drag or tap a target to send.","Проведи или нажми на цель."),
-        e("Army dispatched","Отряд отправлен"),e("Trail boost: army dispatched","Отряд ускорен по тропе"),
+        e("Army dispatched","Отряд отправлен"),e("Group dispatched","Группа отправлена"),e("Group dispatched: trail boost","Группа отправлена: ускорение по тропе"),e("Trail boost: army dispatched","Отряд ускорен по тропе"),
         e("Wait for production.","Дождись пополнения гарнизона."),e("Choose a mint base you own.","Выбери свою зелёную базу."),
         e("Match finished.","Бой завершён."),e("Match paused.","Бой на паузе."),
         e("1/3  Capture the free nest","1/3  Захвати свободную базу"),

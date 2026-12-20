@@ -1,0 +1,9 @@
+# 0.21.5-dev — Tactical Controls
+## Acceptance
+One pointer starts on an owned tower, traverses one or more allied centers and releases on a destination. A narrow 35-world-unit enrollment radius differs from the 55-unit target radius; swept segments handle sparse event sampling. No long-press delay. Enrolled towers are highlighted; target is gold. Each source emits a distinct ordinary SendArmyCommand in the current simulation tick, using the live garrison and current share. The preview shows exact sum and sending-base count. Differing distances/trail bonuses mean arrival times need not be simultaneous.
+- Allied final target receives reinforcements and never sends to itself. Repeated crossings cannot duplicate orders.
+- If an added tower changes ownership, even if recaptured, it is excluded; lost origin cancels the whole gesture. Empty source contributes zero. Drop on origin or blank board cancels; multitouch and interruption remain cancel paths.
+- Single tap/tap, single drag, paid double-tap upgrades, existing share menu and saves remain compatible. No permanent gameplay progression, AI rules, balance changes or external dependencies.
+- DejaVu Serif Bold digits with thin baked dark strokes replace black plates. Font asset derivative is covered by the existing FONT-LICENSE.txt; generation script retained; regular UI fonts unchanged.
+## QA
+Core batch tests cover validation, deduplication, per-route trails and lifecycle. Gesture tests cover group accuracy, sparse events, target exclusion, capture/recapture, canceled drops and current share. Real libGDX renderer and InputProcessor visual smoke via Mesa EGL in a desktop offscreen environment (simulated touch inputs); test harness includes controlled friendly-base and garrison fixtures. Physical Android installation and usability playtest remain pending. No stable publication.

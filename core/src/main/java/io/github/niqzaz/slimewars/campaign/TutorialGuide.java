@@ -8,7 +8,7 @@ public final class TutorialGuide {
     public record Hint(String title,String detail,int sourceId,int targetId) {}
     private boolean usedBoost;
     public void onAction(BattleSession.Action action) {
-        if(action==BattleSession.Action.SENT_BOOSTED) usedBoost=true;
+        if(action==BattleSession.Action.SENT_BOOSTED||action==BattleSession.Action.GROUP_SENT_BOOSTED) usedBoost=true;
     }
     public Hint hint(GameWorld world) {
         Base mid=world.getBase(2);
