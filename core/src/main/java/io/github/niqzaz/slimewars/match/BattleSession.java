@@ -11,6 +11,7 @@ import io.github.niqzaz.slimewars.simulation.GameSimulation;
 
 import java.util.Objects;
 import java.util.List;
+import java.util.LinkedHashSet;
 
 /**
  * Headless match controller. Translates a player selection/dispatch into a validated
@@ -18,7 +19,7 @@ import java.util.List;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
@@ -215,6 +216,30 @@ public final class BattleSession {
         if (base.isConstructing()) return Action.UPGRADE_IN_PROGRESS;
         if (base.getLevel().next() == null) return Action.MAX_LEVEL;
         return base.upgrade(Faction.PLAYER) ? Action.UPGRADE_STARTED : Action.UPGRADE_TOO_EXPENSIVE;
+    }
+
+    /** All validated sources issue their own existing army command at the current
+     * simulation tick. Selection order is stable, duplicates and self-sends are ignored.
+     * No simulation advance, resource sharing, or change to per-route trail bonuses. */
+    public Action dispatchGroup(List<Integer> sourceIds,int targetId){
+        if(state!=MatchState.RUNNING)return Action.MATCH_OVER;
+        if(paused)return Action.PAUSED;
+        if(world.getBase(targetId)==null){cancelSelection();return Action.NO_BASE;}
+        int sent=0;
+        boolean boosted=false;
+        for(int id:new LinkedHashSet<>(sourceIds)){
+            if(id==targetId)continue;
+            Base source=world.getBase(id);
+            if(source==null||source.getOwner()!=Faction.PLAYER||sendSizeFrom(source)==0)continue;
+            Action action=dispatchFrom(id,targetId);
+            if(action==Action.SENT||action==Action.SENT_BOOSTED){
+                sent++;boosted|=action==Action.SENT_BOOSTED;
+            }
+        }
+        cancelSelection();
+        if(sent==0)return Action.NO_UNITS;
+        if(sent==1)return boosted?Action.SENT_BOOSTED:Action.SENT;
+        return boosted?Action.GROUP_SENT_BOOSTED:Action.GROUP_SENT;
     }
 
     /** A gesture names its actual source; a previous tap selection cannot redirect it. */

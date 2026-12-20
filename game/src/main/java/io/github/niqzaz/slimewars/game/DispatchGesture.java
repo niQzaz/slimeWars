@@ -6,36 +6,62 @@ import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.Position;
 
-/** A world-space board gesture, independent of libGDX and pointer IDs. */
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** One pointer sweeps owned towers and releases on a single destination. */
 final class DispatchGesture {
     static final double HIT_RADIUS = 55;
     static final double DRAG_SLOP = 22;
+    // Smaller than the tap radius: grazing a nearby tower should not enroll it.
+    static final double JOIN_RADIUS = 35;
     private final BattleSession session;
-    private Position origin, cursor;
-    private Integer sourceId;
-    private long sourceRevision;
-    private boolean dragged;
+    private final Position origin;
+    private Position cursor;
+    private final Integer sourceId;
+    private final Map<Integer,Long> picked = new LinkedHashMap<>();
+    private boolean dragged, released;
 
     DispatchGesture(BattleSession session, Position origin) {
         this.session = session;
         this.origin = origin;
         this.cursor = origin;
         Base base = session.findBaseAt(origin, HIT_RADIUS);
-        if (base != null && base.getOwner() == Faction.PLAYER) {
-            sourceId = base.getId();
-            sourceRevision = base.getOwnershipRevision();
-        }
+        sourceId = base != null && base.getOwner() == Faction.PLAYER ? base.getId() : null;
+        if (sourceId != null) picked.put(sourceId,base.getOwnershipRevision());
     }
 
     void move(Position point) {
+        if (released) return;
+        Position previous = cursor;
         cursor = point;
         if (origin.distanceTo(point) > DRAG_SLOP) dragged = true;
+        if (!dragged || source() == null || !onBoard(point) || session.isPaused()
+            || session.getState()!=MatchState.RUNNING) return;
+        if(!onBoard(previous)) previous=point;
+        // Sweep between events, even on devices which report sparse motion events.
+        List<Encounter> hits=new ArrayList<>();
+        double dx=point.x()-previous.x(),dy=point.y()-previous.y(),len2=dx*dx+dy*dy;
+        for(Base base:session.getWorld().getBases()){
+            if(base.getOwner()!=Faction.PLAYER||picked.containsKey(base.getId()))continue;
+            Position c=base.getPosition();
+            double t=len2==0?0:Math.max(0,Math.min(1,((c.x()-previous.x())*dx+(c.y()-previous.y())*dy)/len2));
+            double x=previous.x()+dx*t,y=previous.y()+dy*t;
+            if(Math.hypot(x-c.x(),y-c.y())<=JOIN_RADIUS)hits.add(new Encounter(base,t));
+        }
+        hits.sort(Comparator.comparingDouble(Encounter::along).thenComparingInt(e->e.base().getId()));
+        for(Encounter e:hits)picked.put(e.base().getId(),e.base().getOwnershipRevision());
     }
+    private record Encounter(Base base,double along){}
 
-    Base source() {
-        Base base = sourceId == null ? null : session.getWorld().getBase(sourceId);
-        return base != null && base.getOwner() == Faction.PLAYER && base.getOwnershipRevision() == sourceRevision ? base : null;
+    private Base valid(int id,long revision){
+        Base b=session.getWorld().getBase(id);
+        return b!=null&&b.getOwner()==Faction.PLAYER&&b.getOwnershipRevision()==revision?b:null;
     }
+    Base source() { return sourceId==null?null:valid(sourceId,picked.get(sourceId)); }
 
     Base hover() {
         Base source = source();
@@ -44,13 +70,38 @@ final class DispatchGesture {
         return target != null && target.getId() != source.getId() ? target : null;
     }
 
+    boolean isSelected(Base base) {
+        Long revision=picked.get(base.getId());
+        return revision!=null&&valid(base.getId(),revision)!=null;
+    }
+
+    /** The hovered allied destination never sends to itself. */
+    List<Base> sendingSources(){
+        if(source()==null)return List.of();
+        Base target=hover();
+        List<Base> sources=new ArrayList<>();
+        for(var e:picked.entrySet()){
+            Base b=valid(e.getKey(),e.getValue());
+            if(b!=null&&(target==null||b.getId()!=target.getId()))sources.add(b);
+        }
+        return sources;
+    }
+    long totalSendSize(){
+        return sendingSources().stream().mapToLong(session::sendSizeFrom).sum();
+    }
+    int sendingCount(){
+        return (int)sendingSources().stream().filter(b->session.sendSizeFrom(b)>0).count();
+    }
+
     Position cursor() { return cursor; }
     boolean isDragging() {
-        return dragged && source() != null && !session.isPaused() && session.getState() == MatchState.RUNNING;
+        return !released && dragged && source() != null && !session.isPaused() && session.getState() == MatchState.RUNNING;
     }
 
     BattleSession.Action release(Position point) {
+        if(released)return BattleSession.Action.CANCELLED;
         move(point);
+        released=true;
         if (!onBoard(point)) {
             session.cancelSelection();
             return BattleSession.Action.CANCELLED;
@@ -62,7 +113,9 @@ final class DispatchGesture {
             session.cancelSelection();
             return BattleSession.Action.CANCELLED;
         }
-        return session.dispatchFrom(source.getId(), target.getId());
+        List<Integer> sources=sendingSources().stream().map(Base::getId).toList();
+        if(sources.size()==1)return session.dispatchFrom(sources.get(0),target.getId());
+        return session.dispatchGroup(sources,target.getId());
     }
 
     static boolean onBoard(Position point) {

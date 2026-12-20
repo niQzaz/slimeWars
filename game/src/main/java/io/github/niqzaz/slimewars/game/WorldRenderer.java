@@ -25,7 +25,6 @@ final class WorldRenderer implements Disposable {
         NEUTRAL=UiTheme.LILAC,INK=UiTheme.INK,NURSERY=UiTheme.GOLD,FORTRESS=UiTheme.FORTRESS,RELAY=UiTheme.RELAY,
         GOLD=UiTheme.GOLD;
 
-    private static final Color GARRISON_PLATE=new Color(.025f,.065f,.09f,.89f);
 
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final UiSurface surface=new UiSurface(shapes);
@@ -34,6 +33,7 @@ final class WorldRenderer implements Disposable {
     private final Matrix4 backdropProjection = new Matrix4();
     private BackdropLayout backdrop;
     private final UiTypography typography=new UiTypography();
+    private final GarrisonTypography garrisonTypography=new GarrisonTypography();
     private final GelArt art;
     private final UiText ui;
     private final Difficulty difficulty;
@@ -94,12 +94,11 @@ final class WorldRenderer implements Disposable {
         LivingTrail preview = source != null && hover != null
             ? session.getWorld().getTrail(source.getId(), hover.getId()) : null;
         int bonus = preview != null && preview.owner() == Faction.PLAYER ? preview.speedBonusPercent() : 0;
-        boolean boosted = bonus > 0;
         if (hint!=null && !dragging && session.getState()==MatchState.RUNNING && !session.isPaused())
             drawTutorialCue(session,hint,reducedMotion?0:clock);
-        if (dragging) drawGesture(gesture, worldWidth, boosted);
+        if (dragging) drawGesture(gesture, session, worldWidth);
         for (Base base : session.getWorld().getBases())
-            drawBaseSelection(base,source!=null && base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId());
+            drawBaseSelection(base,dragging?gesture.isSelected(base):source!=null&&base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId());
         for(int targetId:session.objectiveTargets()){
             Position p=session.getWorld().getBase(targetId).getPosition();
             float x=(float)p.x(),y=(float)p.y();
@@ -137,7 +136,6 @@ final class WorldRenderer implements Disposable {
             for(Base base:session.getWorld().getBases()){
                 if(level==null || level.hasSpecializations())drawRoleBadge(base);
                 drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
-                drawGarrisonPlate(base);
             }
             shapes.end();
             Gdx.gl.glDisable(GL20.GL_BLEND);
@@ -148,7 +146,7 @@ final class WorldRenderer implements Disposable {
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
             String number = Integer.toString(base.getGarrison());
-            typography.center(batch,number,(float)p.x(),(float)p.y()-19,garrisonTextSize(number),68,WHITE,true);
+            garrisonTypography.draw(batch,number,(float)p.x(),(float)p.y()-18);
             if(session.getWorld().apex()==null||base.getId()!=ApexColony.CORE)centered(switch (base.getOwner()) {
                 case PLAYER -> ui==UiText.RU?"С":"P";
                 case ENEMY -> ui==UiText.RU?"В":"E";
@@ -290,10 +288,17 @@ final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawGesture(DispatchGesture gesture, float worldWidth, boolean boosted) {
-        Position start = gesture.source().getPosition();
-        Base target = gesture.hover();
-        Position end = target == null ? gesture.cursor() : target.getPosition();
+    private void drawGesture(DispatchGesture gesture,BattleSession session,float worldWidth) {
+        Base target=gesture.hover();
+        for(Base source:gesture.sendingSources()){
+            if(session.sendSizeFrom(source)==0)continue;
+            LivingTrail trail=target==null?null:session.getWorld().getTrail(source.getId(),target.getId());
+            boolean boosted=trail!=null&&trail.owner()==Faction.PLAYER;
+            drawGestureArrow(source.getPosition(),gesture.cursor(),target,worldWidth,boosted);
+        }
+    }
+    private void drawGestureArrow(Position start,Position cursor,Base target,float worldWidth,boolean boosted) {
+        Position end = target == null ? cursor : target.getPosition();
         float x = (float)start.x(), y = (float)start.y();
         float tx = Math.max(HudLayout.left(worldWidth)+15, Math.min(HudLayout.right(worldWidth)-15, (float)end.x()));
         float ty = Math.max(HudLayout.BOARD_BOTTOM+8, Math.min(HudLayout.BOARD_TOP-8, (float)end.y()));
@@ -358,7 +363,8 @@ final class WorldRenderer implements Disposable {
         Color faction=factionColor(base.getOwner());
         shapes.setColor(faction.r,faction.g,faction.b,.18f);
         shapes.circle(x,y,56,40);
-        shapes.setColor(WHITE.r,WHITE.g,WHITE.b,.88f);
+        Color ring=hovered?GOLD:selected?PLAYER:WHITE;
+        shapes.setColor(ring.r,ring.g,ring.b,.94f);
         for(int i=0;i<32;i++){
             // Leave the bottom of the selection ring open for the identifier.
             if(i>=20&&i<=27)continue;
@@ -390,17 +396,6 @@ final class WorldRenderer implements Disposable {
             }
             default -> {}
         }
-    }
-
-    private static float garrisonTextSize(String value){
-        return value.length()>6?14:value.length()>4?19:value.length()>3?23:value.length()==3?29:32;
-    }
-
-    private void drawGarrisonPlate(Base base){
-        String value=Integer.toString(base.getGarrison());
-        float width=Math.min(76,Math.max(34,typography.width(value,garrisonTextSize(value),true)+12));
-        float x=(float)base.getPosition().x(),y=(float)base.getPosition().y()-19;
-        surface.fill(x-width/2,y-17,width,34,10,GARRISON_PLATE);
     }
 
     private void drawBaseGlow(Base base,double clock,boolean reduced,boolean apex) {
@@ -508,7 +503,17 @@ final class WorldRenderer implements Disposable {
         Base source = gesture == null ? selected : gesture.source();
         boolean expanded=menu.isVisible()||menu.isOpen();
         float available=worldWidth-(expanded?585:445);
-        if (source != null) {
+        if(gesture!=null&&gesture.sendingSources().size()>1){
+            Base target=gesture.hover();
+            String heading=(ui==UiText.RU?"Отправить вместе: ":"Send together: ")+gesture.totalSendSize();
+            String detail=(ui==UiText.RU?"Баз: ":"Bases: ")+gesture.sendingCount()+" | "+session.getShare().getPercent()+"%";
+            if(target!=null){
+                String type=target.getOwner()==Faction.PLAYER?(ui==UiText.RU?"Подкрепление":"Reinforce"):(ui==UiText.RU?"Атака":"Attack");
+                detail+=" | "+type;
+            }else detail+=ui==UiText.RU?" | Веди к цели":" | Drag to target";
+            fitLeft(heading,left+30,80,31,worldWidth-(expanded?585:150),WHITE);
+            fitLeft(detail,left+30,39,25,worldWidth-(expanded?585:150),PLAYER);
+        } else if (source != null) {
             String heading=(specialized?BaseRolePresentation.name(source.getRole(),ui):t("Base"))+" "+source.getId()+(ui==UiText.RU?"  -  У":"  -  L")+source.getLevel().getNumber()
                 +"  /  "+source.getGarrison()+" "+t("slimes");
             // Keep the exact outgoing unit count visible even while percentages stay expanded.
@@ -555,7 +560,8 @@ final class WorldRenderer implements Disposable {
             }
         } else {
             boolean upgradeNotice=feedback.equals("Construction started")||feedback.equals("Already building")
-                ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level");
+                ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level")
+                ||feedback.equals("Group dispatched")||feedback.equals("Group dispatched: trail boost");
             fitLeft(upgradeNotice?t(feedback):session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
             String hint = tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
@@ -706,6 +712,7 @@ final class WorldRenderer implements Disposable {
     @Override
     public void dispose() {
         typography.dispose();
+        garrisonTypography.dispose();
         batch.dispose();
         shapes.dispose();
     }

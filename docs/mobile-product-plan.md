@@ -237,3 +237,5 @@ Do not start the next milestone without owner acceptance.
 - **0.21.3-dev — Persistent share picker:** choose any share without collapsing; explicit Back; battle gestures and pause/resume remain available.
 
 - **0.21.4-dev — Living Citadel artwork:** integrate owner-supplied SVG levels I–IV, preserve the three faction palettes and existing mechanics.
+
+- **0.21.5-dev — Tactical controls:** sweep through allied towers with one finger, release on a common target, preview total allocated troops; one order per source in the same tick. Dedicated outlined serif digits replace the black garrison plates. Save models and upgrade costs remain unchanged.

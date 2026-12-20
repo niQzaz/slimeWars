@@ -209,18 +209,20 @@ public final class GameScreen extends ScreenAdapter {
         if(tutorial!=null)tutorial.onAction(action);
         game.audio().play(switch(action){
             case SELECTED->SoundCue.SELECT;
-            case SENT->SoundCue.DISPATCH;
-            case SENT_BOOSTED->SoundCue.BOOST;
+            case SENT,GROUP_SENT->SoundCue.DISPATCH;
+            case SENT_BOOSTED,GROUP_SENT_BOOSTED->SoundCue.BOOST;
             default->null;
         });
         feedbackUntilTick=switch(action){
-            case UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL->session.getTick()+45;
+            case UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL,GROUP_SENT,GROUP_SENT_BOOSTED->session.getTick()+45;
             default->0;
         };
         feedback = switch (action) {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
             case SENT_BOOSTED -> "Trail boost: army dispatched";
+            case GROUP_SENT -> "Group dispatched";
+            case GROUP_SENT_BOOSTED -> "Group dispatched: trail boost";
             case UPGRADE_STARTED -> "Construction started";
             case UPGRADE_IN_PROGRESS -> "Already building";
             case UPGRADE_TOO_EXPENSIVE -> "Not enough slimes to upgrade";

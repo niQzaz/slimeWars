@@ -54,6 +54,29 @@ final class GelGardenAssetsTest {
         assertTrue((neutral&255)>(neutral>>8&255),"lilac");
         assertTrue((atlas.getRGB(128,3*cell+128)>>>24)>0,"dust is retained");
     }
+    @Test void garrisonDigitAtlasHasAllTenOutlinedGlyphsWithTransparentPadding() throws Exception {
+        BufferedImage atlas=image("ui/garrison-digits.png");
+        assertEquals(320,atlas.getWidth());assertEquals(160,atlas.getHeight());
+        assertTrue(atlas.getColorModel().hasAlpha());
+        try(InputStream in=getClass().getClassLoader().getResourceAsStream("ui/garrison-digits.fnt")){
+            assertNotNull(in);
+            String fnt=new String(in.readAllBytes(),StandardCharsets.UTF_8);
+            assertTrue(fnt.contains("chars count=10"));
+            for(int i=0;i<10;i++){
+                assertTrue(fnt.contains("char id="+(48+i)+" "));
+                int x=i%5*64,y=i/5*80,light=0,dark=0;
+                for(int dx=0;dx<64;dx++)for(int dy=0;dy<80;dy++){
+                    int c=atlas.getRGB(x+dx,y+dy);
+                    if((c>>>24)>200){
+                        if((c>>16&255)>200)light++;
+                        if((c>>16&255)<50)dark++;
+                    }
+                }
+                assertTrue(light>100);assertTrue(dark>100);
+                assertEquals(0,atlas.getRGB(x,y)>>>24);
+            }
+        }
+    }
     @Test void originalMusicAndEveryCueArePackagedInDesktopResources()throws Exception{
         assertOgg("garden-loop");
         for(SoundCue cue:SoundCue.values())assertOgg(cue.asset);
