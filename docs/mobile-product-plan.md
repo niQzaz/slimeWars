@@ -231,3 +231,5 @@ https://libgdx.com/wiki/app/starter-classes-and-configuration
 Do not start the next milestone without owner acceptance.
 
 - **0.21.1-dev — Tower investment playtest:** manual paid level upgrades, construction silhouettes and dust, preserve current navigation and saves; collect external player feedback before map/IA redesign. [Specification](tower-investment.md).
+
+- **0.21.2-dev — Timed tower construction:** select and tap again to invest, deselect on action, 3.5-second construction, affordance and progress; keep existing art until direction is accepted.

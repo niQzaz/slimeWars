@@ -34,7 +34,6 @@ final class BattleInputController extends InputAdapter {
     private HudLayout.Area focus;
     private final IntSet pointers = new IntSet();
     private final ShareMenu shareMenu = new ShareMenu();
-    private final BaseTapTracker taps=new BaseTapTracker();
     private BattleSession session;
     private DispatchGesture gesture;
     private Position origin;
@@ -89,13 +88,12 @@ final class BattleInputController extends InputAdapter {
             }
         }
         if(focus!=null&&!currentFocusArea(focus))focus=null;
-        if (!playing()) { shareMenu.reset(); taps.reset(); }
+        if (!playing()) { shareMenu.reset(); }
         else shareMenu.update(delta);
     }
 
     void resetGesture() {
         pointers.clear();
-        taps.reset();
         focus=null;hoverValid=false;
         shareMenu.reset();
         clearActive();
@@ -146,7 +144,7 @@ final class BattleInputController extends InputAdapter {
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (button == Input.Buttons.RIGHT) {
-            taps.reset();
+            session.cancelSelection();
             clearActive();
             cancelled = true;
             cancel();
@@ -155,13 +153,13 @@ final class BattleInputController extends InputAdapter {
         if (button != Input.Buttons.LEFT) return false;
         pointers.add(pointer);
         if (pointers.size > 1 || cancelled) {
-            taps.reset();
+            session.cancelSelection();
             clearActive();
             cancelled = true;
             return true;
         }
         if (!insideViewport(screenX, screenY)) {
-            taps.reset();
+            session.cancelSelection();
             cancelled = true;
             return true;
         }
@@ -172,7 +170,7 @@ final class BattleInputController extends InputAdapter {
             menuGesture = shareMenu.intercepts((float)origin.x(), (float)origin.y(), viewport.getWorldWidth());
             if (!menuGesture && DispatchGesture.onBoard(origin)) {
                 gesture = new DispatchGesture(session, origin);
-            } else taps.reset();
+            }
         }
         return true;
     }
@@ -181,7 +179,6 @@ final class BattleInputController extends InputAdapter {
     public boolean touchDragged(int screenX, int screenY, int pointer) {
         if (pointer == activePointer && gesture != null) {
             gesture.move(position(screenX, screenY));
-            if(gesture.isDragging())taps.reset();
         }
         return pointers.contains(pointer);
     }
@@ -206,12 +203,12 @@ final class BattleInputController extends InputAdapter {
                     }
                 }
             } else if (gesture != null) {
-                if (playing()) actionFeedback.accept(gesture.release(point,taps,System.nanoTime()/1_000_000L));
+                if (playing()) actionFeedback.accept(gesture.release(point));
             } else if (origin != null && origin.distanceTo(point) <= DispatchGesture.DRAG_SLOP) {
                 handleTap((float)point.x(), (float)point.y());
             }
         }
-        if(!insideViewport(screenX,screenY))taps.reset();
+        if(!insideViewport(screenX,screenY))session.cancelSelection();
         clearActive();
         if (pointers.size == 0) cancelled = false;
         return true;
@@ -220,7 +217,7 @@ final class BattleInputController extends InputAdapter {
     @Override
     public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
         pointers.remove(pointer);
-        taps.reset();
+        session.cancelSelection();
         clearActive();
         cancelled = pointers.size != 0;
         return true;
@@ -305,7 +302,7 @@ final class BattleInputController extends InputAdapter {
     private void cancel() {
         if (!playing()) return;
         shareMenu.close();
-        taps.reset();
+        session.cancelSelection();
         session.cancelSelection();
         actionFeedback.accept(BattleSession.Action.CANCELLED);
     }

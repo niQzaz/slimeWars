@@ -13,6 +13,7 @@ final class DispatchGesture {
     private final BattleSession session;
     private Position origin, cursor;
     private Integer sourceId;
+    private long sourceRevision;
     private boolean dragged;
 
     DispatchGesture(BattleSession session, Position origin) {
@@ -20,7 +21,10 @@ final class DispatchGesture {
         this.origin = origin;
         this.cursor = origin;
         Base base = session.findBaseAt(origin, HIT_RADIUS);
-        if (base != null && base.getOwner() == Faction.PLAYER) sourceId = base.getId();
+        if (base != null && base.getOwner() == Faction.PLAYER) {
+            sourceId = base.getId();
+            sourceRevision = base.getOwnershipRevision();
+        }
     }
 
     void move(Position point) {
@@ -30,7 +34,7 @@ final class DispatchGesture {
 
     Base source() {
         Base base = sourceId == null ? null : session.getWorld().getBase(sourceId);
-        return base != null && base.getOwner() == Faction.PLAYER ? base : null;
+        return base != null && base.getOwner() == Faction.PLAYER && base.getOwnershipRevision() == sourceRevision ? base : null;
     }
 
     Base hover() {
@@ -45,20 +49,19 @@ final class DispatchGesture {
         return dragged && source() != null && !session.isPaused() && session.getState() == MatchState.RUNNING;
     }
 
-    BattleSession.Action release(Position point) { return release(point,null,0); }
-
-    BattleSession.Action release(Position point, BaseTapTracker taps, long now) {
+    BattleSession.Action release(Position point) {
         move(point);
         if (!onBoard(point)) {
-            if(taps!=null)taps.reset();
+            session.cancelSelection();
             return BattleSession.Action.CANCELLED;
         }
-        if (!dragged) return taps==null ? session.clickAt(point,HIT_RADIUS)
-            : taps.tap(session,session.findBaseAt(point,HIT_RADIUS),now);
-        if(taps!=null)taps.reset();
+        if (!dragged) return session.clickAt(point,HIT_RADIUS);
         Base target = hover();
         Base source = source();
-        if (source == null || target == null) return BattleSession.Action.CANCELLED;
+        if (source == null || target == null) {
+            session.cancelSelection();
+            return BattleSession.Action.CANCELLED;
+        }
         return session.dispatchFrom(source.getId(), target.getId());
     }
 

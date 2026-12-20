@@ -45,11 +45,11 @@ final class CampaignDifficultyPlaythroughTest {
                             else throw new AssertionError(action);
                         }else {
                             if(reserve>=0){
-                                var before=s.getWorld().getBases().stream().map(b->b.getLevel()).toList();
+                                var before=s.getWorld().getBases().stream().map(b->b.isConstructing()).toList();
                                 if(LogisticsReferencePlayer.invest(s,reserve)){
                                     int index=0;
                                     for(Base b:s.getWorld().getBases()){
-                                        if(b.getLevel()!=before.get(index))moves.add(new Move(s.getTick(),b.getId(),0,null));
+                                        if(!before.get(index)&&b.isConstructing())moves.add(new Move(s.getTick(),b.getId(),0,null));
                                         index++;
                                     }
                                 }

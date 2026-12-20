@@ -18,7 +18,7 @@ final class CampaignPlaythroughTest {
             for(var move:trace){
                 replay.update((move.tick()-replay.getTick())*.05);
                 assertEquals(move.tick(),replay.getTick());
-                if(move.to()==0)assertEquals(BattleSession.Action.UPGRADED,replay.upgradeBase(move.from()));
+                if(move.to()==0)assertEquals(BattleSession.Action.UPGRADE_STARTED,replay.upgradeBase(move.from()));
                 else{
                     replay.setShare(move.share());
                     var action=replay.dispatchFrom(move.from(),move.to());

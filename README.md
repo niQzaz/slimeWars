@@ -202,11 +202,11 @@ See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for a
   apart. Actual arrivals subtract defenders or reinforce the current owner
   wave by wave. Original animated mint/coral slime sprites depict the march.
   Large armies use visual sampling, with 900 sprites maximum per frame.
-- Double-tap your own tower within 350 ms to invest 15, 25 or 40 defenders
+- Tap your selected tower again to invest 15, 25 or 40 defenders
   in levels II, III or IV. Production multipliers are 1x, 1.5x, 2x and 2.5x.
   A single tap selects; tap another tower or drag to send troops. All bases
   start at level I; capture resets the level. Neutral bases cannot upgrade.
-  The upgrade adds a visible annex and a short construction/dust animation.
+  Selection clears on purchase. Construction lasts 3.5 active seconds; the old production rate continues until completion. A gold chevron and subtle glow indicate affordability; a progress track shows the active build.
 - **Living Trails:** after the last wave of a successful order arrives, a temporary
   directional gel trail connects two friendly nests if at least two units
   were dispatched. Send again along it for a locked +25%, +40% or +55% bonus.
@@ -285,6 +285,6 @@ See [design and save semantics](docs/challenges-sharing-design.md).
 - Practice lets players choose Trails or Classic before battle. Tutorial hints may be hidden or restored from the first mission's pause menu. Destructive battle actions require confirmation.
 - Development APK only. No stable release or merge until owner playtest and acceptance.
 
-### 0.21.1-dev — Tower investment playtest
+### 0.21.2-dev — Timed tower construction
 
 See [manual upgrade and construction QA](docs/tower-investment.md). Navigation is unchanged from 0.21.0-dev, intentionally.

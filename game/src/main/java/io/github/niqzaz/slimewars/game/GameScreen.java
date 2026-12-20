@@ -35,6 +35,7 @@ public final class GameScreen extends ScreenAdapter {
     private boolean tutorialVisible=true;
     private final BattleInputController input;
     private boolean resultRecorded;
+    private long feedbackUntilTick;
     private String feedback = "Drag from a mint base to a target.";
     private boolean discardNextDelta = true;
     private boolean wasPaused;
@@ -106,6 +107,9 @@ public final class GameScreen extends ScreenAdapter {
         wasPaused = session.isPaused();
         if (hadSelection && session.getSelectedBase() == null) {
             feedback = "Source lost. Select another mint base.";
+        }
+        if(feedbackUntilTick>0&&session.getTick()>=feedbackUntilTick){
+            feedback="Drag from a mint base to a target.";feedbackUntilTick=0;
         }
         double clock=session.getTick()*.05+session.getRenderOffsetSeconds();
         SoundCue cue=fx.observe(session.getWorld(),clock);
@@ -197,6 +201,7 @@ public final class GameScreen extends ScreenAdapter {
         overlayAge=0;
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";
+        feedbackUntilTick=0;
         discardNextDelta = true;
     }
 
@@ -208,11 +213,16 @@ public final class GameScreen extends ScreenAdapter {
             case SENT_BOOSTED->SoundCue.BOOST;
             default->null;
         });
+        feedbackUntilTick=switch(action){
+            case UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL->session.getTick()+45;
+            default->0;
+        };
         feedback = switch (action) {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
             case SENT_BOOSTED -> "Trail boost: army dispatched";
-            case UPGRADED -> "Tower upgraded";
+            case UPGRADE_STARTED -> "Construction started";
+            case UPGRADE_IN_PROGRESS -> "Already building";
             case UPGRADE_TOO_EXPENSIVE -> "Not enough slimes to upgrade";
             case MAX_LEVEL -> "Max level";
             case NO_UNITS -> "Wait for production.";

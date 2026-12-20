@@ -13,34 +13,40 @@ class BaseUpgradeTest {
         return new Base(1, new Position(0, 0), faction, garrison);
     }
     @Test void exactPricesAreSpentOnceAndIncreaseProduction() {
-        Base b = base(Faction.PLAYER, 14);
+        Base b = new Base(1,new Position(0,0),Faction.PLAYER,14,0);
         assertFalse(b.upgrade(Faction.PLAYER));
         b.addUnits(1);
         assertEquals(BaseLevel.ONE,b.getLevel());
         assertTrue(b.upgrade(Faction.PLAYER));
-        assertEquals(BaseLevel.TWO,b.getLevel());
         assertEquals(0,b.getGarrison());
-        assertEquals(1.5,b.getProductionRate());
+        assertTrue(b.isConstructing());
+        b.produce(3.5);
+        assertEquals(BaseLevel.TWO,b.getLevel());
+        assertEquals(1.5,b.getLevel().getProductionMultiplier());
         b.addUnits(24);
         assertFalse(b.upgrade(Faction.PLAYER));
         b.addUnits(1);
         assertTrue(b.upgrade(Faction.PLAYER));
-        assertEquals(BaseLevel.THREE,b.getLevel());
         assertEquals(0,b.getGarrison());
-        assertEquals(2,b.getProductionRate());
+        assertTrue(b.isConstructing());
+        b.produce(3.5);
+        assertEquals(BaseLevel.THREE,b.getLevel());
+        assertEquals(2,b.getLevel().getProductionMultiplier());
         b.addUnits(40);
         assertTrue(b.upgrade(Faction.PLAYER));
-        assertEquals(BaseLevel.FOUR,b.getLevel());
         assertEquals(0,b.getGarrison());
-        assertEquals(2.5,b.getProductionRate());
+        assertTrue(b.isConstructing());
+        b.produce(3.5);
+        assertEquals(BaseLevel.FOUR,b.getLevel());
+        assertEquals(2.5,b.getLevel().getProductionMultiplier());
         b.addUnits(200);
         assertFalse(b.upgrade(Faction.PLAYER));
         assertEquals(200,b.getGarrison());
     }
     @Test void upgradedLevelPersistsWhenUnitsLeaveOrAreDestroyed() {
-        Base b=base(Faction.PLAYER,100);
-        assertTrue(b.upgrade(Faction.PLAYER));
-        assertTrue(b.upgrade(Faction.PLAYER));
+        Base b=new Base(1,new Position(0,0),Faction.PLAYER,100,0);
+        assertTrue(b.upgrade(Faction.PLAYER));b.produce(3.5);
+        assertTrue(b.upgrade(Faction.PLAYER));b.produce(3.5);
         b.removeUnits(60);
         b.addUnits(1);
         assertEquals(BaseLevel.THREE,b.getLevel());
@@ -69,24 +75,40 @@ class BaseUpgradeTest {
     }
     @Test void captureResetsPaidLevelAndFractionalProgress() {
         Base b=base(Faction.ENEMY,180);
+        assertTrue(b.upgrade(Faction.ENEMY));b.produce(3.5);
+        assertTrue(b.upgrade(Faction.ENEMY));b.produce(3.5);
         assertTrue(b.upgrade(Faction.ENEMY));
-        assertTrue(b.upgrade(Faction.ENEMY));
-        assertTrue(b.upgrade(Faction.ENEMY));
-        b.produce(.2);assertEquals(.5,b.getProductionProgress(),1e-10);
+        b.produce(.2);assertTrue(b.isConstructing());
         b.capture(Faction.PLAYER,100);
         assertEquals(BaseLevel.ONE,b.getLevel());
         assertEquals(100,b.getGarrison());
         assertEquals(0,b.getProductionProgress());
         assertEquals(1,b.getProductionRate());
+        assertFalse(b.isConstructing());
+        b.produce(4);assertEquals(BaseLevel.ONE,b.getLevel());
     }
     @Test void upgradeKeepsFractionalProductionAndForecastLevel() {
         Base b=base(Faction.PLAYER,49);
         b.produce(.5);assertTrue(b.upgrade(Faction.PLAYER));
         assertEquals(34,b.getGarrison());
-        assertEquals(BaseLevel.TWO,b.copyForForecast().getLevel());
-        b.produce(1);
-        assertEquals(36,b.getGarrison());
+        Base copy=b.copyForForecast();
+        assertEquals(BaseLevel.ONE,copy.getLevel());
+        assertTrue(copy.isConstructing());
+        copy.produce(3.5);
+        assertEquals(BaseLevel.TWO,copy.getLevel());
+        assertEquals(BaseLevel.ONE,b.getLevel());
+        assertFalse(b.upgrade(Faction.PLAYER));
+        b.produce(3.45);
+        assertEquals(BaseLevel.ONE,b.getLevel());
+        assertEquals(37,b.getGarrison());
+        assertEquals(.95,b.getProductionProgress(),1e-10);
+        b.produce(.05);
+        assertEquals(BaseLevel.TWO,b.getLevel());
+        assertEquals(38,b.getGarrison());
         assertEquals(0,b.getProductionProgress(),1e-10);
+        b.produce(1);
+        assertEquals(39,b.getGarrison());
+        assertEquals(.5,b.getProductionProgress(),1e-10);
     }
     @Test void upgradeBeforeFixedStepDeterministicAcrossFramePartitions() {
         GameWorld a=new GameWorld(),b=new GameWorld();
@@ -121,9 +143,19 @@ class BaseUpgradeTest {
         s.pause();p.addUnits(1);
         assertEquals(BattleSession.Action.PAUSED,s.upgradeBase(1));
         s.resume();
-        assertEquals(BattleSession.Action.UPGRADED,s.upgradeBase(1));
+        assertEquals(BattleSession.Action.UPGRADE_STARTED,s.upgradeBase(1));
         assertEquals(0,p.getGarrison());
         assertTrue(w.getArmies().isEmpty());
+        s.update(1);
+        s.pause();
+        double remaining=p.getConstructionRemainingSeconds();
+        s.update(100);
+        assertEquals(remaining,p.getConstructionRemainingSeconds());
+        s.resume();
+        s.update(2.45);
+        assertEquals(BaseLevel.ONE,p.getLevel());
+        s.update(.05);
+        assertEquals(BaseLevel.TWO,p.getLevel());
     }
     @Test void enemyInvestsOnlyWhenSafeAndPaysSameCost() {
         GameWorld w=new GameWorld();
@@ -132,9 +164,11 @@ class BaseUpgradeTest {
         w.addBase(enemy);
         EnemyAi ai=new EnemyAi(new EnemyAi.Settings(0,40,8,2));
         assertNull(ai.update(w,0));
-        assertEquals(BaseLevel.TWO,enemy.getLevel());
+        assertEquals(BaseLevel.ONE,enemy.getLevel());
+        assertTrue(enemy.isConstructing());
         assertEquals(30,enemy.getGarrison());
         assertNull(ai.update(w,1));assertEquals(30,enemy.getGarrison());
+        enemy.produce(3.5);
         new SendArmyCommand(Faction.PLAYER,1,2,100).execute(w);
         ai.update(w,40);
         assertEquals(BaseLevel.TWO,enemy.getLevel());

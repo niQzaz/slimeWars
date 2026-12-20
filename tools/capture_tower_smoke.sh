@@ -21,13 +21,18 @@ capture(){ kill -0 "$pid"; import -window "$window" "visual-evidence/tower-$1.pn
 move(){ xdotool mousemove --window "$window" "$1" "$((700-$2))"; }
 move 280 277; xdotool click 1; sleep .7
 capture level-one
-move 270 375; xdotool click --repeat 2 --delay 85 1
+move 270 375; xdotool click 1
+sleep .7; capture selected
+xdotool click 1
 sleep .2; capture build-two
-sleep 1.2; capture level-two
+sleep 1.5; capture mid-two
+sleep 2.1; capture level-two
 xdotool click --repeat 2 --delay 85 1
 sleep .2; capture build-three
-sleep 1.2; capture level-three
-sleep 5
+sleep 1.5; capture mid-three
+sleep 2.1; capture level-three
+sleep 8
 xdotool click --repeat 2 --delay 85 1
 sleep .2; capture build-four
-sleep 1.2; capture level-four
+sleep 1.5; capture mid-four
+sleep 2.1; capture level-four

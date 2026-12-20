@@ -53,7 +53,9 @@ class BattleSessionTest {
     void clickingSameBaseBlankMapOrCancellingDoesNotDispatch() {
         BattleSession session = new BattleSession(LevelFactory.createPrototype());
         session.clickBase(1);
-        assertEquals(CANCELLED, session.clickBase(1));
+        assertEquals(UPGRADE_STARTED, session.clickBase(1));
+        assertEquals(30,session.getWorld().getBase(1).getGarrison());
+        assertTrue(session.getWorld().getBase(1).isConstructing());
         assertNull(session.getSelectedBase());
         session.clickBase(2);
         assertEquals(NO_BASE, session.clickAt(new Position(30, 150)));
