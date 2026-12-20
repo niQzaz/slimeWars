@@ -30,27 +30,33 @@ final class ShareMenu {
         progress = 0;
     }
 
+    /** The expanded picker is non-modal. Only its footer controls claim touches;
+     * board taps and drags are always available. During motion, visible bubbles
+     * still intercept touches but cannot choose a share until they separate. */
     boolean intercepts(float x, float y, float worldWidth) {
-        return open || HudLayout.shareToggle(worldWidth).contains(x, y);
+        if (HudLayout.shareToggle(worldWidth).contains(x, y)) return true;
+        if (!isVisible()) return false;
+        for (DispatchShare share : OPTIONS) {
+            if (HudLayout.shareOption(worldWidth, share.ordinal(), easedProgress()).contains(x, y)) return true;
+        }
+        return false;
     }
 
-    /** Only taps inside the actual bubble choose a value; outside taps dismiss, never send. */
+    boolean optionsReady() { return open && easedProgress() >= .98f; }
+
+    /** The main control is Open when collapsed and Back when expanded.
+     * Choosing a percentage never closes the picker. */
     DispatchShare tap(float x, float y, float worldWidth) {
         if (HudLayout.shareToggle(worldWidth).contains(x, y)) {
             open = !open;
             return null;
         }
-        if (!open) return null;
-        // Don't choose an option while the circles still overlap during the opening animation.
-        if (easedProgress() >= .95f) {
-            for (DispatchShare share : OPTIONS) {
-                if (HudLayout.shareOption(worldWidth, share.ordinal(), easedProgress()).contains(x, y)) {
-                    close();
-                    return share;
-                }
+        if (!optionsReady()) return null;
+        for (DispatchShare share : OPTIONS) {
+            if (HudLayout.shareOption(worldWidth, share.ordinal(), easedProgress()).contains(x, y)) {
+                return share;
             }
         }
-        close();
         return null;
     }
 }

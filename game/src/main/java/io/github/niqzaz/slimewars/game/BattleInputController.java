@@ -68,6 +68,7 @@ final class BattleInputController extends InputAdapter {
     void setSession(BattleSession session) {
         this.session = session;
         pending=Pending.NONE;
+        shareMenu.reset();
         resetGesture();
     }
 
@@ -88,14 +89,13 @@ final class BattleInputController extends InputAdapter {
             }
         }
         if(focus!=null&&!currentFocusArea(focus))focus=null;
-        if (!playing()) { shareMenu.reset(); }
-        else shareMenu.update(delta);
+        if (session.getState()!=MatchState.RUNNING) shareMenu.reset();
+        else if(!session.isPaused()) shareMenu.update(delta);
     }
 
     void resetGesture() {
         pointers.clear();
         focus=null;hoverValid=false;
-        shareMenu.reset();
         clearActive();
         cancelled = false;
     }
@@ -194,13 +194,8 @@ final class BattleInputController extends InputAdapter {
             Position point = position(screenX, screenY);
             if (menuGesture && playing()) {
                 if (origin != null && origin.distanceTo(point) <= DispatchGesture.DRAG_SLOP) {
-                    if (HudLayout.pause(viewport.getWorldWidth()).contains((float)point.x(), (float)point.y())) {
-                        shareMenu.reset();
-                        session.pause();
-                    } else {
-                        DispatchShare picked = shareMenu.tap((float)point.x(), (float)point.y(), viewport.getWorldWidth());
-                        if (picked != null) session.setShare(picked);
-                    }
+                    DispatchShare picked = shareMenu.tap((float)point.x(), (float)point.y(), viewport.getWorldWidth());
+                    if (picked != null) session.setShare(picked);
                 }
             } else if (gesture != null) {
                 if (playing()) actionFeedback.accept(gesture.release(point));
@@ -256,7 +251,6 @@ final class BattleInputController extends InputAdapter {
             return;
         }
         if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {
-            shareMenu.reset();
             session.pause();
         }
     }
@@ -274,9 +268,9 @@ final class BattleInputController extends InputAdapter {
             HudLayout.Area chosen=focus;focus=null;handleTap(chosen.centerX(),chosen.centerY());return true;
         }
         if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
-            boolean menuWasOpen = shareMenu.isOpen();
+            boolean menuWasOpen = playing() && shareMenu.isOpen();
             resetGesture();
-            if (menuWasOpen) return true;
+            if (menuWasOpen) { shareMenu.close(); return true; }
             if(pending!=Pending.NONE){pending=Pending.NONE;return true;}
             if(session.getState()!=MatchState.RUNNING){exit.run();return true;}
             if (session.getSelectedBase() != null) cancel();
@@ -301,8 +295,6 @@ final class BattleInputController extends InputAdapter {
 
     private void cancel() {
         if (!playing()) return;
-        shareMenu.close();
-        session.cancelSelection();
         session.cancelSelection();
         actionFeedback.accept(BattleSession.Action.CANCELLED);
     }

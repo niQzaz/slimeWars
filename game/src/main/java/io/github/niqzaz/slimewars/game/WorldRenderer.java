@@ -321,12 +321,12 @@ final class WorldRenderer implements Disposable {
                 HudLayout.Circle c = HudLayout.shareOption(width, share.ordinal(), eased);
                 surface.control(c.x()-c.radius(),c.y()-c.radius(),2*c.radius(),2*c.radius(),c.radius(),
                     share==session.getShare()?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY,
-                    eased>=.95f&&input.hovered(c),eased>=.95f?input.press(c,reduced):0,false);
+                    menu.optionsReady()&&input.hovered(c),menu.optionsReady()?input.press(c,reduced):0,false);
 
             }
         }
         surface.control(main.x()-main.radius(),main.y()-main.radius(),2*main.radius(),2*main.radius(),main.radius(),
-            UiSurface.Role.ACCENT,input.hovered(main),input.press(main,reduced),false);
+            menu.isOpen()?UiSurface.Role.SECONDARY:UiSurface.Role.ACCENT,input.hovered(main),input.press(main,reduced),false);
 
     }
 
@@ -341,8 +341,12 @@ final class WorldRenderer implements Disposable {
             }
         }
         HudLayout.Circle main = HudLayout.shareToggle(width);
-        centered(t("SEND"), main.x(), main.y()+17, 15, PLAYER);
-        centered(session.getShare().getPercent()+"%", main.x(), main.y()-9, 29, WHITE);
+        if(menu.isOpen()){
+            fitCenter(t("Back"),main.x(),main.y(),23,main.radius()*2-13,WHITE);
+        }else{
+            centered(t("SEND"), main.x(), main.y()+17, 15, PLAYER);
+            centered(session.getShare().getPercent()+"%", main.x(), main.y()-9, 29, WHITE);
+        }
     }
 
     private void drawBaseSelection(Base base,boolean selected,boolean hovered) {
@@ -488,10 +492,15 @@ final class WorldRenderer implements Disposable {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
+        boolean expanded=menu.isVisible()||menu.isOpen();
+        float available=worldWidth-(expanded?585:445);
         if (source != null) {
             String heading=(specialized?BaseRolePresentation.name(source.getRole(),ui):t("Base"))+" "+source.getId()+(ui==UiText.RU?"  -  У":"  -  L")+source.getLevel().getNumber()
                 +"  /  "+source.getGarrison()+" "+t("slimes");
-            fitLeft(heading,left+30,80,31,worldWidth-445,WHITE);
+            // Keep the exact outgoing unit count visible even while percentages stay expanded.
+            if(expanded)heading=(specialized?BaseRolePresentation.name(source.getRole(),ui):t("Base"))+" "+source.getId()
+                +" / "+source.getGarrison()+"  |  "+t("Send ")+session.sendSizeFrom(source);
+            fitLeft(heading,left+30,80,31,available,WHITE);
             BaseLevel next = source.getLevel().next();
             String rate = String.format(Locale.ROOT, "%.2f/%s", source.getProductionRate(),ui==UiText.RU?"с":"s");
             Base info=gesture!=null&&gesture.hover()!=null?gesture.hover():source;
@@ -518,8 +527,12 @@ final class WorldRenderer implements Disposable {
                     +(int)Math.ceil(source.getConstructionRemainingSeconds())+" "+t("sec");
                 detailColor=GOLD;
             }
-            fitLeft(detail,left+30,39,25,worldWidth-445,detailColor);
-            if (!menu.isVisible()) {
+            if(expanded&&gesture!=null){
+                if(bonus>0)detail=(ui==UiText.RU?"ТРОПА +":"TRAIL +")+bonus+"%  |  "+detail;
+                else if(session.getWorld().biome()==BiomeRule.ICE)detail=BiomePresentation.effect(BiomeRule.ICE,ui)+"  |  "+detail;
+            }
+            fitLeft(detail,left+30,39,25,available,detailColor);
+            if (!expanded) {
                 String amount=t(gesture!=null?"Release to send ":"Send ")+session.sendSizeFrom(source);
                 boolean cold=bonus==0&&session.getWorld().biome()==BiomeRule.ICE;
                 fitCenter(amount,right-250,bonus>0||cold?73:58,28,225,WHITE);
@@ -529,22 +542,21 @@ final class WorldRenderer implements Disposable {
         } else {
             boolean upgradeNotice=feedback.equals("Construction started")||feedback.equals("Already building")
                 ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level");
-            fitLeft(upgradeNotice?t(feedback):session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(menu.isVisible()?555:150),upgradeNotice?GOLD:WHITE);
-            String hint = menu.isOpen() ? "Choose how much to send"
-                : tutorial!=null? tutorial.detail()
+            fitLeft(upgradeNotice?t(feedback):session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
+            String hint = tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap a selected tower again to upgrade.";
-            if(specialized&&tutorial==null&&!menu.isVisible()&&!trails.hasPlayerTrail())
+            if(specialized&&tutorial==null&&!trails.hasPlayerTrail())
                 hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
-            if(session.evolutionStage()>0&&!menu.isVisible()){
+            if(session.evolutionStage()>0){
                 hint=MutationPresentation.names(session.getWorld().evolution().mutations(),ui);
                 if(session.getWorld().biome()!=BiomeRule.NONE)
                     hint=BiomePresentation.effect(session.getWorld().biome(),ui)+" / "+hint;
             }
-            else if(session.expedition()!=null&&!menu.isVisible())
+            else if(session.expedition()!=null)
                 hint=session.expeditionTrailMastered()?"Trail medal ready: win to claim":"Build a level II trail and win";
-            if(session.getWorld().apex()!=null&&!menu.isVisible())hint=ApexPresentation.detail(session.getWorld(),ui);
-            fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(menu.isVisible()?555:150),FADED);
+            if(session.getWorld().apex()!=null)hint=ApexPresentation.detail(session.getWorld(),ui);
+            fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(expanded?585:150),FADED);
         }
     }
 
