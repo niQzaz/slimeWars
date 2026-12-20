@@ -39,6 +39,19 @@ final class BattleInputController extends InputAdapter {
     private Position origin;
     private int activePointer = -1;
     private boolean menuGesture, cancelled;
+    enum Pending { NONE, RESTART, EXIT, RULES }
+    private Pending pending=Pending.NONE;
+    private Runnable tutorialToggle;
+    private BooleanSupplier tutorialShown;
+    void setTutorialToggle(Runnable toggle,BooleanSupplier shown){tutorialToggle=toggle;tutorialShown=shown;}
+    boolean hasTutorialToggle(){return tutorialToggle!=null;}
+    boolean tutorialShown(){return tutorialShown!=null&&tutorialShown.getAsBoolean();}
+
+    Pending pending(){return pending;}
+    private void confirm(){
+        Pending choice=pending;pending=Pending.NONE;
+        switch(choice){case RESTART->restart.run();case EXIT->exit.run();case RULES->switchMode.run();default->{}}
+    }
 
     BattleInputController(Viewport viewport, BattleSession session, Runnable restart,
                           Runnable switchMode, Runnable exit, Runnable resultPrimary, BooleanSupplier hasNext, Consumer<BattleSession.Action> actionFeedback) {
@@ -54,6 +67,7 @@ final class BattleInputController extends InputAdapter {
 
     void setSession(BattleSession session) {
         this.session = session;
+        pending=Pending.NONE;
         resetGesture();
     }
 
@@ -109,6 +123,8 @@ final class BattleInputController extends InputAdapter {
     private boolean currentFocusArea(HudLayout.Area a){
         if(playing())return a.equals(HudLayout.pause(viewport.getWorldWidth()));
         if(a.equals(HudLayout.RESUME)||a.equals(HudLayout.RESTART))return true;
+        if(pending!=Pending.NONE)return false;
+        if(session.isPaused()&&hasTutorialToggle()&&a.equals(HudLayout.TUTORIAL_HINTS))return true;
         if(session.isPaused())return switchMode==null?a.equals(HudLayout.MODE_RESTART):a.equals(HudLayout.MODE_HALF)||a.equals(HudLayout.MENU_HALF);
         return hasNext.getAsBoolean()&&a.equals(HudLayout.MODE_RESTART);
     }
@@ -117,8 +133,10 @@ final class BattleInputController extends InputAdapter {
         if(playing())a.add(HudLayout.pause(viewport.getWorldWidth()));
         else{
             a.add(HudLayout.RESUME);a.add(HudLayout.RESTART);
+            if(pending!=Pending.NONE)return a;
             if(session.isPaused()&&switchMode!=null){a.add(HudLayout.MODE_HALF);a.add(HudLayout.MENU_HALF);}
             else if(session.isPaused()||hasNext.getAsBoolean())a.add(HudLayout.MODE_RESTART);
+            if(session.isPaused()&&hasTutorialToggle())a.add(HudLayout.TUTORIAL_HINTS);
         }
         return a;
     }
@@ -217,11 +235,17 @@ final class BattleInputController extends InputAdapter {
             return;
         }
         if (session.isPaused()) {
+            if(pending!=Pending.NONE){
+                if(HudLayout.RESUME.contains(x,y))pending=Pending.NONE;
+                else if(HudLayout.RESTART.contains(x,y))confirm();
+                return;
+            }
             if (HudLayout.RESUME.contains(x, y)) session.resume();
-            else if (HudLayout.RESTART.contains(x, y)) restart.run();
-            else if (switchMode==null && HudLayout.MODE_RESTART.contains(x,y)) exit.run();
-            else if (switchMode!=null && HudLayout.MODE_HALF.contains(x,y)) switchMode.run();
-            else if (switchMode!=null && HudLayout.MENU_HALF.contains(x,y)) exit.run();
+            else if (HudLayout.RESTART.contains(x, y)) pending=Pending.RESTART;
+            else if (switchMode==null && HudLayout.MODE_RESTART.contains(x,y)) pending=Pending.EXIT;
+            else if (switchMode!=null && HudLayout.MODE_HALF.contains(x,y)) pending=Pending.RULES;
+            else if (switchMode!=null && HudLayout.MENU_HALF.contains(x,y)) pending=Pending.EXIT;
+            else if (hasTutorialToggle()&&HudLayout.TUTORIAL_HINTS.contains(x,y))tutorialToggle.run();
             return;
         }
         if (HudLayout.pause(viewport.getWorldWidth()).expanded(8, 9).contains(x, y)) {
@@ -246,6 +270,7 @@ final class BattleInputController extends InputAdapter {
             boolean menuWasOpen = shareMenu.isOpen();
             resetGesture();
             if (menuWasOpen) return true;
+            if(pending!=Pending.NONE){pending=Pending.NONE;return true;}
             if(session.getState()!=MatchState.RUNNING){exit.run();return true;}
             if (session.getSelectedBase() != null) cancel();
             else if (session.isPaused()) session.resume();
@@ -253,7 +278,7 @@ final class BattleInputController extends InputAdapter {
             return true;
         }
         if (keycode == Input.Keys.R && (session.isPaused() || session.getState() != MatchState.RUNNING)) {
-            restart.run();
+            if(session.getState()==MatchState.RUNNING){if(pending==Pending.NONE)pending=Pending.RESTART;}else restart.run();
             return true;
         }
         if (!playing()) return false;

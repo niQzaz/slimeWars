@@ -40,8 +40,8 @@ class RouteStoreTest {
         CampaignProgress p=new CampaignProgress();
         var a=MenuLayout.EVOLUTION;var b=MenuLayout.ROUTE;
         assertTrue(a.x()+a.width()<b.x());
-        assertEquals(MenuLayout.Action.EVOLUTION,MenuLayout.pick(MenuLayout.Page.EXPEDITIONS,a.centerX(),a.centerY(),p).action());
-        assertEquals(MenuLayout.Action.ROUTE,MenuLayout.pick(MenuLayout.Page.EXPEDITIONS,b.centerX(),b.centerY(),p).action());
+        assertEquals(MenuLayout.Action.EVOLUTION,MenuLayout.pick(MenuLayout.Page.EXPEDITION_HUB,a.centerX(),a.centerY(),p).action());
+        assertEquals(MenuLayout.Action.ROUTE,MenuLayout.pick(MenuLayout.Page.EXPEDITION_HUB,b.centerX(),b.centerY(),p).action());
         for(String s:new String[]{"Evolving expeditions","Route","Recovery chamber","Elite battle","Choosing replaces","Faster enemy decisions"})
             assertNotEquals(s,UiText.RU.t(s));
     }

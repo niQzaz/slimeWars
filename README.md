@@ -276,3 +276,10 @@ history. Copy a short challenge code to share the same generator, seed and
 starting rules; paste it into Challenges to play independently. Active attempts
 and records are isolated per code, and ordinary progression stays untouched.
 See [design and save semantics](docs/challenges-sharing-design.md).
+
+### 0.21.0-dev — Player Journey UX
+- Two primary destinations: Campaign (missions, sectors, practice) and Expeditions (3/5 battles, calendar and codes). Colony and Settings are utilities, not modes.
+- One home recommendation: next mission, one active run, a picker for multiple independent active runs, or a short expedition after completing the campaign.
+- Actual phase and source are shown when resuming; existing challenge codes, generators, mission/sector IDs, mastery and checkpoint file formats are unchanged.
+- Practice lets players choose Trails or Classic before battle. Tutorial hints may be hidden or restored from the first mission's pause menu. Destructive battle actions require confirmation.
+- Development APK only. No stable release or merge until owner playtest and acceptance.

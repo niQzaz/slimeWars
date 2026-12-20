@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExpeditionMenuTest {
     @Test void menuAllowsOnlyUnlockedSectorsAndMatchesLayout(){
         var p=new CampaignProgress();
-        assertEquals(MenuLayout.Action.EXPEDITIONS,MenuLayout.pick(MenuLayout.Page.HOME,MenuLayout.EXPEDITIONS.centerX(),MenuLayout.EXPEDITIONS.centerY(),p).action());
+        assertEquals(MenuLayout.Action.EXPEDITIONS,MenuLayout.pick(MenuLayout.Page.CAMPAIGN_HUB,MenuLayout.EXPEDITIONS.centerX(),MenuLayout.EXPEDITIONS.centerY(),p).action());
         for(float width:new float[]{1100,1555}){
             assertEquals(MenuLayout.Action.EXP_PLAY,pick(p,MenuLayout.EXP_PLAY,width,1));
             assertEquals(MenuLayout.Action.NONE,pick(p,MenuLayout.EXP_NEXT,width,1));

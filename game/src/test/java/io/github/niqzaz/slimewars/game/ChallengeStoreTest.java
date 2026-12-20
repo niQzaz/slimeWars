@@ -44,7 +44,7 @@ class ChallengeStoreTest {
     }
     @Test void homeEntryAndChallengeControlsFitAndDoNotOverlap(){
         var a=MenuLayout.CHALLENGES;
-        assertEquals(MenuLayout.Action.CHALLENGES,MenuLayout.pick(MenuLayout.Page.HOME,a.centerX(),a.centerY(),new CampaignProgress()).action());
+        assertEquals(MenuLayout.Action.CHALLENGES,MenuLayout.pick(MenuLayout.Page.EXPEDITION_HUB,a.centerX(),a.centerY(),new CampaignProgress()).action());
         assertTrue(a.y()>MenuLayout.MASTERY.y()+MenuLayout.MASTERY.height());
         HudLayout.Area[] bottom={MenuLayout.BACK,MenuLayout.CH_COPY,MenuLayout.CH_PASTE,MenuLayout.CH_PLAY};
         for(int i=1;i<bottom.length;i++)assertTrue(bottom[i].x()>bottom[i-1].x()+bottom[i-1].width());

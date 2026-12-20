@@ -35,6 +35,7 @@ final class WorldRenderer implements Disposable {
     private final GelArt art;
     private final UiText ui;
     private final Difficulty difficulty;
+    private final io.github.niqzaz.slimewars.challenge.ChallengeSpec challenge;
     private final SwarmRenderer swarms;
     private final BattleFxRenderer fxRenderer;
     private final Atmosphere atmosphere;
@@ -42,9 +43,20 @@ final class WorldRenderer implements Disposable {
     private static final DispatchShare[] SHARES = DispatchShare.values();
 
     WorldRenderer(GelArt art,UiText ui,Difficulty difficulty) {
+        this(art,ui,difficulty,null);
+    }
+    WorldRenderer(GelArt art,UiText ui,Difficulty difficulty,io.github.niqzaz.slimewars.challenge.ChallengeSpec challenge) {
+        this.challenge=challenge;
         this.ui=ui;this.difficulty=difficulty;this.art=art; swarms=new SwarmRenderer(art);atmosphere=new Atmosphere(art);fxRenderer=new BattleFxRenderer(art);
     }
 
+    private String runTitle(BattleSession session){
+        if(challenge!=null)return switch(challenge.kind()){
+            case DAILY->"Daily challenge";case WEEKLY->"Weekly challenge";default->"Code challenge";
+        };
+        return session.evolutionStages()>3?"Long expedition":"Short expedition";
+    }
+    private String runBack(BattleSession session){return challenge!=null?"Challenge preview":"Run preview";}
     void resize(Viewport viewport, int displayWidth, int displayHeight) {
         Camera camera=viewport.getCamera();
         backdrop=BackdropLayout.fullWindow(camera.position.x-camera.viewportWidth/2,
@@ -400,7 +412,7 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(session.evolutionStages()>3?"Route":"Evolution")+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?"SLIMEWARS":t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
         if(sector!=null){
@@ -505,6 +517,17 @@ final class WorldRenderer implements Disposable {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         surface.fill(280,144,540,347,UiTheme.DIALOG_RADIUS,UiTheme.SHADOW);
         surface.panel(280,149,540,347,UiTheme.DIALOG_RADIUS);
+        if(paused&&input.pending()!=BattleInputController.Pending.NONE){
+            button(HudLayout.RESUME,UiSurface.Role.PRIMARY,input,reduced);
+            button(HudLayout.RESTART,UiSurface.Role.DANGER,input,reduced);
+            shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);batch.begin();
+            centered(t(switch(input.pending()){case RESTART->"Restart battle?";case EXIT->"Leave battle?";case RULES->"Change rules?";default->"Paused";}),550,455,36,WHITE);
+            fitCenter(t("Current battle progress will be lost."),550,411,25,496,FADED);
+            if(session.evolutionStage()>0)fitCenter(t("Earlier battles and choices are saved."),550,384,21,496,FADED);
+            centered(t("Cancel"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),28,INK);
+            fitCenter(t("Confirm"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),28,188,INK);
+            batch.end();return;
+        }
         button(HudLayout.RESUME,paused||state==MatchState.VICTORY?UiSurface.Role.PRIMARY:
             state==MatchState.DEFEAT?UiSurface.Role.DANGER:UiSurface.Role.NEUTRAL,input,reduced);
         button(HudLayout.RESTART,UiSurface.Role.SECONDARY,input,reduced);
@@ -512,6 +535,7 @@ final class WorldRenderer implements Disposable {
             button(HudLayout.MODE_HALF,UiSurface.Role.SECONDARY,input,reduced);
             button(HudLayout.MENU_HALF,UiSurface.Role.SECONDARY,input,reduced);
         } else if(paused || hasNext) button(HudLayout.MODE_RESTART,UiSurface.Role.SECONDARY,input,reduced);
+        if(paused&&input.hasTutorialToggle())button(HudLayout.TUTORIAL_HINTS,UiSurface.Role.SECONDARY,input,reduced);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -524,7 +548,7 @@ final class WorldRenderer implements Disposable {
             centered(UiText.stars(stars),490,420,35,GOLD);
             centered(MenuScreen.preciseTime(VisualMotion.displayedTime(session.getTick(),age,reduced)),642,420,30,WHITE);
         }
-        String description=sector!=null?(paused?BiomePresentation.objective(session.objective(),ui):state==MatchState.VICTORY?(session.objective().apex()?"Apex defeated":session.objective()==ExpeditionObjective.DUAL_RELAY?"Battle won":"Sector cleared"):state==MatchState.DEFEAT?(session.objective()==ExpeditionObjective.RELAY_HOLD&&session.expeditionHeldTicks()==Expedition.HOLD_TICKS?"Rival held the relay":"Battle lost"):"Both factions eliminated"):paused?(sandbox?"Skirmish":level.title())
+        String description=sector!=null?(paused?BiomePresentation.objective(session.objective(),ui):state==MatchState.VICTORY?(session.objective().apex()?"Apex defeated":session.evolutionStage()>0||session.objective()==ExpeditionObjective.DUAL_RELAY?"Battle won":"Sector cleared"):state==MatchState.DEFEAT?(session.objective()==ExpeditionObjective.RELAY_HOLD&&session.expeditionHeldTicks()==Expedition.HOLD_TICKS?"Rival held the relay":"Battle lost"):"Both factions eliminated"):paused?(sandbox?"Practice":level.title())
             : state==MatchState.VICTORY && !sandbox
                 ? (level.next()==null?"Campaign complete!":"Mission cleared.")
                 : switch(state){case VICTORY->"Enemy forces eliminated";case DEFEAT->"You lost your last base and army";case DRAW->"Both factions eliminated";default->"";};
@@ -553,11 +577,12 @@ final class WorldRenderer implements Disposable {
             centered(t("Restart"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(sandbox) {
                 centered(t(session.getWorld().isLivingTrailsEnabled()?"Restart: Classic":"Restart: Trails"),HudLayout.MODE_HALF.centerX(),HudLayout.MODE_HALF.centerY(),23,WHITE);
-                centered(t("Home"),HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
-            } else centered(t(evolution?(session.evolutionStages()>3?"Route":"Evolution"):sector!=null?"Expeditions":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+                centered(t("Practice"),HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
+            } else centered(t(evolution?runBack(session):sector!=null?"Sectors":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+            if(input.hasTutorialToggle())fitCenter(t(input.tutorialShown()?"Hide tutorial hints":"Show tutorial hints"),HudLayout.TUTORIAL_HINTS.centerX(),HudLayout.TUTORIAL_HINTS.centerY(),27,425,WHITE);
         }else{
-            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next mutation":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
-            centered(t(evolution?(session.evolutionStages()>3?"Route":"Evolution"):sector!=null?"Expeditions":sandbox?"Home":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            centered(t(evolution?runBack(session):sector!=null?"Sectors":sandbox?"Practice":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(hasNext)centered(t("Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);
