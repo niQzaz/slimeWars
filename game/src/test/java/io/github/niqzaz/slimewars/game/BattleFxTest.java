@@ -31,6 +31,8 @@ final class BattleFxTest {
     @Test void captureOutranksUpgradeAndLaterWavesDoNotCutCaptureEffect(){
         BattleFx fx=new BattleFx();GameWorld w=world();fx.reset(w);
         assertTrue(w.getBase(1).upgrade(Faction.PLAYER));
+        assertNull(fx.observe(w,.05));
+        w.getBase(1).produce(3.5);
         Base neutral=w.getBase(2);neutral.capture(Faction.PLAYER,70);neutral.recordArrival(Faction.PLAYER);
         assertEquals(SoundCue.CAPTURE,fx.observe(w,.1));
         assertEquals(2,fx.active().size());

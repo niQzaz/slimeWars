@@ -110,7 +110,7 @@ class ExpeditionTest {
                 // remaining two armies to the flanks. Especially useful for hard sieges.
                 if(victory==null && e.layout()==Expedition.Layout.SIEGE){
                     BattleSession session=e.newSession(difficulty);
-                    assertEquals(BattleSession.Action.UPGRADED,session.upgradeBase(1));
+                    assertEquals(BattleSession.Action.UPGRADE_STARTED,session.upgradeBase(1));
                     session.setShare(DispatchShare.ALL);
                     session.dispatchFrom(1,5);session.dispatchFrom(3,7);
                     for(int i=0;i<6000&&session.getState()==MatchState.RUNNING;i++){

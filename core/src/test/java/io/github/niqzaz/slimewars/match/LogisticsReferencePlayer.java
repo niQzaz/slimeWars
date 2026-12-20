@@ -47,7 +47,7 @@ public final class LogisticsReferencePlayer {
                 /b.getLevel().next().getUpgradeCost();
             if(gain>score){score=gain;best=b;}
         }
-        return best!=null&&session.upgradeBase(best.getId())==BattleSession.Action.UPGRADED;
+        return best!=null&&session.upgradeBase(best.getId())==BattleSession.Action.UPGRADE_STARTED;
     }
     private static long units(GameWorld world,Base target,Faction faction){
         long count=0;

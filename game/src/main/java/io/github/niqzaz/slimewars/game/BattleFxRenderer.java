@@ -2,7 +2,7 @@ package io.github.niqzaz.slimewars.game;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import io.github.niqzaz.slimewars.model.Faction;
+import io.github.niqzaz.slimewars.model.*;
 
 /** Bounded, sprite-atlas gel bursts. Observes the same committed wave events as audio. */
 final class BattleFxRenderer {
@@ -12,10 +12,10 @@ final class BattleFxRenderer {
     void draw(SpriteBatch batch,BattleFx effects,double clock,boolean reduced,GraphicsQuality quality){
         for(BattleFx.Cue cue:effects.active()){
             float t=(float)cue.progress(clock);
-            if(t>=1||cue.kind()==BattleFx.Kind.UPGRADE&&!reduced)continue;
+            if(t>=1)continue;
             float x=(float)cue.position().x(),y=(float)cue.position().y();
             Color c=cue.kind()==BattleFx.Kind.UPGRADE?GOLD:cue.faction()==Faction.PLAYER?MINT:cue.faction()==Faction.ENEMY?CORAL:LILAC;
-            boolean big=cue.kind()==BattleFx.Kind.CAPTURE||cue.kind()==BattleFx.Kind.UPGRADE;
+            boolean big=cue.kind()==BattleFx.Kind.CAPTURE;
             float ease=VisualMotion.ease(t);
             float radius=reduced?55:48+(big?29:15)*ease;
             float alpha=reduced?.55f:(1-t)*(big?.92f:.72f);
@@ -37,23 +37,23 @@ final class BattleFxRenderer {
     }
     /** Ground-level dust after the tower pass. All particles are analytically
      * positioned, bounded by quality and need no allocation or physics. */
-    void drawConstruction(SpriteBatch batch,BattleFx effects,double clock,boolean reduced,GraphicsQuality quality){
+    void drawConstruction(SpriteBatch batch,GameWorld world,boolean reduced,GraphicsQuality quality){
         if(reduced)return;
-        for(BattleFx.Cue cue:effects.active()){
-            if(cue.kind()!=BattleFx.Kind.UPGRADE)continue;
-            float t=(float)cue.progress(clock);
-            if(t>=1)continue;
-            float x=(float)cue.position().x(),y=(float)cue.position().y();
+        for(Base base:world.getBases()){
+            if(!base.isConstructing())continue;
+            float t=(float)base.getConstructionProgress();
+            float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
             int count=Math.max(5,quality.burstParticles+3);
+            float fade=Math.min(1,t*12)*Math.min(1,(1-t)*9);
             for(int i=0;i<count;i++){
-                float delay=(i%4)*.05f,p=VisualMotion.clamp((t-delay)/(1-delay));
-                if(t<delay)continue;
+                float phase=t*2.7f+i/(float)count;
+                float p=phase-(float)Math.floor(phase);
                 float progress=VisualMotion.ease(p);
-                double angle=i*2.39996+cue.baseId()*.42;
+                double angle=i*2.39996+base.getId()*.42;
                 float px=x+(float)Math.cos(angle)*(22+44*progress);
                 float py=y-20+(float)Math.sin(angle)*(11+13*progress)+19*(float)Math.sin(Math.PI*p);
                 float size=(24+7*(i%3))*(.65f+.85f*progress);
-                float opacity=.76f*(float)Math.sin(Math.PI*p)*(1-.35f*p);
+                float opacity=.68f*fade*(float)Math.sin(Math.PI*p)*(1-.35f*p);
                 batch.setColor(.73f,.58f,.39f,opacity);
                 batch.draw(art.dust(),px-size/2,py-size/2,size,size);
                 batch.setColor(.98f,.86f,.64f,opacity*.55f);

@@ -18,7 +18,7 @@ import java.util.List;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, SENT_BOOSTED, UPGRADED, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, SENT, SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
@@ -29,6 +29,7 @@ public final class BattleSession {
     private MatchState state;
     private boolean paused;
     private Integer selectedBaseId;
+    private long selectedOwnershipRevision;
     private DispatchShare share = DispatchShare.HALF;
 
     /** Passive session remains available for deterministic fixtures and training scenarios. */
@@ -96,7 +97,8 @@ public final class BattleSession {
 
     public Base getSelectedBase() {
         Base selected = selectedBaseId == null ? null : world.getBase(selectedBaseId);
-        return selected != null && selected.getOwner() == Faction.PLAYER ? selected : null;
+        return selected != null && selected.getOwner() == Faction.PLAYER
+            && selected.getOwnershipRevision() == selectedOwnershipRevision ? selected : null;
     }
 
     public int getSelectedSendSize() {
@@ -192,26 +194,27 @@ public final class BattleSession {
                 return Action.NOT_OWNED;
             }
             selectedBaseId = target.getId();
+            selectedOwnershipRevision = target.getOwnershipRevision();
             return Action.SELECTED;
         }
         if (source.getId() == target.getId()) {
-            cancelSelection();
-            return Action.CANCELLED;
+            return upgradeBase(target.getId());
         }
 
         return dispatchFrom(source.getId(), target.getId());
     }
 
-    /** The input layer detects the double tap. Validate and spend at the moment of action. */
+    /** Validate and spend exactly once when the construction begins. */
     public Action upgradeBase(int baseId) {
         if (state != MatchState.RUNNING) return Action.MATCH_OVER;
         if (paused) return Action.PAUSED;
         Base base = world.getBase(baseId);
         if (base == null) return Action.NO_BASE;
         if (base.getOwner() != Faction.PLAYER) return Action.NOT_OWNED;
-        selectedBaseId = baseId;
+        cancelSelection();
+        if (base.isConstructing()) return Action.UPGRADE_IN_PROGRESS;
         if (base.getLevel().next() == null) return Action.MAX_LEVEL;
-        return base.upgrade(Faction.PLAYER) ? Action.UPGRADED : Action.UPGRADE_TOO_EXPENSIVE;
+        return base.upgrade(Faction.PLAYER) ? Action.UPGRADE_STARTED : Action.UPGRADE_TOO_EXPENSIVE;
     }
 
     /** A gesture names its actual source; a previous tap selection cannot redirect it. */

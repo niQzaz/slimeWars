@@ -6,6 +6,7 @@ import io.github.niqzaz.slimewars.evolution.EvolutionRules;
 /** A stationary base. Production rate is measured in units per second. */
 public final class Base {
     public static final double DEFAULT_PRODUCTION_RATE = 1.0;
+    public static final double CONSTRUCTION_SECONDS = 3.5;
 
     private final int id;
     private final Position position;
@@ -20,6 +21,7 @@ public final class Base {
     private int garrison;
     private double productionProgress;
     private BaseLevel level;
+    private double constructionRemaining;
     private long arrivalSerial;
     private long ownershipRevision;
     private Faction lastArrivalFaction;
@@ -51,6 +53,7 @@ public final class Base {
         copy.evolution=evolution;copy.biome=biome;
         copy.playerCaptureRewarded=playerCaptureRewarded;
         copy.level=level;
+        copy.constructionRemaining=constructionRemaining;
         copy.productionProgress=productionProgress;
         copy.armorCarry=armorCarry;
         copy.shielded=shielded;
@@ -100,6 +103,11 @@ public final class Base {
     public Faction getOwner() { return owner; }
     public int getGarrison() { return garrison; }
     public BaseLevel getLevel() { return level; }
+    public boolean isConstructing() { return constructionRemaining > 0; }
+    public double getConstructionRemainingSeconds() { return constructionRemaining; }
+    public double getConstructionProgress() {
+        return isConstructing() ? 1 - constructionRemaining / CONSTRUCTION_SECONDS : 0;
+    }
     public double getProductionRate() {
         return owner == Faction.NEUTRAL ? 0
             : Math.min(Double.MAX_VALUE, baseProductionRate * level.getProductionMultiplier() * role.productionMultiplier() * evolution.production(owner,role) * biome.production(role));
@@ -129,14 +137,14 @@ public final class Base {
     public boolean canUpgrade(Faction faction) {
         BaseLevel next = level.next();
         return faction != Faction.NEUTRAL && owner == faction && !shielded
-            && next != null && garrison >= next.getUpgradeCost();
+            && !isConstructing() && next != null && garrison >= next.getUpgradeCost();
     }
 
     public boolean upgrade(Faction faction) {
         if (!canUpgrade(faction)) return false;
         BaseLevel next = level.next();
         removeUnits(next.getUpgradeCost());
-        level = next;
+        constructionRemaining = CONSTRUCTION_SECONDS;
         return true;
     }
 
@@ -159,6 +167,7 @@ public final class Base {
         garrison = survivors;
         // A captured tower starts at level one. Survivors never buy a free level.
         level = BaseLevel.ONE;
+        constructionRemaining = 0;
         productionProgress = 0.0;
         armorCarry = 0;
         if(newOwner==Faction.PLAYER&&!playerCaptureRewarded){
@@ -172,6 +181,21 @@ public final class Base {
         if (!Double.isFinite(seconds) || seconds < 0) {
             throw new IllegalArgumentException("Invalid production time");
         }
+        // Production continues at the old rate until the structure is complete.
+        if (isConstructing() && seconds > 0) {
+            double elapsed = Math.min(seconds, constructionRemaining);
+            produceAtCurrentRate(elapsed);
+            constructionRemaining -= elapsed;
+            if (constructionRemaining <= 1e-10) {
+                constructionRemaining = 0;
+                level = level.next();
+            }
+            seconds -= elapsed;
+        }
+        if (seconds > 0) produceAtCurrentRate(seconds);
+    }
+
+    private void produceAtCurrentRate(double seconds) {
         double productionRate = getProductionRate();
         if (productionRate == 0) {
             return;

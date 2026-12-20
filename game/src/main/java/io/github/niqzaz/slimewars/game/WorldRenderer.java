@@ -122,17 +122,20 @@ final class WorldRenderer implements Disposable {
         for(Base base:session.getWorld().getBases())drawBaseGlow(base,clock,reducedMotion,session.getWorld().apex()!=null&&base.getId()==ApexColony.CORE);
         batch.setColor(1,1,1,1);
         for(Base base:session.getWorld().getBases())drawBaseSprite(base,fx,clock,reducedMotion,session.getWorld().apex()!=null&&base.getId()==ApexColony.CORE);
-        fxRenderer.drawConstruction(batch,fx,clock,reducedMotion,quality);
+        fxRenderer.drawConstruction(batch,session.getWorld(),reducedMotion,quality);
         swarms.draw(batch, session,reducedMotion,quality);
         if(!reducedMotion)for(Base base:session.getWorld().getBases())drawProduction(base);
         batch.setColor(1,1,1,1);
         // All role badges are drawn in one bounded pass, above the faction sprites.
-        if(level==null || level.hasSpecializations()) {
+        {
             batch.end();
             Gdx.gl.glEnable(GL20.GL_BLEND);
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             shapes.begin(ShapeRenderer.ShapeType.Filled);
-            for(Base base:session.getWorld().getBases())drawRoleBadge(base);
+            for(Base base:session.getWorld().getBases()){
+                if(level==null || level.hasSpecializations())drawRoleBadge(base);
+                drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
+            }
             shapes.end();
             Gdx.gl.glDisable(GL20.GL_BLEND);
             batch.begin();
@@ -149,8 +152,6 @@ final class WorldRenderer implements Disposable {
                 case NEUTRAL -> ui==UiText.RU?"Н":"N";
             } + base.getId() + (base.getOwner() == Faction.NEUTRAL ? "" : (ui==UiText.RU?"  У":"  L") + base.getLevel().getNumber()),
                 (float)p.x(), (float)p.y() - 54, 22, FADED);
-            if(base.getOwner()==Faction.PLAYER&&base.canUpgrade(Faction.PLAYER)&&session.getState()==MatchState.RUNNING)
-                centered("+",(float)p.x()-35,(float)p.y()+53,21,GOLD);
             if(base.getRole()!=BaseRole.STANDARD)
                 fitCenter(BaseRolePresentation.name(base.getRole(),ui),(float)p.x(),(float)p.y()-77,18,142,roleColor(base.getRole()));
         }
@@ -389,6 +390,13 @@ final class WorldRenderer implements Disposable {
         float size=VisualMotion.colonySize(base.getLevel().getNumber())*1.35f*(apex?1.26f:1f);
         batch.setColor(color.r,color.g,color.b,.28f*VisualMotion.pulse(clock,base.getId(),reduced));
         batch.draw(art.glow(),(float)base.getPosition().x()-size/2,(float)base.getPosition().y()-size/2,size,size);
+        if(base.canUpgrade(Faction.PLAYER)){
+            float glow=size*1.15f;
+            float alpha=reduced?.26f:(float)(.25+.065*Math.sin(clock*3+base.getId()));
+            batch.setColor(GOLD.r,GOLD.g,GOLD.b,alpha);
+            batch.draw(art.glow(),(float)base.getPosition().x()-glow/2,(float)base.getPosition().y()-glow/2,glow,glow);
+        }
+
     }
     private void drawBaseSprite(Base base,BattleFx fx,double clock,boolean reduced,boolean apex) {
         Position p=base.getPosition();
@@ -402,20 +410,32 @@ final class WorldRenderer implements Disposable {
             else{w+=impact*.15f;h+=impact*.20f;}
         }
         int rank=base.getLevel().getNumber();
-        if(cue!=null&&cue.kind()==BattleFx.Kind.UPGRADE&&!reduced&&rank>1){
-            float t=(float)cue.progress(clock);
-            float build=VisualMotion.ease((t-.19f)/.66f);
+        if(base.isConstructing()&&!reduced){
+            float build=VisualMotion.ease(VisualMotion.clamp(((float)base.getConstructionProgress()-.12f)/.88f));
             float x=(float)p.x(),y=(float)p.y();
-            // The old structure remains visible while the extension rises out of dust.
-            if(build<1){
-                float old=VisualMotion.colonySize(rank-1)*(apex?1.26f:1f);
-                batch.setColor(1,1,1,1-build);
-                batch.draw(art.nest(base.getOwner(),rank-1),x-old/2,y-old/2,old,old);
-            }
+            batch.setColor(1,1,1,1-build);
+            batch.draw(art.nest(base.getOwner(),rank),x-size*w/2,y-size*h/2,size*w,size*h);
+            float next=VisualMotion.colonySize(rank+1)*(apex?1.26f:1f);
             batch.setColor(1,1,1,build);
-            batch.draw(art.nest(base.getOwner(),rank),x-size/2,y-size/2-13*(1-build),size,size);
+            batch.draw(art.nest(base.getOwner(),rank+1),x-next*w/2,y-next*h/2-13*(1-build),next*w,next*h);
             batch.setColor(1,1,1,1);
         }else batch.draw(art.nest(base.getOwner(),rank),(float)p.x()-size*w/2,(float)p.y()-size*h/2,size*w,size*h);
+    }
+
+    /** Distinct from tap selection: a static chevron signifies affordable investment;
+     * a separate progress track means that the paid construction is in flight. */
+    private void drawUpgradeIndicator(Base base,boolean running){
+        if(!running)return;
+        float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
+        if(base.isConstructing()){
+            surface.progress(x-35,y+70,70,7,(float)base.getConstructionProgress(),GOLD);
+        }else if(base.canUpgrade(Faction.PLAYER)){
+            x-=43;y+=39;
+            shapes.setColor(INK);shapes.circle(x,y,14,24);
+            shapes.setColor(GOLD);
+            shapes.rectLine(x-6,y-2,x,y+4,3.2f);
+            shapes.rectLine(x,y+4,x+6,y-2,3.2f);
+        }
     }
     private void drawProduction(Base base){
         if(base.getProductionRate()<=0)return;
@@ -471,15 +491,13 @@ final class WorldRenderer implements Disposable {
         if (source != null) {
             String heading=(specialized?BaseRolePresentation.name(source.getRole(),ui):t("Base"))+" "+source.getId()+(ui==UiText.RU?"  -  У":"  -  L")+source.getLevel().getNumber()
                 +"  /  "+source.getGarrison()+" "+t("slimes");
-            if(gesture==null&&feedback.equals("Not enough slimes to upgrade"))heading=t(feedback);
             fitLeft(heading,left+30,80,31,worldWidth-445,WHITE);
             BaseLevel next = source.getLevel().next();
             String rate = String.format(Locale.ROOT, "%.2f/%s", source.getProductionRate(),ui==UiText.RU?"с":"s");
             Base info=gesture!=null&&gesture.hover()!=null?gesture.hover():source;
             String detail="+"+rate+"  |  "+(next==null?t("Max level"):
-                t("Upgrade for ")+next.getUpgradeCost()+t(" slimes (double tap)"));
+                t("Upgrade for ")+next.getUpgradeCost()+t(" slimes (tap again)"));
             Color detailColor=next!=null&&source.getGarrison()<next.getUpgradeCost()?FADED:PLAYER;
-            if(gesture==null&&feedback.equals("Not enough slimes to upgrade"))detailColor=GOLD;
             if(info.isShielded())detail=t("Shield absorbs all hostile waves.");
             else if(specialized&&info.getRole()!=BaseRole.STANDARD){
                 String effect=BaseRolePresentation.effect(info.getRole(),ui,session.getWorld().isLivingTrailsEnabled());
@@ -494,7 +512,12 @@ final class WorldRenderer implements Disposable {
                 detail=effect+"  |  "+detail;
             }
             // While aiming, role details matter; when selected, the investment price takes priority.
-            if(gesture==null&&next!=null&&!source.isShielded())detail="+"+rate+"  |  "+t("Upgrade for ")+next.getUpgradeCost()+t(" slimes (double tap)");
+            if(gesture==null&&next!=null&&!source.isShielded())detail="+"+rate+"  |  "+t("Upgrade for ")+next.getUpgradeCost()+t(" slimes (tap again)");
+            if(source.isConstructing()){
+                detail="+"+rate+"  |  "+t("Building level ")+source.getLevel().next().getNumber()+" · "
+                    +(int)Math.ceil(source.getConstructionRemainingSeconds())+" "+t("sec");
+                detailColor=GOLD;
+            }
             fitLeft(detail,left+30,39,25,worldWidth-445,detailColor);
             if (!menu.isVisible()) {
                 String amount=t(gesture!=null?"Release to send ":"Send ")+session.sendSizeFrom(source);
@@ -504,11 +527,13 @@ final class WorldRenderer implements Disposable {
                 else if(cold)fitCenter(BiomePresentation.effect(BiomeRule.ICE,ui),right-250,37,20,225,GOLD);
             }
         } else {
-            fitLeft(session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(menu.isVisible()?555:150),WHITE);
+            boolean upgradeNotice=feedback.equals("Construction started")||feedback.equals("Already building")
+                ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level");
+            fitLeft(upgradeNotice?t(feedback):session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(menu.isVisible()?555:150),upgradeNotice?GOLD:WHITE);
             String hint = menu.isOpen() ? "Choose how much to send"
                 : tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
-                : "Double-tap your tower to upgrade.";
+                : "Tap a selected tower again to upgrade.";
             if(specialized&&tutorial==null&&!menu.isVisible()&&!trails.hasPlayerTrail())
                 hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
             if(session.evolutionStage()>0&&!menu.isVisible()){

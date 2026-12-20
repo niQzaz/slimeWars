@@ -9,7 +9,7 @@ import java.util.Map;
 final class BattleFx {
     enum Kind {
         REINFORCE(.36,1,SoundCue.REINFORCE), IMPACT(.32,1,SoundCue.IMPACT),
-        UPGRADE(1.05,2,SoundCue.UPGRADE), CAPTURE(.86,3,SoundCue.CAPTURE);
+        UPGRADE(.65,2,SoundCue.UPGRADE), CAPTURE(.86,3,SoundCue.CAPTURE);
         final double duration;
         final int priority;
         final SoundCue sound;
