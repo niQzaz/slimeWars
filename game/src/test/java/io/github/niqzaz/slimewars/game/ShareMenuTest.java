@@ -6,22 +6,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ShareMenuTest {
     @Test
-    void closedCircleOpensAndAllFourBubblesCanBeChosen() {
-        for (float width : new float[]{1100,1555}) {
-            for (DispatchShare share : DispatchShare.values()) {
-                ShareMenu menu = new ShareMenu();
-                HudLayout.Circle main=HudLayout.shareToggle(width);
-                assertTrue(menu.intercepts(main.x(),main.y(),width));
-                assertNull(menu.tap(main.x(),main.y(),width));
-                assertTrue(menu.isOpen());
-                menu.update(.3f);
-                assertEquals(1f,menu.easedProgress());
-                HudLayout.Circle option=HudLayout.shareOption(width,share.ordinal(),1);
-                assertEquals(share,menu.tap(option.x(),option.y(),width));
-                assertFalse(menu.isOpen());
-                menu.update(.2f);
-                assertFalse(menu.isVisible());
+    void openChooseRepeatedlyAndCloseOnlyWithBack() {
+        for (float width : new float[]{1100,1244,1555}) {
+            ShareMenu menu = new ShareMenu();
+            HudLayout.Circle main=HudLayout.shareToggle(width);
+            assertTrue(menu.intercepts(main.x(),main.y(),width));
+            assertNull(menu.tap(main.x(),main.y(),width));
+            assertTrue(menu.isOpen());
+            menu.update(.3f);
+            assertEquals(1f,menu.easedProgress());
+            for (int repeat=0;repeat<3;repeat++) {
+                for (DispatchShare share : DispatchShare.values()) {
+                    HudLayout.Circle option=HudLayout.shareOption(width,share.ordinal(),1);
+                    assertTrue(menu.intercepts(option.x(),option.y(),width));
+                    assertEquals(share,menu.tap(option.x(),option.y(),width));
+                    assertTrue(menu.isOpen());
+                    menu.update(.25f);
+                    assertEquals(1f,menu.easedProgress());
+                }
             }
+            assertNull(menu.tap(main.x(),main.y(),width));
+            assertFalse(menu.isOpen());
+            menu.update(.2f);
+            assertFalse(menu.isVisible());
         }
     }
 
@@ -34,8 +41,8 @@ class ShareMenuTest {
         assertTrue(menu.easedProgress()>0 && menu.easedProgress()<1);
         for (DispatchShare share : DispatchShare.values()) {
             HudLayout.Circle option=HudLayout.shareOption(1100,share.ordinal(),menu.easedProgress());
-            assertTrue(option.y()+option.radius()<HudLayout.BOARD_BOTTOM);
-            assertTrue(option.y()-option.radius()>=0);
+            assertTrue(option.y()+50<HudLayout.BOARD_BOTTOM);
+            assertTrue(option.y()-50>=0);
         }
         menu.reset();
         assertFalse(menu.isOpen());
@@ -43,25 +50,45 @@ class ShareMenuTest {
     }
 
     @Test
-    void outsideTapDismissesInsteadOfLeakingToBoard() {
+    void boardAndPauseAreNeverInterceptedByOpenPicker() {
         ShareMenu menu = new ShareMenu();
         HudLayout.Circle main=HudLayout.shareToggle(1100);
         menu.tap(main.x(),main.y(),1100);
         menu.update(.3f);
-        assertTrue(menu.intercepts(150,378,1100));
-        assertNull(menu.tap(150,378,1100));
-        assertFalse(menu.isOpen());
-        assertFalse(menu.intercepts(150,378,1100));
+        for(float[] point:new float[][]{{150,378},{300,350},{500,80},{1030,650},{1030,115}}){
+            assertFalse(menu.intercepts(point[0],point[1],1100));
+            assertNull(menu.tap(point[0],point[1],1100));
+            assertTrue(menu.isOpen());
+        }
     }
 
     @Test
-    void earlyTapCannotChooseAnOverlappingOption() {
+    void earlyTapCannotChooseAnOverlappingOptionOrDismiss() {
         ShareMenu menu = new ShareMenu();
         HudLayout.Circle main=HudLayout.shareToggle(1100);
         menu.tap(main.x(),main.y(),1100);
         menu.update(.01f);
         assertNull(menu.tap(main.x()-70,main.y(),1100));
+        assertTrue(menu.isOpen());
+        assertFalse(menu.optionsReady());
+        menu.update(.3f);
+        assertTrue(menu.optionsReady());
+    }
+
+    @Test
+    void closingAnimationCannotPickInvisibleOrMovingOptions() {
+        ShareMenu menu = new ShareMenu();
+        HudLayout.Circle main=HudLayout.shareToggle(1100);
+        menu.tap(main.x(),main.y(),1100);
+        menu.update(.3f);
+        menu.tap(main.x(),main.y(),1100);
+        menu.update(.05f);
+        HudLayout.Circle moving=HudLayout.shareOption(1100,0,menu.easedProgress());
+        assertTrue(menu.intercepts(moving.x(),moving.y(),1100));
+        assertNull(menu.tap(moving.x(),moving.y(),1100));
         assertFalse(menu.isOpen());
+        menu.update(.2f);
+        assertFalse(menu.intercepts(moving.x(),moving.y(),1100));
     }
 
     @Test

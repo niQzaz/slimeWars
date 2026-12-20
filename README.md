@@ -191,13 +191,15 @@ See [visual overhaul engineering and QA notes](docs/visual-overhaul-qa.md) for a
   marks the destination before an army is created. Tap source then target is
   also supported.
 - The circular **SEND** control always shows the current share (50% by default).
-  Tap it to unfold 25%, 50%, 75% and 100% in the footer, then tap a share to
-  collapse it. The selected share persists within the match. The source's
+  Tap it to unfold 25%, 50%, 75% and 100% in the footer; choose shares freely
+  while it stays open. The original circle becomes Back to collapse it.
+  The selected share persists within the match. The source's
   current garrison determines the count, rounded down, minimum one for a
   nonempty nest. Desktop shortcuts 1/2/3/4 select the same four shares.
 - Release off a destination, drag from an enemy/neutral nest, or return to the
   source to cancel. A second touch cancels a pending gesture until all fingers
-  lift. A board tap while the share menu is open dismisses it without sending.
+  lift. The expanded picker does not block board taps or drags; it remains
+  open across pause/resume.
 - Each order reserves its units immediately and sends marching waves 0.15 s
   apart. Actual arrivals subtract defenders or reinforce the current owner
   wave by wave. Original animated mint/coral slime sprites depict the march.
@@ -284,6 +286,10 @@ See [design and save semantics](docs/challenges-sharing-design.md).
 - Actual phase and source are shown when resuming; existing challenge codes, generators, mission/sector IDs, mastery and checkpoint file formats are unchanged.
 - Practice lets players choose Trails or Classic before battle. Tutorial hints may be hidden or restored from the first mission's pause menu. Destructive battle actions require confirmation.
 - Development APK only. No stable release or merge until owner playtest and acceptance.
+
+### 0.21.3-dev — Persistent share picker
+
+Four percentage controls remain open during battle; the original circle becomes Back. The picker does not intercept board gestures.
 
 ### 0.21.2-dev — Timed tower construction
 
