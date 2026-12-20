@@ -9,8 +9,8 @@ final class MenuLayoutTest {
         CampaignProgress progress=new CampaignProgress();
         assertEquals(MenuLayout.Action.CONTINUE,pick(MenuLayout.Page.HOME,MenuLayout.CONTINUE,progress).action());
         assertEquals(CampaignLevel.FIRST_CONTACT,pick(MenuLayout.Page.HOME,MenuLayout.CONTINUE,progress).level());
-        assertEquals(MenuLayout.Action.LEVELS,pick(MenuLayout.Page.HOME,MenuLayout.LEVELS,progress).action());
-        assertEquals(MenuLayout.Action.SKIRMISH,pick(MenuLayout.Page.HOME,MenuLayout.SKIRMISH,progress).action());
+        assertEquals(MenuLayout.Action.CAMPAIGN_HUB,pick(MenuLayout.Page.HOME,MenuLayout.HOME_CAMPAIGN,progress).action());
+        assertEquals(MenuLayout.Action.EXPEDITION_HUB,pick(MenuLayout.Page.HOME,MenuLayout.HOME_EXPEDITIONS,progress).action());
     }
     @Test void lockedLevelsAreNotActionableUntilVictory(){
         CampaignProgress p=new CampaignProgress();

@@ -32,6 +32,7 @@ public final class GameScreen extends ScreenAdapter {
     private boolean livingTrails = true;
     private BattleSession session;
     private TutorialGuide tutorial;
+    private boolean tutorialVisible=true;
     private final BattleInputController input;
     private boolean resultRecorded;
     private String feedback = "Drag from a mint base to a target.";
@@ -50,19 +51,24 @@ public final class GameScreen extends ScreenAdapter {
         this(game,campaign,level,expedition,evolution,null);
     }
     GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,Expedition expedition,RunBattle evolution,ChallengeSpec challenge) {
+        this(game,campaign,level,expedition,evolution,challenge,true);
+    }
+    GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,Expedition expedition,RunBattle evolution,ChallengeSpec challenge,boolean livingTrails) {
         this.game=game;
+        this.livingTrails=livingTrails;
         this.challenge=challenge;
         this.evolution=evolution;
         this.expedition=expedition;
         this.campaign=campaign;
         this.level=level;
         this.difficulty=evolution==null?game.settings().difficulty():evolution.difficulty();
-        renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty);
+        renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty,challenge);
         session=newMatch();
         fx.reset(session.getWorld());
         tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
         input=new BattleInputController(viewport,session,this::restart,
             level==null&&expedition==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+        if(tutorial!=null)input.setTutorialToggle(()->tutorialVisible=!tutorialVisible,()->tutorialVisible);
     }
 
     private boolean finishRun(){return challenge==null?game.finishRun(evolution,session):game.finishChallenge(challenge,evolution,session);}
@@ -77,7 +83,7 @@ public final class GameScreen extends ScreenAdapter {
             if(session.getState()!=MatchState.RUNNING&&!finishRun())return;
             if(challenge!=null)game.openChallenge(challenge);else if(evolution instanceof RouteRun)game.openRoute();else game.openEvolution();return;
         }
-        if(expedition!=null)game.openExpeditions(expedition.number());else game.openMenu(level!=null); }
+        if(expedition!=null)game.openExpeditions(expedition.number());else if(level==null)game.openPracticeMenu();else game.openMissions(level); }
     private void resultPrimary() { if(evolution!=null){exit();return;} if(hasNext()){if(expedition!=null)game.openExpedition(new Expedition(expedition.number()+1));else game.openBattle(level.next());}else restart(); }
 
     @Override
@@ -117,7 +123,7 @@ public final class GameScreen extends ScreenAdapter {
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial!=null?tutorial.hint(session.getWorld()):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
+            level, tutorial!=null?(tutorialVisible?tutorial.hint(session.getWorld()):null):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {

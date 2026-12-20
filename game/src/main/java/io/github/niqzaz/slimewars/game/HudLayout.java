@@ -8,6 +8,7 @@ final class HudLayout {
     static final Area RESTART = new Area(565, 267, 213, 92);
     static final Area MODE_RESTART = new Area(322, 184, 456, 68);
     static final Area MODE_HALF = new Area(322, 184, 273, 68);
+    static final Area TUTORIAL_HINTS = new Area(322,60,456,68);
     static final Area MENU_HALF = new Area(609, 184, 169, 68);
 
     private HudLayout() {}

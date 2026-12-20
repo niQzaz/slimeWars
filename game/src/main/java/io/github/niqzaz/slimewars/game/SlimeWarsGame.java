@@ -176,6 +176,10 @@ public final class SlimeWarsGame extends Game {
     String runWarning(RunBattle battle){
         return battle instanceof RouteRun?route.warning():evolution.warning();
     }
+    void openPractice(boolean trails){
+        navigate(()->new GameScreen(this,campaign,null,null,null,null,trails));
+    }
+    void openPracticeMenu(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.PRACTICE));}
     void openBattle(CampaignLevel level) {
         if(level!=null&&!campaign.progress().unlocked(level))return;
         navigate(()->new GameScreen(this,campaign,level));
@@ -187,8 +191,8 @@ public final class SlimeWarsGame extends Game {
     void openExpeditions(int sector){
         navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.EXPEDITIONS,sector));
     }
-    void openMenu(boolean levels) {
-        navigate(()->new MenuScreen(this,campaign,levels?MenuLayout.Page.LEVELS:MenuLayout.Page.HOME));
+    void openMissions(CampaignLevel level) {
+        navigate(()->new MenuScreen(this,campaign,level));
     }
     private void navigate(Supplier<Screen> factory) {
         if(transitionPending)return;
