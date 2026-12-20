@@ -1,0 +1,6 @@
+# 0.21.4-dev — Living Citadel artwork
+The four approved owner-supplied SVGs are stored unchanged in art-source/towers/citadel/level-1.svg through level-4.svg. Each level has its own supplied silhouette and shared 256×256 canvas. Level II adds side membranes, III adds forked ribs, IV adds the lantern crown.
+
+The player row preserves the SVG palette. For enemy and neutral rows the generator remaps only color values to coral and lilac while retaining shape, opacity, gradients, and lighting geometry. Neutral bases use level I; capture and construction rules are unchanged. The atlas has 4 columns × 3 factions and the existing construction dust in the bottom-left cell; other bottom cells are transparent. Original previous atlas retained as the source of dust and for rollback. Export with Inkscape and Pillow via `python3 tools/generate_citadel_art.py`.
+
+The world position and gameplay hit radius are unchanged. Garrison text uses a high-contrast small plate and the production particle is positioned near the front sides so the new crown remains visible. The 3.5-second construction timeline, affordability, selected share picker and all save schemas remain unchanged. No new modes, balances or mechanics.

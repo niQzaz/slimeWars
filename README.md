@@ -294,3 +294,7 @@ Four percentage controls remain open during battle; the original circle becomes 
 ### 0.21.2-dev — Timed tower construction
 
 See [manual upgrade and construction QA](docs/tower-investment.md). Navigation is unchanged from 0.21.0-dev, intentionally.
+
+### 0.21.4-dev — Living Citadel artwork
+
+Four approved SVG levels, recolored enemy and neutral variants, and the existing construction/selection effects. See [asset pipeline](docs/citadel-art.md).

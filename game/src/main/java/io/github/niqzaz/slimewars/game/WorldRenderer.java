@@ -25,6 +25,8 @@ final class WorldRenderer implements Disposable {
         NEUTRAL=UiTheme.LILAC,INK=UiTheme.INK,NURSERY=UiTheme.GOLD,FORTRESS=UiTheme.FORTRESS,RELAY=UiTheme.RELAY,
         GOLD=UiTheme.GOLD;
 
+    private static final Color GARRISON_PLATE=new Color(.025f,.065f,.09f,.89f);
+
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final UiSurface surface=new UiSurface(shapes);
     private final UiIcons icons=new UiIcons(shapes);
@@ -135,6 +137,7 @@ final class WorldRenderer implements Disposable {
             for(Base base:session.getWorld().getBases()){
                 if(level==null || level.hasSpecializations())drawRoleBadge(base);
                 drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
+                drawGarrisonPlate(base);
             }
             shapes.end();
             Gdx.gl.glDisable(GL20.GL_BLEND);
@@ -145,7 +148,7 @@ final class WorldRenderer implements Disposable {
         for (Base base : session.getWorld().getBases()) {
             Position p = base.getPosition();
             String number = Integer.toString(base.getGarrison());
-            centered(number, (float)p.x(), (float)p.y() - 6, number.length() > 6 ? 14 : number.length()>4?19:number.length()>3?23:number.length()==3?29:36, WHITE);
+            typography.center(batch,number,(float)p.x(),(float)p.y()-19,garrisonTextSize(number),68,WHITE,true);
             if(session.getWorld().apex()==null||base.getId()!=ApexColony.CORE)centered(switch (base.getOwner()) {
                 case PLAYER -> ui==UiText.RU?"С":"P";
                 case ENEMY -> ui==UiText.RU?"В":"E";
@@ -389,6 +392,17 @@ final class WorldRenderer implements Disposable {
         }
     }
 
+    private static float garrisonTextSize(String value){
+        return value.length()>6?14:value.length()>4?19:value.length()>3?23:value.length()==3?29:32;
+    }
+
+    private void drawGarrisonPlate(Base base){
+        String value=Integer.toString(base.getGarrison());
+        float width=Math.min(76,Math.max(34,typography.width(value,garrisonTextSize(value),true)+12));
+        float x=(float)base.getPosition().x(),y=(float)base.getPosition().y()-19;
+        surface.fill(x-width/2,y-17,width,34,10,GARRISON_PLATE);
+    }
+
     private void drawBaseGlow(Base base,double clock,boolean reduced,boolean apex) {
         Color color=factionColor(base.getOwner());
         float size=VisualMotion.colonySize(base.getLevel().getNumber())*1.35f*(apex?1.26f:1f);
@@ -448,8 +462,8 @@ final class WorldRenderer implements Disposable {
         float size=11+10*emerge;
         batch.setColor(1,1,1,.18f+.65f*emerge);
         float angle=base.getId()*1.8f;
-        batch.draw(art.slime(base.getOwner(),base.getId()),(float)base.getPosition().x()+(float)Math.cos(angle)*39-size/2,
-            (float)base.getPosition().y()+24+emerge*13-size/2,size,size);
+        batch.draw(art.slime(base.getOwner(),base.getId()),(float)base.getPosition().x()+(float)Math.cos(angle)*47-size/2,
+            (float)base.getPosition().y()-24+emerge*13-size/2,size,size);
     }
 
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
