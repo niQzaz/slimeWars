@@ -235,3 +235,5 @@ Do not start the next milestone without owner acceptance.
 - **0.21.2-dev — Timed tower construction:** select and tap again to invest, deselect on action, 3.5-second construction, affordance and progress; keep existing art until direction is accepted.
 
 - **0.21.3-dev — Persistent share picker:** choose any share without collapsing; explicit Back; battle gestures and pause/resume remain available.
+
+- **0.21.4-dev — Living Citadel artwork:** integrate owner-supplied SVG levels I–IV, preserve the three faction palettes and existing mechanics.

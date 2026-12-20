@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>Living Citadel — Level 2</title>
+<defs>
+ <linearGradient id="stone" x2=".76" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#285455"/><stop offset=".55" stop-color="#163337"/><stop offset="1" stop-color="#091c24"/></linearGradient>
+ <linearGradient id="gel" x1="0" y1=".04" x2=".95" y2=".9"><stop stop-color="#e5ffe7"/><stop offset=".25" stop-color="#8af3c6"/><stop offset=".55" stop-color="#378f83"/><stop offset=".79" stop-color="#1a5357"/><stop offset="1" stop-color="#102d39"/></linearGradient>
+ <linearGradient id="rib" x1="0" x2=".9" y2=".65"><stop stop-color="#b5ffd8"/><stop offset=".26" stop-color="#5dc9a6"/><stop offset=".61" stop-color="#28696a"/><stop offset="1" stop-color="#102731"/></linearGradient>
+ <radialGradient id="shadow"><stop stop-color="#020a12" stop-opacity=".9"/><stop offset="1" stop-color="#020a12" stop-opacity="0"/></radialGradient>
+ <linearGradient id="well" x2="0" y2="1"><stop stop-color="#081d24"/><stop offset="1" stop-color="#102e30"/></linearGradient>
+</defs>
+<g id="foundation">
+ <ellipse cx="128" cy="196" rx="110" ry="31" fill="url(#shadow)"/>
+ <path d="M27 172l18-22 38-9 22-15 55 3 28 13 28 8 18 24-12 18-39 16-53 9-59-8-33-15z" fill="url(#stone)" stroke="#11252d" stroke-width="3"/>
+ <path d="m30 170 31-20 33 2 17-13 46 2 25 12 28 0 20 20-45 14-55 12-61-8z" fill="#285252"/>
+ <path d="m40 180 30 10 17 12m138-23-40 15-13 12m-121-44 23 7m112-9 28 7" fill="none" stroke="#4c8b77" stroke-width="2"/>
+ <path d="m35 181 13 8 8-4m145 7 16-6m-155 13 13 3m112-5 6-4" fill="none" stroke="#8aefb5" stroke-width="2.3" stroke-linecap="round"/>
+</g>
+<g id="rear-spire">
+ <path d="M71 149C72 117 94 80 107 51c8-17 8-24 10-29 5-6 13-1 17 8 20 30 46 79 48 123l-35 18-53-2Z" fill="url(#gel)" stroke="#153c42" stroke-width="3"/>
+ <path d="M80 142c7-32 31-68 38-104 4-17 12-10 18 2-2 41 21 70 27 100-26-18-54-16-83 2Z" fill="#75e8bc" opacity=".31"/>
+ <path d="M103 86c10-18 15-37 18-51m5 12c2 12 9 20 9 31m14-3c10 19 16 35 18 46" fill="none" stroke="#c2ffe1" stroke-opacity=".72" stroke-width="3" stroke-linecap="round"/>
+ <path d="M106 92q11-9 20-6l11 8-11 10z" fill="#247068"/><path d="m118 92 7-3 5 4-6 5z" fill="#ddffe4"/>
+ <path d="M81 146c9-30 21-45 47-45 23 1 42 16 47 48l-22 32-58 3Z" fill="url(#rib)" stroke="#234f50" stroke-width="2"/>
+ <path d="M89 147c5-22 20-36 39-36s33 13 38 36l-12 20-26 10-27-10Z" fill="url(#well)" stroke="#102c32" stroke-width="2"/>
+ <path d="M95 135c6-14 16-21 29-23 17-2 30 7 38 21" fill="none" stroke="#b4ffd9" stroke-width="2.6" stroke-linecap="round"/>
+</g>
+<g id="side-buttresses">
+ <path d="M40 173c10-14 13-31 13-47 1-12 6-23 21-43 0 16 15 28 18 44 3 21-1 47-12 59-11 6-29 1-40-13Z" fill="url(#gel)" stroke="#234d4d" stroke-width="2"/>
+ <path d="M50 174c14-19 9-42 20-63 2 22 12 36 2 65l-10 6Z" fill="#82ebbd" opacity=".34"/>
+ <path d="M50 171c14-20 12-45 19-59m4 28c0 13-3 22-8 28" stroke="#b4ffce" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+ <path d="M172 177c-8-24 5-43 11-55 6-12 7-23 6-32 19 19 21 32 22 52 0 14 6 23 13 30-11 18-37 22-52 5Z" fill="url(#rib)" stroke="#204047" stroke-width="2"/>
+ <path d="M183 176c4-15 14-38 11-65m4 36c1 9 5 16 9 21" stroke="#95f3c5" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+</g>
+<g id="level-2-membrane-wings" stroke-linejoin="round">
+<path d="M17 173c7-15 7-31 18-42 10-10 21-7 35 3l17 35-17 24-22 4-24-10Z" fill="url(#rib)" stroke="#234e50" stroke-width="2"/>
+      <path d="M169 169l17-34c15-12 28-11 36 1 8 10 9 25 17 37l-8 15-24 10-22-6Z" fill="url(#rib)" stroke="#234e50" stroke-width="2"/>
+      <path d="M24 169q3-20 15-30t25 3l15 25-17 12-25 2Z" fill="url(#gel)" opacity=".75"/>
+      <path d="M178 169l14-26q15-16 26 1 6 11 11 25l-17 12-19-2Z" fill="url(#gel)" opacity=".74"/>
+      <path d="M32 167q7-24 19-23 11 1 18 12m120 3q13-20 23-10l10 17m-190 17 18 7 13-3m130 0 14 3 17-7" fill="none" stroke="#b9ffda" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M44 161q10-11 20 2l-3 6-9 4-9-4Zm149 2q11-13 21-3l-1 8-10 5-9-5Z" fill="#163741" stroke="#66bb9d" stroke-width="2"/>
+</g>
+<g id="entry-terrace">
+ <path d="m86 179 42-14 41 14 11 14-51 14-51-13z" fill="#245353" stroke="#173a40" stroke-width="2"/>
+ <path d="m94 179 34-10 34 10-34 12z" fill="#49947c"/><path d="m98 186 30 9 29-8m-65 4 36 11 35-10" stroke="#103a42" stroke-width="2" fill="none"/>
+ <path d="m109 179 18-6 20 6m-19 13v8" stroke="#93f4bd" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+</g>
+<g fill="#bafcdc"><circle cx="61" cy="149" r="2"/><circle cx="80" cy="131" r="1.4"/><circle cx="104" cy="79" r="1.7"/><circle cx="145" cy="86" r="1.4"/><circle cx="208" cy="164" r="2.2"/><circle cx="193" cy="143" r="1.6"/></g>
+</svg>
