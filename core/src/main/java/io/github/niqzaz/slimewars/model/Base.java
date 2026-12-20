@@ -42,7 +42,7 @@ public final class Base {
         this.owner = Objects.requireNonNull(owner, "owner");
         this.garrison = garrison;
         this.baseProductionRate = productionRate;
-        this.level = owner == Faction.NEUTRAL ? BaseLevel.ONE : BaseLevel.forGarrison(garrison);
+        this.level = BaseLevel.ONE;
     }
 
     /** Isolated snapshot for read-only tactical prediction. Never inserted into a live world. */
@@ -121,11 +121,23 @@ public final class Base {
             throw new IllegalArgumentException("Cannot add a negative number of units");
         }
         garrison = (int) Math.min(Integer.MAX_VALUE, (long) garrison + units);
-        // Once earned, the level persists while this faction owns the base.
-        if (owner != Faction.NEUTRAL) {
-            BaseLevel earned = BaseLevel.forGarrison(garrison);
-            if (earned.ordinal() > level.ordinal()) level = earned;
-        }
+
+    }
+
+    /** Invest actual defenders. Equal-price upgrades are legal; a neutral or shielded
+     * base cannot invest. Production fraction and ownership remain untouched. */
+    public boolean canUpgrade(Faction faction) {
+        BaseLevel next = level.next();
+        return faction != Faction.NEUTRAL && owner == faction && !shielded
+            && next != null && garrison >= next.getUpgradeCost();
+    }
+
+    public boolean upgrade(Faction faction) {
+        if (!canUpgrade(faction)) return false;
+        BaseLevel next = level.next();
+        removeUnits(next.getUpgradeCost());
+        level = next;
+        return true;
     }
 
     public void removeUnits(int units) {
@@ -145,8 +157,8 @@ public final class Base {
         shielded=false;
         ownershipRevision++;
         garrison = survivors;
-        // Captured nests restart progression based only on the surviving attackers.
-        level = BaseLevel.forGarrison(survivors);
+        // A captured tower starts at level one. Survivors never buy a free level.
+        level = BaseLevel.ONE;
         productionProgress = 0.0;
         armorCarry = 0;
         if(newOwner==Faction.PLAYER&&!playerCaptureRewarded){

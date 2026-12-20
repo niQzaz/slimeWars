@@ -10,14 +10,15 @@ import io.github.niqzaz.slimewars.model.Faction;
 /** Shared atlases. Frames are inset or padded to prevent neighbouring-cell bleed. */
 final class GelArt implements Disposable {
     private final Texture hero=load("gel-garden-hero.jpg"), biomes=load("biomes-v9.jpg"),
-        colonies=load("colonies-v9.png"), infantry=load("swarm-v9.png"), effects=load("effects-v9.png");
+        colonies=load("towers-v21.png"), infantry=load("swarm-v9.png"), effects=load("effects-v9.png");
     private final TextureRegion[][] nests=new TextureRegion[3][4];
     private final TextureRegion[][] slimes=new TextureRegion[2][4];
     private final TextureRegion glow=new TextureRegion(effects,0,0,128,128);
     private final TextureRegion ripple=new TextureRegion(effects,128,0,128,128);
+    private final TextureRegion dust=new TextureRegion(colonies,0,576,192,192);
     GelArt(){
         for(int faction=0;faction<3;faction++)for(int level=0;level<4;level++)
-            nests[faction][level]=new TextureRegion(colonies,level*128,faction*128,128,128);
+            nests[faction][level]=new TextureRegion(colonies,level*192,faction*192,192,192);
         for(int i=0;i<2;i++)for(int v=0;v<4;v++)slimes[i][v]=new TextureRegion(infantry,v*96,i*96,96,96);
     }
     private static Texture load(String name) {
@@ -33,6 +34,7 @@ final class GelArt implements Disposable {
     TextureRegion slime(Faction faction,int variant){return slimes[faction==Faction.ENEMY?1:0][variant&3];}
     TextureRegion glow(){return glow;}
     TextureRegion ripple(){return ripple;}
+    TextureRegion dust(){return dust;}
     void hero(SpriteBatch batch,float x,float y,float width,float height){
         cover(batch,hero,0,0,hero.getWidth(),hero.getHeight(),x,y,width,height);
     }

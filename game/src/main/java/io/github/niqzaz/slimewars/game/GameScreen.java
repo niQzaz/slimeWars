@@ -212,6 +212,9 @@ public final class GameScreen extends ScreenAdapter {
             case SELECTED -> "Drag or tap a target to send.";
             case SENT -> "Army dispatched";
             case SENT_BOOSTED -> "Trail boost: army dispatched";
+            case UPGRADED -> "Tower upgraded";
+            case UPGRADE_TOO_EXPENSIVE -> "Not enough slimes to upgrade";
+            case MAX_LEVEL -> "Max level";
             case NO_UNITS -> "Wait for production.";
             case NOT_OWNED -> "Choose a mint base you own.";
             case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";

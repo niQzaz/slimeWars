@@ -22,6 +22,6 @@ public final class TutorialGuide {
                 marching?"Wait for the last wave to arrive.":"Send 1 to 2 to renew the route.",1,2);
         }
         return new Hint("3/3  Defeat the rival",
-            "Choose a share in SEND; attack coral 3.",2,3);
+            "Double-tap your tower to upgrade, or attack coral 3.",2,3);
     }
 }

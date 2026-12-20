@@ -18,7 +18,7 @@ import java.util.List;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, SENT_BOOSTED, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, SENT, SENT_BOOSTED, UPGRADED, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
@@ -200,6 +200,18 @@ public final class BattleSession {
         }
 
         return dispatchFrom(source.getId(), target.getId());
+    }
+
+    /** The input layer detects the double tap. Validate and spend at the moment of action. */
+    public Action upgradeBase(int baseId) {
+        if (state != MatchState.RUNNING) return Action.MATCH_OVER;
+        if (paused) return Action.PAUSED;
+        Base base = world.getBase(baseId);
+        if (base == null) return Action.NO_BASE;
+        if (base.getOwner() != Faction.PLAYER) return Action.NOT_OWNED;
+        selectedBaseId = baseId;
+        if (base.getLevel().next() == null) return Action.MAX_LEVEL;
+        return base.upgrade(Faction.PLAYER) ? Action.UPGRADED : Action.UPGRADE_TOO_EXPENSIVE;
     }
 
     /** A gesture names its actual source; a previous tap selection cannot redirect it. */

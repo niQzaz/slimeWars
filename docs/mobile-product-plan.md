@@ -229,3 +229,5 @@ https://libgdx.com/wiki/app/starter-classes-and-configuration
 - 0.21.0-dev: Player Journey UX (approved architecture B), two directions, recommended next step, contextual practice and run resumption; owner acceptance and device QA required.
 - 1.0.0: stable release after actual device and player QA.
 Do not start the next milestone without owner acceptance.
+
+- **0.21.1-dev — Tower investment playtest:** manual paid level upgrades, construction silhouettes and dust, preserve current navigation and saves; collect external player feedback before map/IA redesign. [Specification](tower-investment.md).

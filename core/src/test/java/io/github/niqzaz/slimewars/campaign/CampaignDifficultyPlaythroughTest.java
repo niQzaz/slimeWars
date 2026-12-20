@@ -14,27 +14,58 @@ final class CampaignDifficultyPlaythroughTest {
         for(CampaignLevel level:CampaignLevel.values()){
             if(level.isTutorial())continue;
             for(Difficulty difficulty:Difficulty.values()){
-                // The finale on Hard rewards an expansion-first, larger safety margin.
-                boolean cautious=level==CampaignLevel.HEART_OF_GEL&&difficulty==Difficulty.HARD;
-                BattleSession session=level.newSession(difficulty);
-                for(int halfSeconds=0;halfSeconds<480&&session.getState()==MatchState.RUNNING;halfSeconds++){
-                    for(int repeat=0;repeat<2;repeat++){
-                        Order order;
-                        if(level.hasSpecializations()&&difficulty==Difficulty.HARD){
-                            var tactical=LogisticsReferencePlayer.choose(session.getWorld());
-                            order=tactical==null?null:new Order(tactical.from(),tactical.to(),tactical.share(),tactical.score());
-                        }else order=choose(session.getWorld(),cautious);
-                        if(order==null)break;
-                        session.setShare(order.share());
-                        BattleSession.Action action=session.dispatchFrom(order.from(),order.to());
-                        assertTrue(action==BattleSession.Action.SENT||action==BattleSession.Action.SENT_BOOSTED);
-                    }
-                    session.update(.5);
-                }
-                assertEquals(MatchState.VICTORY,session.getState(),level.id()+"/"+difficulty);
+                BattleSession session=winningRoute(level,difficulty,null);
+                assertNotNull(session,level.id()+"/"+difficulty);
                 System.out.printf("%s %s victory at tick %d%n",level.id(),difficulty,session.getTick());
             }
         }
+    }
+    record Move(long tick,int from,int to,DispatchShare share) {}
+    /** Search a small, fixed set of legal policies, including saving for paid levels.
+     * When requested, record all accepted commands for independent replay. */
+    static BattleSession winningRoute(CampaignLevel level,Difficulty difficulty,java.util.List<Move> trace){
+        for(int reserve:new int[]{15,8,25,-1})
+        for(int cadence:new int[]{10,8,12,6,16,4,20})
+        for(boolean tactical:new boolean[]{true,false}){
+            BattleSession s=level.newSession(difficulty);
+            java.util.List<Move> moves=new java.util.ArrayList<>();
+            for(int i=0;i<6000&&s.getState()==MatchState.RUNNING;i++){
+                if(i%cadence==0){
+                    for(int repeat=0;repeat<2;repeat++){
+                        var order=tactical?LogisticsReferencePlayer.choose(s.getWorld()):null;
+                        Order fallback=tactical?null:new CampaignDifficultyPlaythroughTest().choose(s.getWorld(),level==CampaignLevel.HEART_OF_GEL);
+                        if(order!=null||fallback!=null){
+                            int from=order!=null?order.from():fallback.from();
+                            int to=order!=null?order.to():fallback.to();
+                            DispatchShare share=order!=null?order.share():fallback.share();
+                            s.setShare(share);
+                            var action=s.dispatchFrom(from,to);
+                            if(action==BattleSession.Action.SENT||action==BattleSession.Action.SENT_BOOSTED)
+                                moves.add(new Move(s.getTick(),from,to,share));
+                            else throw new AssertionError(action);
+                        }else {
+                            if(reserve>=0){
+                                var before=s.getWorld().getBases().stream().map(b->b.getLevel()).toList();
+                                if(LogisticsReferencePlayer.invest(s,reserve)){
+                                    int index=0;
+                                    for(Base b:s.getWorld().getBases()){
+                                        if(b.getLevel()!=before.get(index))moves.add(new Move(s.getTick(),b.getId(),0,null));
+                                        index++;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+                s.update(.05);
+            }
+            if(s.getState()==MatchState.VICTORY){
+                if(trace!=null)trace.addAll(moves);
+                return s;
+            }
+        }
+        return null;
     }
     private Order choose(GameWorld world,boolean cautious){
         Order best=null;
