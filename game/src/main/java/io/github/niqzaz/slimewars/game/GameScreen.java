@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.FrontMap;
 import io.github.niqzaz.slimewars.match.LevelFactory;
 import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.match.MatchState;
@@ -31,7 +32,7 @@ public final class GameScreen extends ScreenAdapter {
     private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
-    private final io.github.niqzaz.slimewars.match.FrontMap front;
+    private final FrontMap front;
     private TutorialGuide tutorial;
     private boolean tutorialVisible=true;
     private final BattleInputController input;
@@ -60,7 +61,7 @@ public final class GameScreen extends ScreenAdapter {
     }
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level,
                Expedition expedition, RunBattle evolution, ChallengeSpec challenge, boolean livingTrails,
-               io.github.niqzaz.slimewars.match.FrontMap front) {
+               FrontMap front) {
         this.front=front;
         this.game=game;
         this.livingTrails=livingTrails;

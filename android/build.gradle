@@ -14,6 +14,15 @@ android {
         versionName '0.22.0-dev'
     }
 
+    // Standalone, disposable playtest. Existing installations and their saves stay independent.
+    buildTypes {
+        lab {
+            initWith debug
+            applicationIdSuffix '.lab'
+            matchingFallbacks = ['debug']
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

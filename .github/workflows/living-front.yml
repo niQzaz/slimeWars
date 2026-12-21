@@ -19,7 +19,13 @@ jobs:
       - name: Java tests and desktop build
         run: |
           chmod +x gradlew
-          bash tools/gradle_ci_retry.sh -Pandroid=false :core:test :game:test :lwjgl3:installDist
+          bash tools/gradle_ci_retry.sh -Pandroid=false :core:test :game:test :lwjgl3:installDist :lwjgl3:distZip
+      - name: Compare tactical openings
+        run: |
+          mkdir -p /tmp/front
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java
+          java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' FrontBalance > visual-evidence/center.csv
+          test "$(wc -l < visual-evidence/center.csv)" = 457
       - name: Exercise real menus, gestures, gates and routed waves
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -38,6 +44,10 @@ jobs:
             visual-evidence/
             core/build/test-results/test/*.xml
             game/build/test-results/test/*.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SlimeWars-0.22.0-dev-Desktop
+          path: lwjgl3/build/distributions/*.zip
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -48,20 +58,24 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify Android debug build
+      - name: Build standalone Android lab and verify identity
         run: |
           chmod +x gradlew
-          bash tools/gradle_ci_retry.sh -Pandroid=true :android:assembleDebug
-          apk=android/build/outputs/apk/debug/android-debug.apk
+          bash tools/gradle_ci_retry.sh -Pandroid=true :android:assembleDebug :android:assembleLab
+          apk=android/build/outputs/apk/lab/android-lab.apk
           tools=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee android-verify.txt
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package:" badging.txt
+          grep -F "name='io.github.niqzaz.slimewars.lab' versionCode='29' versionName='0.22.0-dev'" badging.txt
+          grep -F "application-label:'SlimeWars Lab'" badging.txt
+          "$tools/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk > standard.txt
+          grep -F "name='io.github.niqzaz.slimewars' versionCode='29'" standard.txt
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.22.0-dev-android-ci
+          name: SlimeWars-0.22.0-dev-Lab
           path: |
-            android/build/outputs/apk/debug/android-debug.apk
+            android/build/outputs/apk/lab/android-lab.apk
             android-verify.txt
             badging.txt

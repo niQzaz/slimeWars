@@ -1,7 +1,6 @@
 package io.github.niqzaz.slimewars.game;
 
 import com.badlogic.gdx.*;
-import io.github.niqzaz.slimewars.match.FrontMap;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -15,6 +14,7 @@ import io.github.niqzaz.slimewars.model.Faction;
 import io.github.niqzaz.slimewars.model.GameWorld;
 import io.github.niqzaz.slimewars.model.Base;
 import io.github.niqzaz.slimewars.match.Expedition;
+import io.github.niqzaz.slimewars.match.FrontMap;
 import io.github.niqzaz.slimewars.challenge.*;
 import java.time.*;
 import io.github.niqzaz.slimewars.evolution.*;

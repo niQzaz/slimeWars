@@ -80,7 +80,9 @@ public final class FrontSmoke extends ApplicationAdapter {
                 input().keyDown(Input.Keys.BACK);
                 frames(8);
                 shot("pause");
-                game.openPracticeMenu();
+                tap(HudLayout.MENU_HALF);
+                frames(8);
+                tap(HudLayout.RESTART);
             }
             case 2 -> {frames(8);tap(MenuLayout.front(2));}
             case 3 -> {
@@ -103,11 +105,17 @@ public final class FrontSmoke extends ApplicationAdapter {
                 input().touchDragged(x(450),y(260),0);
                 shot("help");
                 input().touchUp(x(450),y(260),0,0);
-                frames(320);shot("result");
-                game.openPracticeMenu();
+                frames(560);shot("result");
+                input().keyDown(Input.Keys.BACK);
             }
             case 6 -> {frames(8);tap(MenuLayout.front(1));}
-            case 7 -> {checkBattle();shot("center");Gdx.app.exit();}
+            case 7 -> {
+                checkBattle();
+                shot("center");
+                if (!Gdx.app.getPreferences("slimewars-campaign").getString("snapshot","").isEmpty())
+                    throw new AssertionError("Practice wrote campaign progress");
+                Gdx.app.exit();
+            }
         }
     }
     @Override public void dispose(){game.dispose();}

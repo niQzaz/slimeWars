@@ -11,6 +11,7 @@ import io.github.niqzaz.slimewars.challenge.*;
 import io.github.niqzaz.slimewars.mastery.*;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.FrontMap;
 import java.nio.file.Path;
 import io.github.niqzaz.slimewars.match.Expedition;
 
@@ -176,7 +177,7 @@ public final class SlimeWarsGame extends Game {
     String runWarning(RunBattle battle){
         return battle instanceof RouteRun?route.warning():evolution.warning();
     }
-    void openFront(io.github.niqzaz.slimewars.match.FrontMap map) {
+    void openFront(FrontMap map) {
         navigate(()->new GameScreen(this,campaign,null,null,null,null,true,map));
     }
     void openPractice(boolean trails){

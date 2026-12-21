@@ -2,6 +2,7 @@ package io.github.niqzaz.slimewars.ai;
 
 import io.github.niqzaz.slimewars.command.SendArmyCommand;
 import io.github.niqzaz.slimewars.match.DispatchShare;
+import io.github.niqzaz.slimewars.simulation.GameSimulation;
 import io.github.niqzaz.slimewars.model.*;
 
 import java.util.ArrayList;
@@ -144,7 +145,7 @@ final class StrategicAi {
                         Source second = near.get(j);
                         Base b = second.board.base;
                         int wait = settings.decisionIntervalTicks();
-                        double eta2 = wait * io.github.niqzaz.slimewars.simulation.GameSimulation.FIXED_STEP_SECONDS
+                        double eta2 = wait * GameSimulation.FIXED_STEP_SECONDS
                             + travelTime(w,b,target);
                         if (DefenseForecast.arrivalTick(eta2) > deadline) continue;
                         int future = second.board.forecast.availableAt(wait);

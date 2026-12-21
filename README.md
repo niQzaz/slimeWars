@@ -303,3 +303,7 @@ Four approved SVG levels, recolored enemy and neutral variants, and the existing
 - Drag from an owned tower through other owned towers to enroll them; release on an enemy or neutral tower to attack, or another owned tower to reinforce.
 - Each source sends the selected percentage of its current garrison, as a separate route in the same simulation tick. The target never sends to itself; invalidated sources are omitted, dropping on the origin or on empty ground cancels. No changes to unit movement, trail rules or saves.
 - Garrison numerals use a dedicated outlined DejaVu Serif Bold digit atlas instead of a background plate.
+
+### 0.22.0-dev — Living Front (practice experiment)
+
+Four opt-in battles under Campaign → Practice. Compare timed relay responses, reinforcement estimates and two maps with mandatory gate crossings. The separate SlimeWars Lab Android target can coexist with the primary game. See [playtest notes, controls and limits](docs/living-front.md).

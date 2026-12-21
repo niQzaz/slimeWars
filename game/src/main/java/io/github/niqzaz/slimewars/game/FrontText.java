@@ -2,6 +2,7 @@ package io.github.niqzaz.slimewars.game;
 
 import io.github.niqzaz.slimewars.match.FrontMap;
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.model.Faction;
 
 final class FrontText {
     private FrontText() {}
@@ -17,14 +18,16 @@ final class FrontText {
     static String task(FrontMap map,UiText ui) {
         boolean ru = ui == UiText.RU;
         return switch (map) {
-            case LAST_WAVE -> ru ? "Защита · 20 с" : "Defend · 20 s";
-            case CENTER -> ru ? "Захват · 20 с" : "Hold · 20 s";
-            case WINGS -> ru ? "Стены · 2 узла" : "Walls · 2 relays";
-            case NURSERY_PASS -> ru ? "Стены · разгром" : "Walls · conquest";
+            case LAST_WAVE -> ru ? "Защита / 20 с" : "Defend / 20 s";
+            case CENTER -> ru ? "Захват / 20 с" : "Hold / 20 s";
+            case WINGS -> ru ? "Стены / 2 узла" : "Walls / 2 relays";
+            case NURSERY_PASS -> ru ? "Стены / разгром" : "Walls / conquest";
         };
     }
     static String hint(BattleSession s,UiText ui) {
         boolean ru = ui == UiText.RU;
+        if (s.front()==FrontMap.LAST_WAVE && s.getWorld().getBase(8).getOwner()!=Faction.PLAYER)
+            return ru ? "Верни узел до конца отсчёта противника." : "Retake the relay before your rival finishes the hold.";
         return switch (s.front()) {
             case LAST_WAVE -> !s.getWorld().isLivingTrailsEnabled()
                 ? (ru ? "Тропы отключены. Сравни время подхода с обеих сторон." : "Trails off. Compare arrival times from both bases.")

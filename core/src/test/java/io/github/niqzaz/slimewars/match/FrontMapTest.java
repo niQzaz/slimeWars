@@ -114,6 +114,29 @@ final class FrontMapTest {
         }
     }
 
+    @Test void routedTrailSavesTimeWithoutCrossingStoneEvenWhenPaused() {
+        var s=new BattleSession(FrontMap.WINGS.start(Difficulty.NORMAL,true).getWorld());
+        var w=s.getWorld();
+        Base source=w.getBase(1), destination=w.getBase(7);
+        s.dispatchFrom(1,7);
+        s.update(5);
+        assertEquals(Faction.PLAYER,destination.getOwner());
+        assertTrue(w.hasTrail(Faction.PLAYER,1,7));
+        var timing=MarchTiming.forOrder(s,List.of(source),destination);
+        assertTrue(timing.gates() && timing.saved()>0);
+        assertEquals(BattleSession.Action.SENT_BOOSTED,s.dispatchFrom(1,7));
+        Army march=w.getArmy(2);
+        assertSame(w.route(source,destination),march.route());
+        s.pause();
+        s.update(4);
+        assertEquals(0,march.getElapsedSeconds());
+        s.resume();
+        s.update((timing.first()-1)*.05);
+        assertEquals(0,march.getResolvedWaves());
+        s.update(.05);
+        assertEquals(1,march.getResolvedWaves());
+    }
+
     @Test void noSectorIdentityOrRecordWritesEvenAfterWinOrLoss() {
         var controller = new CampaignController(new CampaignController.Storage() {
             public String read(){return "";}

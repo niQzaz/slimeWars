@@ -26,6 +26,7 @@ final class WorldRenderer implements Disposable {
         GOLD=UiTheme.GOLD;
 
 
+    private static final Color NAME_PLATE = Color.valueOf("0B1C22CF");
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final UiSurface surface=new UiSurface(shapes);
     private final UiIcons icons=new UiIcons(shapes);
@@ -136,6 +137,14 @@ final class WorldRenderer implements Disposable {
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             shapes.begin(ShapeRenderer.ShapeType.Filled);
             for(Base base:session.getWorld().getBases()){
+                if (session.front()!=null) {
+                    float x=(float)base.getPosition().x(), y=(float)base.getPosition().y();
+                    surface.fill(x-36,y-66,72,23,9,NAME_PLATE);
+                    if (base.getRole()!=BaseRole.STANDARD) {
+                        float w=Math.min(142,typography.width(BaseRolePresentation.name(base.getRole(),ui),18,false))+10;
+                        surface.fill(x-w*.5f,y-88,w,22,8,NAME_PLATE);
+                    }
+                }
                 if(level==null || level.hasSpecializations())drawRoleBadge(base);
                 drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
             }
@@ -529,13 +538,13 @@ final class WorldRenderer implements Disposable {
         boolean ru = ui == UiText.RU;
         String verb = target.getOwner()==Faction.PLAYER ? (ru?"Помощь":"Reinforce") : (ru?"Атака":"Attack");
         String heading = verb+"  "+m.units()+"  /  "+s.getShare().getPercent()+"%";
-        if(m.gates()) heading += ru?"  ·  через врата":"  ·  via gates";
+        if(m.gates()) heading += ru?"  /  через врата":"  /  via gates";
         fitLeft(heading,x,80,30,width,WHITE);
         boolean danger = m.danger()!=Long.MAX_VALUE;
         String detail = danger
             ? (ru?"Враг через ":"Enemy in ")+time(m.danger())+(ru?"  /  помощь через ":"  /  help in ")+time(m.first())
             : (ru?"Прибытие через ":"Arrival in ")+time(m.first())+(m.last()==m.first()?"":" - "+time(m.last()));
-        if(m.saved()>0 && !danger)detail += (ru?"  ·  тропа экономит ":"  ·  trail saves ")+time(m.saved());
+        if(m.saved()>0 && !danger)detail += (ru?"  /  тропа экономит ":"  /  trail saves ")+time(m.saved());
         fitLeft(detail,x,39,25,width,danger?GOLD:PLAYER);
     }
 
@@ -626,7 +635,22 @@ final class WorldRenderer implements Disposable {
             else if(session.expedition()!=null)
                 hint=session.expeditionTrailMastered()?"Trail medal ready: win to claim":"Build a level II trail and win";
             if(session.getWorld().apex()!=null)hint=ApexPresentation.detail(session.getWorld(),ui);
-            if(session.front()!=null)hint=FrontText.hint(session,ui);
+            if (session.front()!=null) {
+                hint=FrontText.hint(session,ui);
+                Army incoming = null;
+                for (Army a : session.getWorld().getArmies()) {
+                    if (a.getOwner()!=Faction.ENEMY ||
+                        session.getWorld().getBase(a.getTargetBaseId()).getOwner()!=Faction.PLAYER) continue;
+                    if (incoming==null || a.getSecondsUntilNextArrival()<incoming.getSecondsUntilNextArrival()) incoming=a;
+                }
+                if (incoming!=null) {
+                    String warning=ui==UiText.RU ? "Атака на С" : "Attack on P";
+                    String eta=time(MarchTiming.tick(incoming.getSecondsUntilNextArrival()));
+                    fitLeft(warning+incoming.getTargetBaseId()+(ui==UiText.RU?" через ":" in ")+eta,
+                        left+30,39,25,worldWidth-(expanded?585:150),GOLD);
+                    return;
+                }
+            }
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(expanded?585:150),FADED);
         }
     }
