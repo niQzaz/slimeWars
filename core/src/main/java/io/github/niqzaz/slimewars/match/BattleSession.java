@@ -19,13 +19,14 @@ import java.util.LinkedHashSet;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, BLOCKED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
     private final GameSimulation simulation;
     private final EnemyAi opponent;
     private final ExpeditionGoal goal;
+    private final FrontMap front;
     private final int evolutionStage, evolutionStages;
     private MatchState state;
     private boolean paused;
@@ -53,10 +54,15 @@ public final class BattleSession {
         this(world,opponent,expedition,evolutionStage,evolutionStages,expedition==null?ExpeditionObjective.CONQUEST:ExpeditionObjective.legacy(expedition));
     }
     public BattleSession(GameWorld world,EnemyAi opponent,Expedition expedition,int evolutionStage,int evolutionStages,ExpeditionObjective objective){
+        this(world, opponent, expedition, evolutionStage, evolutionStages, objective, null);
+    }
+    BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition, int evolutionStage,
+                  int evolutionStages, ExpeditionObjective objective, FrontMap front) {
+        this.front = front;
         if(evolutionStage<0||evolutionStage>evolutionStages)throw new IllegalArgumentException("Invalid run stage");
         this.evolutionStage=evolutionStage;this.evolutionStages=evolutionStages;
         this.opponent = opponent;
-        this.goal=expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
+        this.goal=front!=null ? new ExpeditionGoal(objective,front) : expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
         this.world = Objects.requireNonNull(world, "world");
         if(objective.apex()!=(world.apex()!=null)||(objective.apex()&&world.apex().kind()!=objective.apexKind()))
             throw new IllegalArgumentException("Apex objective and world must agree");
@@ -64,12 +70,14 @@ public final class BattleSession {
         this.state = MatchState.evaluate(world);
     }
 
+    public FrontMap front() { return front; }
     public int evolutionStage(){return evolutionStage;}
     public int evolutionStages(){return evolutionStages;}
     public Expedition expedition(){return goal==null?null:goal.expedition;}
     public ExpeditionObjective objective(){return goal==null?ExpeditionObjective.CONQUEST:goal.objective;}
     public List<Integer> objectiveTargets(){return goal==null?List.of():goal.targets;}
     public int objectiveOwned(Faction faction){return goal==null?0:goal.owned(world,faction);}
+    public int requiredHoldTicks(){return goal==null?0:goal.requiredTicks();}
     public int expeditionHeldTicks(){return goal==null?0:goal.held();}
     public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}
     public boolean expeditionTrailMastered(){return goal!=null&&goal.mastered();}
@@ -126,7 +134,10 @@ public final class BattleSession {
         }
         simulation.updateWhile(seconds, () -> evaluate() == MatchState.RUNNING, () -> {
             if (opponent != null) {
-                opponent.update(world, simulation.getTick());
+                if (front != null && objective() == ExpeditionObjective.RELAY_HOLD) {
+                    opponent.updateHold(world, simulation.getTick(), goal.targets.get(0),
+                        Expedition.HOLD_TICKS - (goal.holder()==Faction.PLAYER ? goal.held() : 0));
+                } else opponent.update(world, simulation.getTick());
             }
         }, () -> {if(goal!=null)goal.tick(world);});
         state = evaluate();
@@ -225,9 +236,20 @@ public final class BattleSession {
         if(state!=MatchState.RUNNING)return Action.MATCH_OVER;
         if(paused)return Action.PAUSED;
         if(world.getBase(targetId)==null){cancelSelection();return Action.NO_BASE;}
+        // Validate the entire group before spending any units. Sweeping a friendly post
+        // on the way to an illegal target must not accidentally fire from that post.
+        var sources=new LinkedHashSet<>(sourceIds);
+        Base target=world.getBase(targetId);
+        for (int id:sources) {
+            Base b=world.getBase(id);
+            if (b!=target && sendSizeFrom(b)>0 && !world.canMarch(b,target)) {
+                cancelSelection();
+                return Action.BLOCKED;
+            }
+        }
         int sent=0;
         boolean boosted=false;
-        for(int id:new LinkedHashSet<>(sourceIds)){
+        for(int id:sources){
             if(id==targetId)continue;
             Base source=world.getBase(id);
             if(source==null||source.getOwner()!=Faction.PLAYER||sendSizeFrom(source)==0)continue;
@@ -251,6 +273,10 @@ public final class BattleSession {
         if (source == null || target == null) return Action.NO_BASE;
         if (source.getOwner() != Faction.PLAYER) return Action.NOT_OWNED;
         if (sourceId == targetId) return Action.CANCELLED;
+        if (!world.canMarch(source,target)) {
+            cancelSelection();
+            return Action.BLOCKED;
+        }
         int units = sendSizeFrom(source);
         if (units == 0) {
             return Action.NO_UNITS;

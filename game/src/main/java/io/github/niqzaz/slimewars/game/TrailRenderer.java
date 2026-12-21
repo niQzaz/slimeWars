@@ -49,7 +49,7 @@ final class TrailRenderer {
         for (LivingTrail trail : world.getTrails()) {
             if (trail.owner() == Faction.PLAYER) playerTrail = true;
             Base from = world.getBase(trail.sourceBaseId()), to = world.getBase(trail.targetBaseId());
-            TrailLayout.Segment segment = TrailLayout.segment(from.getPosition(), to.getPosition());
+            TrailLayout.Segment segment=TrailLayout.segment(from.getPosition(),to.getPosition());
             if (segment == null) continue;
             boolean highlight = selected != null && selected.getId() == from.getId()
                 && (target == null || target.getId() == to.getId());
@@ -57,9 +57,10 @@ final class TrailRenderer {
             // Put labels beside the path, not over base garrisons. In crowded routes
             // the directional strand remains visible even when the label must be omitted.
             outer: for (float fraction : LABEL_FRACTIONS) {
+                if (segment.length() < 58) break;
                 for (float normal : LABEL_SIDES) {
                     TrailLayout.Point p = segment.at(fraction, normal);
-                    if (TrailLayout.labelClear(p, world.getBases(), labels)) {
+                    if (TrailLayout.labelClear(p, world.getBases(), labels) && clearOfWall(p,world)) {
                         label = p;
                         labels.add(p);
                         break outer;
@@ -71,6 +72,9 @@ final class TrailRenderer {
             float strength = (float)ticks / trail.lifetimeTicks();
             visuals.add(new Visual(trail,segment,label,secondsLeft,strength,highlight));
         }
+    }
+    private boolean clearOfWall(TrailLayout.Point p, GameWorld world) {
+        return world.border().gates().isEmpty() || Math.abs(world.border().x()-p.x())>64;
     }
 
     List<Visual> visuals() { return visuals; }

@@ -7,7 +7,7 @@ import java.util.Objects;
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
     enum Page { HOME, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_RUNS, PRACTICE, LEVELS, SETTINGS, TOOLS, EXPEDITIONS, EVOLUTION, ROUTE, MASTERY, STARTER, CHALLENGES }
-    enum Action { NONE, CONTINUE, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_0, ACTIVE_1, ACTIVE_2, ACTIVE_3, ACTIVE_PREV, ACTIVE_NEXT, PRACTICE_TRAILS, PRACTICE_CLASSIC, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE, MASTERY, MASTER_ACH, MASTER_MUT, MASTER_BIO, MASTER_REC, MASTER_COPY, MASTER_IMPORT, STARTER, STARTER_0, STARTER_1, STARTER_2, CHALLENGES, CH_DAILY, CH_WEEKLY, CH_HISTORY, CH_PREV, CH_NEXT, CH_DATE, CH_TODAY, CH_COPY, CH_PASTE, CH_PLAY, CH_ROW_0, CH_ROW_1, CH_ROW_2, CH_ROW_3, CH_RUN_COPY }
+    enum Action { NONE, CONTINUE, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_0, ACTIVE_1, ACTIVE_2, ACTIVE_3, ACTIVE_PREV, ACTIVE_NEXT, PRACTICE_TRAILS, PRACTICE_CLASSIC, FRONT_1, FRONT_2, FRONT_3, FRONT_4, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE, MASTERY, MASTER_ACH, MASTER_MUT, MASTER_BIO, MASTER_REC, MASTER_COPY, MASTER_IMPORT, STARTER, STARTER_0, STARTER_1, STARTER_2, CHALLENGES, CH_DAILY, CH_WEEKLY, CH_HISTORY, CH_PREV, CH_NEXT, CH_DATE, CH_TODAY, CH_COPY, CH_PASTE, CH_PLAY, CH_ROW_0, CH_ROW_1, CH_ROW_2, CH_ROW_3, CH_RUN_COPY }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
@@ -31,6 +31,7 @@ final class MenuLayout {
     static HudLayout.Area starterCard(int i){return new HudLayout.Area(65+i*333,172,315,347);}
     static final HudLayout.Area MASTER_COPY=new HudLayout.Area(546,34,240,76);
     static final HudLayout.Area MASTER_IMPORT=new HudLayout.Area(800,34,235,76);
+    static final HudLayout.Area FRONT_PICK=new HudLayout.Area(65,84,435,96);
     static final HudLayout.Area CONTINUE=new HudLayout.Area(65,225,435,104);
     static final HudLayout.Area HOME_CAMPAIGN=new HudLayout.Area(548,365,489,172);
     static final HudLayout.Area HOME_EXPEDITIONS=new HudLayout.Area(548,175,489,172);
@@ -40,8 +41,11 @@ final class MenuLayout {
     static final HudLayout.Area SKIRMISH=new HudLayout.Area(553,166,482,153);
     static final HudLayout.Area EVOLUTION=new HudLayout.Area(65,247,470,286);
     static final HudLayout.Area ROUTE=new HudLayout.Area(553,247,482,286);
-    static final HudLayout.Area PRACTICE_TRAILS=new HudLayout.Area(65,173,470,355);
-    static final HudLayout.Area PRACTICE_CLASSIC=new HudLayout.Area(553,173,482,355);
+    static HudLayout.Area front(int index) {
+        return new HudLayout.Area(65 + 246*index,137,232,116);
+    }
+    static final HudLayout.Area PRACTICE_TRAILS=new HudLayout.Area(65,327,470,222);
+    static final HudLayout.Area PRACTICE_CLASSIC=new HudLayout.Area(553,327,482,222);
     static HudLayout.Area activeRow(int i){return new HudLayout.Area(65,423-i*87,970,75);}
     static HudLayout.Area routeCard(int i,int count){return count==2?new HudLayout.Area(65+i*500,180,480,252):new HudLayout.Area(65+i*333,180,315,252);}
     static final HudLayout.Area EV_PRIMARY=new HudLayout.Area(660,34,375,76);
@@ -102,6 +106,8 @@ final class MenuLayout {
             if(CHALLENGES.contains(x,y))return new Choice(Action.CHALLENGES,null);
         } else if(page==Page.PRACTICE) {
             if(BACK.contains(x,y))return new Choice(Action.BACK,null);
+            for(int i=0;i<4;i++) if(front(i).contains(x,y))
+                return new Choice(Action.values()[Action.FRONT_1.ordinal()+i],null);
             if(PRACTICE_TRAILS.contains(x,y))return new Choice(Action.PRACTICE_TRAILS,null);
             if(PRACTICE_CLASSIC.contains(x,y))return new Choice(Action.PRACTICE_CLASSIC,null);
             for(Difficulty d:Difficulty.values())if(difficulty(d,1100).contains(x,y))return new Choice(Action.DIFFICULTY,null,d);

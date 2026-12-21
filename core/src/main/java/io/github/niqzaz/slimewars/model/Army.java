@@ -25,13 +25,15 @@ public final class Army {
     private final Position targetPosition;
     private final double speed;
     private final double totalDistance;
+    private final MarchRoute route;
+    public MarchRoute route() { return route; }
     private double elapsedSeconds;
     private int resolvedWaves;
     private int remainingSize;
 
     Army(long id, Faction owner, int size, int sourceBaseId, long sourceRevision,
          Position startPosition, int targetBaseId, Position targetPosition, double speed,
-         LivingTrail dispatchTrail) {
+         LivingTrail dispatchTrail, MarchRoute route) {
         if (id <= 0 || size <= 0 || sourceBaseId <= 0 || targetBaseId <= 0
             || sourceBaseId == targetBaseId || !Double.isFinite(speed) || speed <= 0) {
             throw new IllegalArgumentException("Invalid army configuration");
@@ -50,7 +52,8 @@ public final class Army {
         this.targetBaseId = targetBaseId;
         this.targetPosition = Objects.requireNonNull(targetPosition, "targetPosition");
         this.speed = speed;
-        this.totalDistance = startPosition.distanceTo(targetPosition);
+        this.route = route;
+        this.totalDistance = route.length();
         if (!Double.isFinite(totalDistance)) {
             throw new IllegalArgumentException("Route distance must be finite");
         }
@@ -114,9 +117,7 @@ public final class Army {
         double fraction = getWaveProgress(resolvedWaves, 0);
         if (fraction == 1) return targetPosition;
         if (fraction == 0) return startPosition;
-        return new Position(
-            startPosition.x() + (targetPosition.x() - startPosition.x()) * fraction,
-            startPosition.y() + (targetPosition.y() - startPosition.y()) * fraction);
+        return route.at(totalDistance * fraction);
     }
 
     /** ETA to the next unresolved wave, accounting for its launch delay. */

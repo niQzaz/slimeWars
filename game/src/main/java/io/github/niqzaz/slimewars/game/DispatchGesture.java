@@ -86,6 +86,13 @@ final class DispatchGesture {
         }
         return sources;
     }
+    boolean blocked() {
+        Base b=hover();
+        if (b==null || session.getWorld().border().gates().isEmpty()) return false;
+        for(Base from:sendingSources())
+            if (session.sendSizeFrom(from)>0 && !session.getWorld().canMarch(from,b)) return true;
+        return false;
+    }
     long totalSendSize(){
         return sendingSources().stream().mapToLong(session::sendSizeFrom).sum();
     }

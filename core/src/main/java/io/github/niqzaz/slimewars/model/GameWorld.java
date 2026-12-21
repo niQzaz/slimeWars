@@ -19,6 +19,26 @@ public final class GameWorld {
     private long nextArmyId = 1;
     private long tick;
     private ApexColony apex;
+    private final Border border;
+    private final java.util.Map<Long, MarchRoute> routes = new java.util.HashMap<>();
+
+    public Border border() { return border; }
+    public boolean canMarch(Base from,Base to) {
+        return border.allows(from,to) && getBase(from.getId())==from && getBase(to.getId())==to;
+    }
+    public MarchRoute route(Base from, Base to) {
+        if (!canMarch(from,to)) throw new IllegalArgumentException("No direct connection");
+        long key=routeKey(from.getId(),to.getId());
+        MarchRoute path=routes.get(key);
+        if (path==null) {
+            path=new MarchRoute(from.getPosition(),to.getPosition());
+            routes.put(key,path);
+        }
+        return path;
+    }
+    public double distance(Base from, Base to) {
+        return border.allows(from,to) ? from.getPosition().distanceTo(to.getPosition()) : Double.POSITIVE_INFINITY;
+    }
 
     public GameWorld() { this(true); }
 
@@ -30,6 +50,10 @@ public final class GameWorld {
         this(livingTrailsEnabled,evolution,BiomeRule.NONE);
     }
     public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome){
+        this(livingTrailsEnabled, evolution, biome, Border.OPEN);
+    }
+    public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome,Border border) {
+        this.border = Objects.requireNonNull(border);
         this.livingTrailsEnabled=livingTrailsEnabled;
         this.evolution=livingTrailsEnabled?Objects.requireNonNull(evolution):EvolutionRules.NONE;
         this.biome=livingTrailsEnabled?Objects.requireNonNull(biome):BiomeRule.NONE;
@@ -53,6 +77,7 @@ public final class GameWorld {
 
     public void addBase(Base base) {
         Objects.requireNonNull(base, "base");
+        border.validate(base);
         if (bases.putIfAbsent(base.getId(), base) != null) {
             throw new IllegalArgumentException("Duplicate base ID: " + base.getId());
         }
@@ -140,7 +165,7 @@ public final class GameWorld {
         if (source == null || source.getOwner() != issuer) {
             throw new IllegalArgumentException("Issuer must own the source base");
         }
-        if (target == null || sourceId == targetId) {
+        if (!canMarch(source,target)) {
             throw new IllegalArgumentException("Invalid target base");
         }
         if (size <= 0 || size > source.getGarrison()) {
@@ -153,7 +178,7 @@ public final class GameWorld {
         long id = nextArmyId;
         long followingId = Math.incrementExact(id);
         Army army = new Army(id, issuer, size, sourceId, source.getOwnershipRevision(),
-            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, dispatchTrail);
+            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, dispatchTrail, route(source, target));
         source.removeUnits(size);
         armies.put(id, army);
         nextArmyId = followingId;

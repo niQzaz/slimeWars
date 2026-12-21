@@ -26,6 +26,7 @@ final class WorldRenderer implements Disposable {
         GOLD=UiTheme.GOLD;
 
 
+    private static final Color NAME_PLATE = Color.valueOf("0B1C22CF");
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final UiSurface surface=new UiSurface(shapes);
     private final UiIcons icons=new UiIcons(shapes);
@@ -89,6 +90,8 @@ final class WorldRenderer implements Disposable {
         Base hover = dragging ? gesture.hover() : null;
         trails.prepare(session.getWorld(), source, hover, clock, reducedMotion);
         if(session.getWorld().apex()!=null)drawApex(shapes,session.getWorld());
+        RidgeRenderer.draw(shapes,session.getWorld(),session.front()==FrontMap.NURSERY_PASS,
+            dragging && gesture.blocked() ? null : source);
         trails.draw(shapes,surface, PLAYER, ENEMY, BOARD, clock, reducedMotion, quality);
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         LivingTrail preview = source != null && hover != null
@@ -98,7 +101,7 @@ final class WorldRenderer implements Disposable {
             drawTutorialCue(session,hint,reducedMotion?0:clock);
         if (dragging) drawGesture(gesture, session, worldWidth);
         for (Base base : session.getWorld().getBases())
-            drawBaseSelection(base,dragging?gesture.isSelected(base):source!=null&&base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId());
+            drawBaseSelection(base,dragging?gesture.isSelected(base):source!=null&&base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId()&&!gesture.blocked());
         for(int targetId:session.objectiveTargets()){
             Position p=session.getWorld().getBase(targetId).getPosition();
             float x=(float)p.x(),y=(float)p.y();
@@ -110,8 +113,8 @@ final class WorldRenderer implements Disposable {
                 shapes.rectLine(outer,y-15,outer,y+15,3.5f);
                 shapes.rectLine(outer,y+15,inner,y+23,3.5f);
             }
-            if(session.objective()==ExpeditionObjective.RELAY_HOLD)
-                surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)Expedition.HOLD_TICKS,
+            if(session.requiredHoldTicks()>0)
+                surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)session.requiredHoldTicks(),
                     factionColor(session.expeditionHolder()));
         }
         drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
@@ -134,6 +137,15 @@ final class WorldRenderer implements Disposable {
             Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             shapes.begin(ShapeRenderer.ShapeType.Filled);
             for(Base base:session.getWorld().getBases()){
+                if (session.front()!=null) {
+                    float x=(float)base.getPosition().x(), y=(float)base.getPosition().y();
+                    surface.fill(x-36,y-66,72,23,9,NAME_PLATE);
+                    if (base.getOwner()==Faction.PLAYER) drawThreat(session.getWorld(),base,x,y+47);
+                    if (base.getRole()!=BaseRole.STANDARD) {
+                        float w=Math.min(142,typography.width(BaseRolePresentation.name(base.getRole(),ui),18,false))+10;
+                        surface.fill(x-w*.5f,y-88,w,22,8,NAME_PLATE);
+                    }
+                }
                 if(level==null || level.hasSpecializations())drawRoleBadge(base);
                 drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
             }
@@ -274,12 +286,15 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawRoute(Army army) {
-        Position from = army.getPosition(), to = army.getTargetPosition();
+        drawDash(army.getPosition(),army.getTargetPosition(),army.getOwner());
+    }
+
+    private void drawDash(Position from,Position to,Faction owner) {
         float x = (float)from.x(), y = (float)from.y();
         float dx = (float)(to.x()-x), dy = (float)(to.y()-y);
         float distance = (float)Math.hypot(dx, dy);
         if (distance < 1f) return;
-        Color color = factionColor(army.getOwner());
+        Color color = factionColor(owner);
         shapes.setColor(color.r, color.g, color.b, 0.15f);
         for (float d = 0; d < distance; d += 24f) {
             float end = Math.min(d+10f, distance);
@@ -290,11 +305,34 @@ final class WorldRenderer implements Disposable {
 
     private void drawGesture(DispatchGesture gesture,BattleSession session,float worldWidth) {
         Base target=gesture.hover();
-        for(Base source:gesture.sendingSources()){
-            if(session.sendSizeFrom(source)==0)continue;
-            LivingTrail trail=target==null?null:session.getWorld().getTrail(source.getId(),target.getId());
-            boolean boosted=trail!=null&&trail.owner()==Faction.PLAYER;
-            drawGestureArrow(source.getPosition(),gesture.cursor(),target,worldWidth,boosted);
+        boolean blocked=gesture.blocked();
+        GameWorld world=session.getWorld();
+        Border wall=world.border();
+        for (Base source:gesture.sendingSources()) {
+            if (session.sendSizeFrom(source)==0) continue;
+            Position from=source.getPosition(), end=target==null?gesture.cursor():target.getPosition();
+            if (blocked || target==null && !wall.gates().isEmpty()) {
+                double edge=wall.x()+Math.copySign(18,from.x()-wall.x());
+                double dx=end.x()-from.x();
+                double fraction=dx==0 ? 2 : (edge-from.x())/dx;
+                if (fraction>0 && fraction<1) {
+                    end=new Position(edge,from.y()+(end.y()-from.y())*fraction);
+                }
+                if (blocked) {
+                    if (world.canMarch(source,target)) continue;
+                    float x=(float)end.x(), y=(float)end.y();
+                    shapes.setColor(ENEMY.r,ENEMY.g,ENEMY.b,.64f);
+                    shapes.rectLine((float)from.x(),(float)from.y(),x,y,5);
+                    shapes.setColor(INK);
+                    shapes.circle(x,y,18,24);
+                    shapes.setColor(ENEMY);
+                    shapes.rectLine(x-9,y-9,x+9,y+9,5);
+                    shapes.rectLine(x-9,y+9,x+9,y-9,5);
+                    continue;
+                }
+            }
+            LivingTrail trail=target==null?null:world.getTrail(source.getId(),target.getId());
+            drawGestureArrow(from,end,target,worldWidth,trail!=null&&trail.owner()==Faction.PLAYER);
         }
     }
     private void drawGestureArrow(Position start,Position cursor,Base target,float worldWidth,boolean boosted) {
@@ -411,6 +449,25 @@ final class WorldRenderer implements Disposable {
         }
 
     }
+    /** A stationary warning at each threatened friendly tower, even while aiming elsewhere. */
+    private void drawThreat(GameWorld world, Base base, float x, float y) {
+        boolean threatened=false;
+        for (Army a:world.getArmies()) {
+            if (a.getOwner()==Faction.ENEMY && a.getTargetBaseId()==base.getId()) {
+                threatened=true;
+                break;
+            }
+        }
+        if (!threatened) return;
+        shapes.setColor(INK);
+        shapes.triangle(x-19,y-14,x+19,y-14,x,y+18);
+        shapes.setColor(ENEMY);
+        shapes.triangle(x-15,y-12,x+15,y-12,x,y+14);
+        shapes.setColor(INK);
+        shapes.rect(x-2,y-3,4,10);
+        shapes.circle(x,y-7,2,10);
+    }
+
     private void drawBaseSprite(Base base,BattleFx fx,double clock,boolean reduced,boolean apex) {
         Position p=base.getPosition();
         float size=VisualMotion.colonySize(base.getLevel().getNumber())*(apex?1.26f:1f);
@@ -464,16 +521,20 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.front()!=null?FrontText.name(session.front(),ui):session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
-        if(sector!=null){
+        if(sector!=null||session.front()!=null){
             subtitle=session.objective().apex()?ApexPresentation.status(session.getWorld(),ui):session.objective()==ExpeditionObjective.DUAL_RELAY?t("Relays")+": "+t("YOU")+" "+session.objectiveOwned(Faction.PLAYER)+"/2 / "+t("RIVAL")+" "+session.objectiveOwned(Faction.ENEMY)+"/2":
                 session.objective()==ExpeditionObjective.RELAY_HOLD?t("Relay")+": "+(session.expeditionHolder()==Faction.PLAYER?t("YOU"):session.expeditionHolder()==Faction.ENEMY?t("RIVAL"):t("FREE"))
                 +" "+session.expeditionHeldTicks()/20+"/20 "+t("sec"):
                 t("Total conquest")+" / "+ui.difficulty(difficulty);
         }
-        fitLeft(subtitle,left+30,629,22,worldWidth*.273f-45,sector!=null&&session.objective()!=ExpeditionObjective.CONQUEST?GOLD:FADED);
+        if(session.front()==FrontMap.WINGS && session.expeditionHolder()!=Faction.NEUTRAL) {
+            subtitle=t(session.expeditionHolder()==Faction.PLAYER?"YOU":"RIVAL")+"  2/2  /  "
+                +session.expeditionHeldTicks()/20+"/"+session.requiredHoldTicks()/20+" "+t("sec");
+        }
+        fitLeft(subtitle,left+30,629,22,worldWidth*.273f-45,(sector!=null||session.front()!=null)&&session.objective()!=ExpeditionObjective.CONQUEST?GOLD:FADED);
         counter(t("YOU"), countBases(session, Faction.PLAYER), left+worldWidth*.273f+18, PLAYER,counterPulse(fx,Faction.PLAYER,clock,reduced));
         counter(t("RIVAL"), countBases(session, Faction.ENEMY), left+worldWidth*.445f+18, ENEMY,counterPulse(fx,Faction.ENEMY,clock,reduced));
         counter(t("FREE"), countBases(session, Faction.NEUTRAL), left+worldWidth*.618f+18, NEUTRAL,counterPulse(fx,Faction.NEUTRAL,clock,reduced));
@@ -496,6 +557,25 @@ final class WorldRenderer implements Disposable {
         left(ui.bases(count), x, 637, 28+4*pulse, WHITE);
     }
 
+    private String time(long ticks) {
+        long hundredths = ticks%20*5;
+        return (ticks/20)+(ui==UiText.RU?",":".")+(hundredths<10?"0":"")+hundredths+(ui==UiText.RU?" с":" s");
+    }
+
+    private void drawTiming(MarchTiming m, BattleSession s, float x, float width, Base target) {
+        boolean ru = ui == UiText.RU;
+        String verb = target.getOwner()==Faction.PLAYER ? (ru?"Помощь":"Reinforce") : (ru?"Атака":"Attack");
+        String heading = verb+"  "+m.units()+"  /  "+s.getShare().getPercent()+"%";
+        if(m.gates()) heading += ru?"  /  через врата":"  /  via gates";
+        fitLeft(heading,x,80,30,width,WHITE);
+        boolean danger = m.danger()!=Long.MAX_VALUE;
+        String detail = danger
+            ? (ru?"Враг через ":"Enemy in ")+time(m.danger())+(ru?"  /  помощь через ":"  /  help in ")+time(m.first())
+            : (ru?"Прибытие через ":"Arrival in ")+time(m.first())+(m.last()==m.first()?"":" - "+time(m.last()));
+        if(m.saved()>0 && !danger)detail += (ru?"  /  тропа экономит ":"  /  trail saves ")+time(m.saved());
+        fitLeft(detail,x,39,25,width,danger?GOLD:PLAYER);
+    }
+
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
                             DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial,boolean specialized) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
@@ -503,6 +583,22 @@ final class WorldRenderer implements Disposable {
         Base source = gesture == null ? selected : gesture.source();
         boolean expanded=menu.isVisible()||menu.isOpen();
         float available=worldWidth-(expanded?585:445);
+        if (gesture!=null && gesture.blocked() ||
+                gesture==null && source==null && feedback.equals("Wall blocks this order")) {
+            boolean ru=ui==UiText.RU;
+            String title=gesture!=null ? (ru?"Стена на пути":"Wall in the way")
+                : (ru?"Отряд остался на месте":"No troops sent");
+            fitLeft(title,left+30,80,30,worldWidth-(expanded?585:150),ENEMY);
+            fitLeft(FrontText.gateRule(session,ui),left+30,39,25,worldWidth-(expanded?585:150),GOLD);
+            return;
+        }
+        if (session.front()!=null && gesture!=null && gesture.hover()!=null) {
+            var timing = MarchTiming.forOrder(session,gesture.sendingSources(),gesture.hover());
+            if (timing!=null) {
+                drawTiming(timing, session, left+30, worldWidth-(expanded?585:150), gesture.hover());
+                return;
+            }
+        }
         if(gesture!=null&&gesture.sendingSources().size()>1){
             Base target=gesture.hover();
             String heading=(ui==UiText.RU?"Отправить вместе: ":"Send together: ")+gesture.totalSendSize();
@@ -562,7 +658,14 @@ final class WorldRenderer implements Disposable {
             boolean upgradeNotice=feedback.equals("Construction started")||feedback.equals("Already building")
                 ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level")
                 ||feedback.equals("Group dispatched")||feedback.equals("Group dispatched: trail boost");
-            fitLeft(upgradeNotice?t(feedback):session.expedition()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
+            String objective;
+            if (upgradeNotice) objective=t(feedback);
+            else if (session.front()==FrontMap.WINGS)
+                objective=ui==UiText.RU?"Удерживай оба узла 10 секунд подряд.":"Hold both relays for 10 consecutive seconds.";
+            else if (session.expedition()!=null || session.front()!=null)
+                objective=BiomePresentation.instruction(session.objective(),ui);
+            else objective=t(tutorial==null?feedback:tutorial.title());
+            fitLeft(objective,left+30,80,30,worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
             String hint = tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap a selected tower again to upgrade.";
@@ -576,6 +679,26 @@ final class WorldRenderer implements Disposable {
             else if(session.expedition()!=null)
                 hint=session.expeditionTrailMastered()?"Trail medal ready: win to claim":"Build a level II trail and win";
             if(session.getWorld().apex()!=null)hint=ApexPresentation.detail(session.getWorld(),ui);
+            if (session.front()!=null) {
+                hint=FrontText.hint(session,ui);
+                Army incoming = null;
+                for (Army a : session.getWorld().getArmies()) {
+                    if (a.getOwner()!=Faction.ENEMY ||
+                        session.getWorld().getBase(a.getTargetBaseId()).getOwner()!=Faction.PLAYER) continue;
+                    if (incoming==null || a.getSecondsUntilNextArrival()<incoming.getSecondsUntilNextArrival()) incoming=a;
+                }
+                if (incoming!=null) {
+                    int attackers=0;
+                    for (Army a:session.getWorld().getArmies())
+                        if (a.getOwner()==Faction.ENEMY && a.getTargetBaseId()==incoming.getTargetBaseId()) attackers++;
+                    String warning=ui==UiText.RU ? "Атака на С" : "Attack on P";
+                    if (attackers>1) warning=ui==UiText.RU ? "Несколько отрядов идут на С" : "Multiple armies targeting P";
+                    String eta=time(MarchTiming.tick(incoming.getSecondsUntilNextArrival()));
+                    fitLeft(warning+incoming.getTargetBaseId()+(ui==UiText.RU?" через ":" in ")+eta,
+                        left+30,39,25,worldWidth-(expanded?585:150),GOLD);
+                    return;
+                }
+            }
             fitLeft(t(hint),left+30,39,tutorial==null?25:22,worldWidth-(expanded?585:150),FADED);
         }
     }
@@ -635,6 +758,7 @@ final class WorldRenderer implements Disposable {
             : state==MatchState.VICTORY && !sandbox
                 ? (level.next()==null?"Campaign complete!":"Mission cleared.")
                 : switch(state){case VICTORY->"Enemy forces eliminated";case DEFEAT->"You lost your last base and army";case DRAW->"Both factions eliminated";default->"";};
+        if(session.front()!=null) description=FrontText.name(session.front(),ui)+"  /  "+FrontText.task(session.front(),ui);
         if(rated&&sector!=null){
             int medals=sector.medals(session);
             String result=(medals&2)!=0?t("Speed medal earned"):t("Win within")+" "+sector.speedSeconds()+" "+t("sec");

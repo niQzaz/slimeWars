@@ -11,11 +11,17 @@ import io.github.niqzaz.slimewars.challenge.*;
 import io.github.niqzaz.slimewars.mastery.*;
 import io.github.niqzaz.slimewars.match.MatchState;
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.FrontMap;
 import java.nio.file.Path;
 import io.github.niqzaz.slimewars.match.Expedition;
 
 /** Owns navigation and the one local progression snapshot; old screens are disposed. */
 public final class SlimeWarsGame extends Game {
+    private final boolean lab;
+    public SlimeWarsGame() { this(false); }
+    public SlimeWarsGame(boolean lab) { this.lab=lab; }
+    boolean lab() { return lab; }
+
     private CampaignController campaign;
     private EvolutionStore evolution;
     private RouteStore route;
@@ -175,6 +181,9 @@ public final class SlimeWarsGame extends Game {
     }
     String runWarning(RunBattle battle){
         return battle instanceof RouteRun?route.warning():evolution.warning();
+    }
+    void openFront(FrontMap map) {
+        navigate(()->new GameScreen(this,campaign,null,null,null,null,true,map));
     }
     void openPractice(boolean trails){
         navigate(()->new GameScreen(this,campaign,null,null,null,null,trails));

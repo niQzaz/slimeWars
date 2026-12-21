@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.match.BattleSession;
+import io.github.niqzaz.slimewars.match.FrontMap;
 import io.github.niqzaz.slimewars.match.LevelFactory;
 import io.github.niqzaz.slimewars.match.Expedition;
 import io.github.niqzaz.slimewars.match.MatchState;
@@ -31,6 +32,7 @@ public final class GameScreen extends ScreenAdapter {
     private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
+    private final FrontMap front;
     private TutorialGuide tutorial;
     private boolean tutorialVisible=true;
     private final BattleInputController input;
@@ -55,6 +57,12 @@ public final class GameScreen extends ScreenAdapter {
         this(game,campaign,level,expedition,evolution,challenge,true);
     }
     GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,Expedition expedition,RunBattle evolution,ChallengeSpec challenge,boolean livingTrails) {
+        this(game,campaign,level,expedition,evolution,challenge,livingTrails,null);
+    }
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level,
+               Expedition expedition, RunBattle evolution, ChallengeSpec challenge, boolean livingTrails,
+               FrontMap front) {
+        this.front=front;
         this.game=game;
         this.livingTrails=livingTrails;
         this.challenge=challenge;
@@ -180,6 +188,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
+        if(front!=null)return front.start(difficulty,livingTrails);
         if(evolution!=null)return evolution.newSession();
         if(expedition!=null)return expedition.newSession(difficulty);
         return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)
@@ -214,7 +223,7 @@ public final class GameScreen extends ScreenAdapter {
             default->null;
         });
         feedbackUntilTick=switch(action){
-            case UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL,GROUP_SENT,GROUP_SENT_BOOSTED->session.getTick()+45;
+            case BLOCKED,UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL,GROUP_SENT,GROUP_SENT_BOOSTED->session.getTick()+45;
             default->0;
         };
         feedback = switch (action) {
@@ -227,6 +236,7 @@ public final class GameScreen extends ScreenAdapter {
             case UPGRADE_IN_PROGRESS -> "Already building";
             case UPGRADE_TOO_EXPENSIVE -> "Not enough slimes to upgrade";
             case MAX_LEVEL -> "Max level";
+            case BLOCKED -> "Wall blocks this order";
             case NO_UNITS -> "Wait for production.";
             case NOT_OWNED -> "Choose a mint base you own.";
             case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";

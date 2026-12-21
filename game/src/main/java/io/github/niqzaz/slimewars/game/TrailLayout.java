@@ -24,13 +24,17 @@ final class TrailLayout {
 
     /** Opposite directions use opposite normal offsets; they do not obscure one another. */
     static Segment segment(Position source, Position target) {
+        return segment(source,target,END_INSET,END_INSET,LANE_OFFSET);
+    }
+
+    static Segment segment(Position source, Position target,float start,float end,float lane) {
         double dx = target.x() - source.x(), dy = target.y() - source.y();
         double distance = Math.hypot(dx, dy);
-        if (distance <= END_INSET * 2 + 5 || !Double.isFinite(distance)) return null;
+        if (distance <= start + end + 5 || !Double.isFinite(distance)) return null;
         float ux = (float)(dx / distance), uy = (float)(dy / distance);
-        return new Segment((float)source.x() + ux * END_INSET - uy * LANE_OFFSET,
-            (float)source.y() + uy * END_INSET + ux * LANE_OFFSET,
-            ux, uy, (float)distance - 2*END_INSET);
+        return new Segment((float)source.x() + ux * start - uy * lane,
+            (float)source.y() + uy * start + ux * lane,
+            ux, uy, (float)distance - start - end);
     }
 
     static boolean labelClear(Point p, Collection<Base> bases, Collection<Point> placed) {
