@@ -23,9 +23,11 @@ jobs:
       - name: Compare tactical openings
         run: |
           mkdir -p /tmp/front
-          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' FrontBalance > visual-evidence/center.csv
           test "$(wc -l < visual-evidence/center.csv)" = 457
+          java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' GateProbe > visual-evidence/gates.csv
+          test "$(wc -l < visual-evidence/gates.csv)" = 325
       - name: Exercise real menus, gestures, supply and straight gate assaults
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -35,7 +37,7 @@ jobs:
           for size in '1100 700 RU' '660 420 RU' '1480 700 EN'; do
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size
           done
-          test "$(find visual-evidence -name '*.png' | wc -l)" = 45
+          test "$(find visual-evidence -name '*.png' | wc -l)" = 48
       - uses: actions/upload-artifact@v4
         if: always()
         with:

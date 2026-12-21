@@ -62,7 +62,7 @@ public final class BattleSession {
         if(evolutionStage<0||evolutionStage>evolutionStages)throw new IllegalArgumentException("Invalid run stage");
         this.evolutionStage=evolutionStage;this.evolutionStages=evolutionStages;
         this.opponent = opponent;
-        this.goal=front!=null ? new ExpeditionGoal(objective,front.targets()) : expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
+        this.goal=front!=null ? new ExpeditionGoal(objective,front) : expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
         this.world = Objects.requireNonNull(world, "world");
         if(objective.apex()!=(world.apex()!=null)||(objective.apex()&&world.apex().kind()!=objective.apexKind()))
             throw new IllegalArgumentException("Apex objective and world must agree");
@@ -77,6 +77,7 @@ public final class BattleSession {
     public ExpeditionObjective objective(){return goal==null?ExpeditionObjective.CONQUEST:goal.objective;}
     public List<Integer> objectiveTargets(){return goal==null?List.of():goal.targets;}
     public int objectiveOwned(Faction faction){return goal==null?0:goal.owned(world,faction);}
+    public int requiredHoldTicks(){return goal==null?0:goal.requiredTicks();}
     public int expeditionHeldTicks(){return goal==null?0:goal.held();}
     public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}
     public boolean expeditionTrailMastered(){return goal!=null&&goal.mastered();}

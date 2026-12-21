@@ -113,8 +113,8 @@ final class WorldRenderer implements Disposable {
                 shapes.rectLine(outer,y-15,outer,y+15,3.5f);
                 shapes.rectLine(outer,y+15,inner,y+23,3.5f);
             }
-            if(session.objective()==ExpeditionObjective.RELAY_HOLD)
-                surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)Expedition.HOLD_TICKS,
+            if(session.requiredHoldTicks()>0)
+                surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)session.requiredHoldTicks(),
                     factionColor(session.expeditionHolder()));
         }
         drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
@@ -530,6 +530,10 @@ final class WorldRenderer implements Disposable {
                 +" "+session.expeditionHeldTicks()/20+"/20 "+t("sec"):
                 t("Total conquest")+" / "+ui.difficulty(difficulty);
         }
+        if(session.front()==FrontMap.WINGS && session.expeditionHolder()!=Faction.NEUTRAL) {
+            subtitle=t(session.expeditionHolder()==Faction.PLAYER?"YOU":"RIVAL")+"  2/2  /  "
+                +session.expeditionHeldTicks()/20+"/"+session.requiredHoldTicks()/20+" "+t("sec");
+        }
         fitLeft(subtitle,left+30,629,22,worldWidth*.273f-45,(sector!=null||session.front()!=null)&&session.objective()!=ExpeditionObjective.CONQUEST?GOLD:FADED);
         counter(t("YOU"), countBases(session, Faction.PLAYER), left+worldWidth*.273f+18, PLAYER,counterPulse(fx,Faction.PLAYER,clock,reduced));
         counter(t("RIVAL"), countBases(session, Faction.ENEMY), left+worldWidth*.445f+18, ENEMY,counterPulse(fx,Faction.ENEMY,clock,reduced));
@@ -654,7 +658,14 @@ final class WorldRenderer implements Disposable {
             boolean upgradeNotice=feedback.equals("Construction started")||feedback.equals("Already building")
                 ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level")
                 ||feedback.equals("Group dispatched")||feedback.equals("Group dispatched: trail boost");
-            fitLeft(upgradeNotice?t(feedback):session.expedition()!=null||session.front()!=null?BiomePresentation.instruction(session.objective(),ui):t(tutorial==null?feedback:tutorial.title()), left+30, 80, 30, worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
+            String objective;
+            if (upgradeNotice) objective=t(feedback);
+            else if (session.front()==FrontMap.WINGS)
+                objective=ui==UiText.RU?"Удерживай оба узла 10 секунд подряд.":"Hold both relays for 10 consecutive seconds.";
+            else if (session.expedition()!=null || session.front()!=null)
+                objective=BiomePresentation.instruction(session.objective(),ui);
+            else objective=t(tutorial==null?feedback:tutorial.title());
+            fitLeft(objective,left+30,80,30,worldWidth-(expanded?585:150),upgradeNotice?GOLD:WHITE);
             String hint = tutorial!=null? tutorial.detail()
                 : trails.hasPlayerTrail() ? "Gel trail: send 6+ slimes again to upgrade"
                 : "Tap a selected tower again to upgrade.";

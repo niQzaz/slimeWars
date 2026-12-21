@@ -108,6 +108,48 @@ final class FrontMapTest {
         }
     }
 
+    @Test void splitWingsRequiresTenContinuousSecondsAndEvenAnImmediateRecaptureResetsIt() {
+        var w=FrontMap.WINGS.start(Difficulty.NORMAL,true).getWorld();
+        var s=new BattleSession(w,null,null,0,0,ExpeditionObjective.DUAL_RELAY,FrontMap.WINGS);
+        assertEquals(200,s.requiredHoldTicks());
+        w.getBase(8).capture(Faction.PLAYER,8);
+        s.update(10);
+        assertEquals(199,s.expeditionHeldTicks());
+        assertEquals(MatchState.RUNNING,s.getState());
+        w.getBase(8).capture(Faction.ENEMY,1);
+        w.getBase(8).capture(Faction.PLAYER,1);
+        s.update(.05);
+        assertEquals(0,s.expeditionHeldTicks());
+        s.update(2);
+        w.getBase(7).capture(Faction.ENEMY,1);
+        s.update(.05);
+        assertEquals(Faction.NEUTRAL,s.expeditionHolder());
+        assertEquals(0,s.expeditionHeldTicks());
+        w.getBase(7).capture(Faction.PLAYER,1);
+        s.update(10.05);
+        assertEquals(MatchState.VICTORY,s.getState());
+    }
+
+    @Test void oneTapRushCanBeCounteredAndAPlayableSplitDefenseCanWin() {
+        var rush=FrontMap.WINGS.start(Difficulty.NORMAL,true);
+        rush.setShare(DispatchShare.ALL);
+        rush.dispatchFrom(5,8);
+        rush.update(4);
+        assertEquals(Faction.PLAYER,rush.expeditionHolder());
+        assertEquals(MatchState.RUNNING,rush.getState());
+        rush.update(25);
+        assertEquals(MatchState.DEFEAT,rush.getState());
+
+        var split=FrontMap.WINGS.start(Difficulty.NORMAL,true);
+        split.setShare(DispatchShare.ALL);
+        split.dispatchFrom(1,7);
+        split.dispatchFrom(3,5);
+        split.update(6);
+        split.dispatchFrom(5,8);
+        split.update(20);
+        assertEquals(MatchState.VICTORY,split.getState());
+    }
+
     private BattleSession central(Difficulty d,boolean smart,DispatchShare share,boolean reinforce) {
         var s=FrontMap.CENTER.start(d,true,smart);
         s.update(2);

@@ -103,10 +103,16 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 2 -> {frames(8);tap(MenuLayout.front(2));}
             case 3 -> {
                 checkBattle();shot("wings");
+                input().keyDown(Input.Keys.NUM_4);
+                input().touchDown(x(408),y(232),0,0);
+                input().touchDragged(x(692),y(232),0);
+                input().touchUp(x(692),y(232),0,0);
+                input().keyDown(Input.Keys.NUM_2);
                 input().touchDown(x(145),y(470),0,0);
                 input().touchDragged(x(408),y(472),0);
                 input().touchUp(x(408),y(472),0,0);
                 frames(100);shot("trail");
+                frames(32);shot("hold");
                 game.openPracticeMenu();
             }
             case 4 -> {frames(8);tap(MenuLayout.front(0));}

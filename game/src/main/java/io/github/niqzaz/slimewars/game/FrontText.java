@@ -20,7 +20,7 @@ final class FrontText {
         return switch (map) {
             case LAST_WAVE -> ru ? "Защита / 20 с" : "Defend / 20 s";
             case CENTER -> ru ? "Захват / 20 с" : "Hold / 20 s";
-            case WINGS -> ru ? "Двое ворот" : "Two gates";
+            case WINGS -> ru ? "Двое ворот / 10 с" : "Two gates / 10 s";
             case NURSERY_PASS -> ru ? "Одни ворота" : "One gate";
         };
     }
@@ -39,7 +39,11 @@ final class FrontText {
                 ? (ru ? "Тропы отключены. Сравни время подхода с обеих сторон." : "Trails off. Compare arrival times from both bases.")
                 : (ru ? "Подкрепи узел заранее. Следующий отряд по тропе придёт быстрее." : "Reinforce early. The next march along the trail is faster.");
             case CENTER -> ru ? "Оставь резерв на случай второй атаки." : "Keep a reserve for the second attack.";
-            case WINGS -> gateRule(s,ui);
+            case WINGS -> switch(s.expeditionHolder()) {
+                case PLAYER -> ru ? "Оба узла твои. Успей подкрепить их до контратаки." : "Both relays secured. Send help before the counterattack.";
+                case ENEMY -> ru ? "Верни любой узел, чтобы прервать отсчёт врага." : "Take either relay to stop the enemy timer.";
+                default -> gateRule(s,ui);
+            };
             case NURSERY_PASS -> {
                 if (s.getWorld().getBase(5).getOwner()!=Faction.PLAYER)
                     yield ru ? "Верни башню 5, чтобы открыть путь через ворота." : "Retake tower 5 to reopen the gate.";
@@ -52,7 +56,7 @@ final class FrontText {
                     if (army.getTargetBaseId()==5)
                         yield ru ? "Дождись подкрепления. Затем проведи отряд из 5 в 6." : "Wait for reinforcements, then send troops from 5 to 6.";
                 }
-                yield ru ? "Пополни башню 5 из тыла. Затем атакуй из 5 в 6." : "Reinforce tower 5 from the rear. Then attack 6 from 5.";
+                yield ru ? "Пополни башню 5 из тыла и отправь из неё отряд к башне 6." : "Reinforce tower 5 from the rear. Then attack 6 from 5.";
             }
         };
     }
