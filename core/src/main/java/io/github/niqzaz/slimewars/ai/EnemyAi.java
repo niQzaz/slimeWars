@@ -124,7 +124,7 @@ public final class EnemyAi {
                 long need=pressure.reserve()-target.getGarrison();
                 if (need<=0 || pressure.firstDeficitTick()==Long.MAX_VALUE) continue;
                 for (Base source : world.getBases()) {
-                    if (source==target || source.getOwner()!=Faction.ENEMY) continue;
+                    if (source.getOwner()!=Faction.ENEMY || !world.canMarch(source,target)) continue;
                     int units=(int)Math.min(available(world,source),need);
                     if(units<=0) continue;
                     double eta=travelTime(world,source,target);
@@ -144,7 +144,7 @@ public final class EnemyAi {
             double need = target.previewHostileDamage(threat.attackers()) + (double) settings.captureMargin() - defenders;
             if (need <= 0) continue;
             for (Base source : world.getBases()) {
-                if (source == target || source.getOwner() != Faction.ENEMY) continue;
+                if (source.getOwner() != Faction.ENEMY || !world.canMarch(source,target)) continue;
                 int available = available(world, source);
                 double eta = travelTime(world, source, target);
                 if (available == 0 || eta >= threat.firstArrival()) continue;
@@ -163,7 +163,7 @@ public final class EnemyAi {
             int available = available(world, source);
             if (available < settings.captureMargin()) continue;
             for (Base target : world.getBases()) {
-                if (target.getOwner() == Faction.ENEMY) continue;
+                if (target.getOwner() == Faction.ENEMY || !world.canMarch(source,target)) continue;
                 boolean incoming = hasEnemyArmyHeadingTo(world, target);
                 if (incoming && !settings.tactical()) continue;
                 double eta = travelTime(world, source, target);
@@ -221,7 +221,7 @@ public final class EnemyAi {
             if (available < Math.max(4, settings.reserve())) continue;
             double sourceFront = nearestPlayerBase(world, source);
             for (Base target : world.getBases()) {
-                if (target == source || target.getOwner() != Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
+                if (!world.canMarch(source,target) || target.getOwner() != Faction.ENEMY || hasEnemyArmyHeadingTo(world, target)) continue;
                 double targetFront = nearestPlayerBase(world, target);
                 if (!Double.isFinite(sourceFront) || sourceFront - targetFront < 100) continue;
                 int units = available / 2;

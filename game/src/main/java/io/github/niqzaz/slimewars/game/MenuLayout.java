@@ -31,6 +31,7 @@ final class MenuLayout {
     static HudLayout.Area starterCard(int i){return new HudLayout.Area(65+i*333,172,315,347);}
     static final HudLayout.Area MASTER_COPY=new HudLayout.Area(546,34,240,76);
     static final HudLayout.Area MASTER_IMPORT=new HudLayout.Area(800,34,235,76);
+    static final HudLayout.Area FRONT_PICK=new HudLayout.Area(65,84,435,96);
     static final HudLayout.Area CONTINUE=new HudLayout.Area(65,225,435,104);
     static final HudLayout.Area HOME_CAMPAIGN=new HudLayout.Area(548,365,489,172);
     static final HudLayout.Area HOME_EXPEDITIONS=new HudLayout.Area(548,175,489,172);

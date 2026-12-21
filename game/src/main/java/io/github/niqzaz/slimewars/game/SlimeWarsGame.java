@@ -17,6 +17,11 @@ import io.github.niqzaz.slimewars.match.Expedition;
 
 /** Owns navigation and the one local progression snapshot; old screens are disposed. */
 public final class SlimeWarsGame extends Game {
+    private final boolean lab;
+    public SlimeWarsGame() { this(false); }
+    public SlimeWarsGame(boolean lab) { this.lab=lab; }
+    boolean lab() { return lab; }
+
     private CampaignController campaign;
     private EvolutionStore evolution;
     private RouteStore route;

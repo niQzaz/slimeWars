@@ -90,8 +90,8 @@ final class WorldRenderer implements Disposable {
         Base hover = dragging ? gesture.hover() : null;
         trails.prepare(session.getWorld(), source, hover, clock, reducedMotion);
         if(session.getWorld().apex()!=null)drawApex(shapes,session.getWorld());
-        for (var ridge : session.getWorld().ridges())
-            RidgeRenderer.draw(shapes,surface,ridge,session.front()==FrontMap.NURSERY_PASS);
+        RidgeRenderer.draw(shapes,session.getWorld(),session.front()==FrontMap.NURSERY_PASS,
+            dragging && gesture.blocked() ? null : source);
         trails.draw(shapes,surface, PLAYER, ENEMY, BOARD, clock, reducedMotion, quality);
         for (Army army : session.getWorld().getArmies()) drawRoute(army);
         LivingTrail preview = source != null && hover != null
@@ -101,7 +101,7 @@ final class WorldRenderer implements Disposable {
             drawTutorialCue(session,hint,reducedMotion?0:clock);
         if (dragging) drawGesture(gesture, session, worldWidth);
         for (Base base : session.getWorld().getBases())
-            drawBaseSelection(base,dragging?gesture.isSelected(base):source!=null&&base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId());
+            drawBaseSelection(base,dragging?gesture.isSelected(base):source!=null&&base.getId()==source.getId(),hover!=null&&hover.getId()==base.getId()&&!gesture.blocked());
         for(int targetId:session.objectiveTargets()){
             Position p=session.getWorld().getBase(targetId).getPosition();
             float x=(float)p.x(),y=(float)p.y();
@@ -140,6 +140,7 @@ final class WorldRenderer implements Disposable {
                 if (session.front()!=null) {
                     float x=(float)base.getPosition().x(), y=(float)base.getPosition().y();
                     surface.fill(x-36,y-66,72,23,9,NAME_PLATE);
+                    if (base.getOwner()==Faction.PLAYER) drawThreat(session.getWorld(),base,x,y+47);
                     if (base.getRole()!=BaseRole.STANDARD) {
                         float w=Math.min(142,typography.width(BaseRolePresentation.name(base.getRole(),ui),18,false))+10;
                         surface.fill(x-w*.5f,y-88,w,22,8,NAME_PLATE);
@@ -285,10 +286,7 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawRoute(Army army) {
-        MarchRoute path = army.route();
-        int leg = path.legAt(army.getWaveProgress(army.getResolvedWaves(),0)*path.length());
-        drawDash(army.getPosition(),path.point(leg+1),army.getOwner());
-        for (int i=leg+1;i<path.legs();i++) drawDash(path.point(i),path.point(i+1),army.getOwner());
+        drawDash(army.getPosition(),army.getTargetPosition(),army.getOwner());
     }
 
     private void drawDash(Position from,Position to,Faction owner) {
@@ -307,27 +305,34 @@ final class WorldRenderer implements Disposable {
 
     private void drawGesture(DispatchGesture gesture,BattleSession session,float worldWidth) {
         Base target=gesture.hover();
-        for(Base source:gesture.sendingSources()){
-            if(session.sendSizeFrom(source)==0)continue;
-            LivingTrail trail=target==null?null:session.getWorld().getTrail(source.getId(),target.getId());
-            boolean boosted=trail!=null&&trail.owner()==Faction.PLAYER;
-            if (target == null) {
-                // Free movement of the finger does not select a route through a closed wall.
-                Position from = source.getPosition(), end = gesture.cursor();
-                double fraction = 1;
-                for (var ridge : session.getWorld().ridges()) {
-                    double edge = ridge.x() + Math.copySign(22,from.x()-ridge.x());
-                    double dx = end.x()-from.x();
-                    if (dx != 0 && (edge-from.x())/dx>0) fraction = Math.min(fraction,(edge-from.x())/dx);
+        boolean blocked=gesture.blocked();
+        GameWorld world=session.getWorld();
+        Border wall=world.border();
+        for (Base source:gesture.sendingSources()) {
+            if (session.sendSizeFrom(source)==0) continue;
+            Position from=source.getPosition(), end=target==null?gesture.cursor():target.getPosition();
+            if (blocked || target==null && !wall.gates().isEmpty()) {
+                double edge=wall.x()+Math.copySign(18,from.x()-wall.x());
+                double dx=end.x()-from.x();
+                double fraction=dx==0 ? 2 : (edge-from.x())/dx;
+                if (fraction>0 && fraction<1) {
+                    end=new Position(edge,from.y()+(end.y()-from.y())*fraction);
                 }
-                if (fraction<1) end = new Position(from.x()+(end.x()-from.x())*fraction,
-                    from.y()+(end.y()-from.y())*fraction);
-                drawGestureArrow(from,end,null,worldWidth,false);
-                continue;
+                if (blocked) {
+                    if (world.canMarch(source,target)) continue;
+                    float x=(float)end.x(), y=(float)end.y();
+                    shapes.setColor(ENEMY.r,ENEMY.g,ENEMY.b,.64f);
+                    shapes.rectLine((float)from.x(),(float)from.y(),x,y,5);
+                    shapes.setColor(INK);
+                    shapes.circle(x,y,18,24);
+                    shapes.setColor(ENEMY);
+                    shapes.rectLine(x-9,y-9,x+9,y+9,5);
+                    shapes.rectLine(x-9,y+9,x+9,y-9,5);
+                    continue;
+                }
             }
-            MarchRoute path = session.getWorld().route(source,target);
-            for(int i=0;i<path.legs();i++)
-                drawGestureArrow(path.point(i),path.point(i+1),i==path.legs()-1?target:null,worldWidth,boosted);
+            LivingTrail trail=target==null?null:world.getTrail(source.getId(),target.getId());
+            drawGestureArrow(from,end,target,worldWidth,trail!=null&&trail.owner()==Faction.PLAYER);
         }
     }
     private void drawGestureArrow(Position start,Position cursor,Base target,float worldWidth,boolean boosted) {
@@ -444,6 +449,25 @@ final class WorldRenderer implements Disposable {
         }
 
     }
+    /** A stationary warning at each threatened friendly tower, even while aiming elsewhere. */
+    private void drawThreat(GameWorld world, Base base, float x, float y) {
+        boolean threatened=false;
+        for (Army a:world.getArmies()) {
+            if (a.getOwner()==Faction.ENEMY && a.getTargetBaseId()==base.getId()) {
+                threatened=true;
+                break;
+            }
+        }
+        if (!threatened) return;
+        shapes.setColor(INK);
+        shapes.triangle(x-19,y-14,x+19,y-14,x,y+18);
+        shapes.setColor(ENEMY);
+        shapes.triangle(x-15,y-12,x+15,y-12,x,y+14);
+        shapes.setColor(INK);
+        shapes.rect(x-2,y-3,4,10);
+        shapes.circle(x,y-7,2,10);
+    }
+
     private void drawBaseSprite(Base base,BattleFx fx,double clock,boolean reduced,boolean apex) {
         Position p=base.getPosition();
         float size=VisualMotion.colonySize(base.getLevel().getNumber())*(apex?1.26f:1f);
@@ -555,6 +579,15 @@ final class WorldRenderer implements Disposable {
         Base source = gesture == null ? selected : gesture.source();
         boolean expanded=menu.isVisible()||menu.isOpen();
         float available=worldWidth-(expanded?585:445);
+        if (gesture!=null && gesture.blocked() ||
+                gesture==null && source==null && feedback.equals("Wall blocks this order")) {
+            boolean ru=ui==UiText.RU;
+            String title=gesture!=null ? (ru?"Стена на пути":"Wall in the way")
+                : (ru?"Отряд остался на месте":"No troops sent");
+            fitLeft(title,left+30,80,30,worldWidth-(expanded?585:150),ENEMY);
+            fitLeft(FrontText.gateRule(session,ui),left+30,39,25,worldWidth-(expanded?585:150),GOLD);
+            return;
+        }
         if (session.front()!=null && gesture!=null && gesture.hover()!=null) {
             var timing = MarchTiming.forOrder(session,gesture.sendingSources(),gesture.hover());
             if (timing!=null) {
@@ -644,7 +677,11 @@ final class WorldRenderer implements Disposable {
                     if (incoming==null || a.getSecondsUntilNextArrival()<incoming.getSecondsUntilNextArrival()) incoming=a;
                 }
                 if (incoming!=null) {
+                    int attackers=0;
+                    for (Army a:session.getWorld().getArmies())
+                        if (a.getOwner()==Faction.ENEMY && a.getTargetBaseId()==incoming.getTargetBaseId()) attackers++;
                     String warning=ui==UiText.RU ? "Атака на С" : "Attack on P";
+                    if (attackers>1) warning=ui==UiText.RU ? "Несколько отрядов идут на С" : "Multiple armies targeting P";
                     String eta=time(MarchTiming.tick(incoming.getSecondsUntilNextArrival()));
                     fitLeft(warning+incoming.getTargetBaseId()+(ui==UiText.RU?" через ":" in ")+eta,
                         left+30,39,25,worldWidth-(expanded?585:150),GOLD);

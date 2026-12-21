@@ -196,13 +196,14 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.MASTERY,UiSurface.Role.SECONDARY);
         button(MenuLayout.SETTINGS,UiSurface.Role.SECONDARY);
         float fraction=progress.completedCount()/(float)CampaignLevel.values().length;
-        surface.progress(65,125,435,11,fraction,MINT);
+        if (game.lab()) button(MenuLayout.FRONT_PICK,UiSurface.Role.SECONDARY);
+        else surface.progress(65,125,435,11,fraction,MINT);
     }
     private void homeText(CampaignProgress progress) {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.22.1":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -214,10 +215,17 @@ final class MenuScreen extends ScreenAdapter {
             case SHORT -> {title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");}
             default -> {title=t(progress.continueLevel().title());detail=t(progress.completedCount()==0?"Learn to capture nests":"NEXT MISSION");cta=t(progress.completedCount()==0?"Start game":"Continue campaign");}
         }
+        if (game.lab()) {
+            title=FrontText.name(FrontMap.NURSERY_PASS,ui());
+            detail=ui()==UiText.RU?"Снабди башню и прорвись через ворота":"Supply the tower and break through";
+            cta=ui()==UiText.RU?"Штурм ворот":"Storm the gate";
+        }
         heading(title,65,410,36,435,WHITE);
         fit(detail,65,359,24,435,MUTED);
         action(cta,MenuLayout.CONTINUE.centerX(),MenuLayout.CONTINUE.centerY(),33,395,INK);
-        fit(t("Campaign")+"  "+progress.completedCount()+"/"+CampaignLevel.values().length,65,175,25,435,WHITE);
+        if (game.lab())
+            centerFit(ui()==UiText.RU?"Все 4 карты фронта":"All 4 front maps",MenuLayout.FRONT_PICK.centerX(),MenuLayout.FRONT_PICK.centerY(),28,395,WHITE);
+        else fit(t("Campaign")+"  "+progress.completedCount()+"/"+CampaignLevel.values().length,65,175,25,435,WHITE);
         navText(MenuLayout.HOME_CAMPAIGN,"Campaign","Missions, sectors and practice","",WHITE);
         navText(MenuLayout.HOME_EXPEDITIONS,"Expeditions","Runs of 3 or 5 battles","",WHITE);
         centerFit(t("Colony"),MenuLayout.MASTERY.centerX(),MenuLayout.MASTERY.centerY(),27,205,WHITE);
@@ -276,7 +284,7 @@ final class MenuScreen extends ScreenAdapter {
         return active!=null?active.status(ui()):t(run==null?"Not started":"New run");
     }
     private void hubText(CampaignProgress progress){
-        centerFit(t(page==MenuLayout.Page.PRACTICE?"Campaign":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
+        centerFit(t(page==MenuLayout.Page.PRACTICE && !game.lab()?"Campaign":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
         if(page==MenuLayout.Page.CAMPAIGN_HUB){
             heading(t("Campaign"),65,665,UiTypography.TITLE,970,WHITE);
             fit(t("Permanent progress. Learn and master the maps."),65,604,27,970,MUTED);
@@ -339,6 +347,7 @@ final class MenuScreen extends ScreenAdapter {
         page=run.shortRun()?MenuLayout.Page.EVOLUTION:MenuLayout.Page.ROUTE;
     }
     private void recommended(){
+        if (game.lab()) { game.openFront(FrontMap.NURSERY_PASS); return; }
         refreshActiveRuns();
         switch(PlayerJourney.target(campaign.progress(),activeRuns)){
             case MISSION -> game.openBattle(campaign.progress().continueLevel());
@@ -507,6 +516,8 @@ final class MenuScreen extends ScreenAdapter {
         typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
+        if(page==MenuLayout.Page.HOME && game.lab() && MenuLayout.FRONT_PICK.contains(x,y))
+            return new MenuLayout.Choice(MenuLayout.Action.SKIRMISH,null);
         if(page==MenuLayout.Page.ACTIVE_RUNS){
             if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
             if(activePage>0&&MenuLayout.EXP_PREV.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.ACTIVE_PREV,null);
@@ -879,7 +890,7 @@ final class MenuScreen extends ScreenAdapter {
         if(challenge!=null&&(page==MenuLayout.Page.ROUTE||page==MenuLayout.Page.EVOLUTION)){
             selectedChallenge=challenge;openChallengeHub();return;
         }
-        page=MenuLayout.parent(page,false);
+        page=game.lab() && page==MenuLayout.Page.PRACTICE ? MenuLayout.Page.HOME : MenuLayout.parent(page,false);
         if(page==MenuLayout.Page.HOME||page==MenuLayout.Page.EXPEDITION_HUB)refreshActiveRuns();
         toolsStatus="";
     }
@@ -1377,7 +1388,11 @@ final class MenuScreen extends ScreenAdapter {
             List<HudLayout.Area> candidates=new ArrayList<>();
             float width=viewport.getWorldWidth();
             switch(page){
-                case HOME -> {candidates.addAll(List.of(MenuLayout.CONTINUE,MenuLayout.HOME_CAMPAIGN,MenuLayout.HOME_EXPEDITIONS,MenuLayout.MASTERY,MenuLayout.SETTINGS));}
+                case HOME -> {
+                    candidates.add(MenuLayout.CONTINUE);
+                    if (game.lab()) candidates.add(MenuLayout.FRONT_PICK);
+                    candidates.addAll(List.of(MenuLayout.HOME_CAMPAIGN,MenuLayout.HOME_EXPEDITIONS,MenuLayout.MASTERY,MenuLayout.SETTINGS));
+                }
                 case CAMPAIGN_HUB -> candidates.addAll(List.of(MenuLayout.LEVELS,MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.BACK));
                 case EXPEDITION_HUB -> candidates.addAll(List.of(MenuLayout.EVOLUTION,MenuLayout.ROUTE,MenuLayout.CHALLENGES,MenuLayout.BACK));
                 case PRACTICE -> {

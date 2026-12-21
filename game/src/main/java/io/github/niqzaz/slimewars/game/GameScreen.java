@@ -223,7 +223,7 @@ public final class GameScreen extends ScreenAdapter {
             default->null;
         });
         feedbackUntilTick=switch(action){
-            case UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL,GROUP_SENT,GROUP_SENT_BOOSTED->session.getTick()+45;
+            case BLOCKED,UPGRADE_STARTED,UPGRADE_IN_PROGRESS,UPGRADE_TOO_EXPENSIVE,MAX_LEVEL,GROUP_SENT,GROUP_SENT_BOOSTED->session.getTick()+45;
             default->0;
         };
         feedback = switch (action) {
@@ -236,6 +236,7 @@ public final class GameScreen extends ScreenAdapter {
             case UPGRADE_IN_PROGRESS -> "Already building";
             case UPGRADE_TOO_EXPENSIVE -> "Not enough slimes to upgrade";
             case MAX_LEVEL -> "Max level";
+            case BLOCKED -> "Wall blocks this order";
             case NO_UNITS -> "Wait for production.";
             case NOT_OWNED -> "Choose a mint base you own.";
             case NO_BASE, CANCELLED -> "Drag from a mint base to a target.";

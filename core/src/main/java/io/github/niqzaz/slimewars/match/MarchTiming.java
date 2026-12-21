@@ -18,13 +18,14 @@ public record MarchTiming(long units,long first,long last,long danger,long saved
         for (Base b : from) {
             int count = s.sendSizeFrom(b);
             if (b == to || count == 0) continue;
+            if (!w.canMarch(b,to)) return null;
             double distance = w.distance(b,to);
             double speed = w.getDispatchSpeed(Faction.PLAYER,b.getId(),to.getId(),SendArmyCommand.DEFAULT_ARMY_SPEED);
             long lead = tick(distance/speed);
             int waves = distance == 0 ? 1 : Army.waveCountFor(count);
             first = Math.min(first,lead);
             last = Math.max(last,tick(distance/speed+(waves-1)*Army.WAVE_INTERVAL_SECONDS));
-            gates |= w.route(b,to).legs()>1;
+            gates |= w.border().separates(b,to);
             double normal = SendArmyCommand.DEFAULT_ARMY_SPEED*w.evolution().speed(Faction.PLAYER)*w.biome().offTrailSpeed();
             saved = Math.max(0,tick(distance/normal)-lead);
             total += count;

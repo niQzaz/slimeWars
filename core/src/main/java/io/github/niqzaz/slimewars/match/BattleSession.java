@@ -19,7 +19,7 @@ import java.util.LinkedHashSet;
  */
 public final class BattleSession {
     public enum Action {
-        SELECTED, CANCELLED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
+        SELECTED, CANCELLED, BLOCKED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
     private final GameWorld world;
@@ -235,9 +235,20 @@ public final class BattleSession {
         if(state!=MatchState.RUNNING)return Action.MATCH_OVER;
         if(paused)return Action.PAUSED;
         if(world.getBase(targetId)==null){cancelSelection();return Action.NO_BASE;}
+        // Validate the entire group before spending any units. Sweeping a friendly post
+        // on the way to an illegal target must not accidentally fire from that post.
+        var sources=new LinkedHashSet<>(sourceIds);
+        Base target=world.getBase(targetId);
+        for (int id:sources) {
+            Base b=world.getBase(id);
+            if (b!=target && sendSizeFrom(b)>0 && !world.canMarch(b,target)) {
+                cancelSelection();
+                return Action.BLOCKED;
+            }
+        }
         int sent=0;
         boolean boosted=false;
-        for(int id:new LinkedHashSet<>(sourceIds)){
+        for(int id:sources){
             if(id==targetId)continue;
             Base source=world.getBase(id);
             if(source==null||source.getOwner()!=Faction.PLAYER||sendSizeFrom(source)==0)continue;
@@ -261,6 +272,10 @@ public final class BattleSession {
         if (source == null || target == null) return Action.NO_BASE;
         if (source.getOwner() != Faction.PLAYER) return Action.NOT_OWNED;
         if (sourceId == targetId) return Action.CANCELLED;
+        if (!world.canMarch(source,target)) {
+            cancelSelection();
+            return Action.BLOCKED;
+        }
         int units = sendSizeFrom(source);
         if (units == 0) {
             return Action.NO_UNITS;

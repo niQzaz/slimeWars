@@ -25,7 +25,7 @@ public final class FrontSmoke extends ApplicationAdapter {
         new Lwjgl3Application(new FrontSmoke(w,h,UiText.valueOf(args[2])),config);
     }
     @Override public void create() {
-        game=new SlimeWarsGame();
+        game=new SlimeWarsGame(true);
         game.create();
         game.changeSettings(new PresentationSettings(false,false,false,language,Difficulty.NORMAL));
     }
@@ -57,25 +57,41 @@ public final class FrontSmoke extends ApplicationAdapter {
         switch(step++) {
             case 0 -> {
                 frames(8);
-                tap(MenuLayout.HOME_CAMPAIGN);
-                frames(8);
-                tap(MenuLayout.SKIRMISH);
+                shot("home");
+                tap(MenuLayout.FRONT_PICK);
                 frames(8);
                 shot("practice");
-                tap(MenuLayout.front(3));
+                tap(MenuLayout.BACK);
+                frames(8);
+                tap(MenuLayout.CONTINUE);
             }
             case 1 -> {
                 checkBattle();
                 shot("gates");
-                input().touchDown(x(145),y(345),0,0);
-                input().touchDragged(x(330),y(505),0);
-                input().touchDragged(x(770),y(505),0);
+                input().touchDown(x(215),y(483),0,0);
+                input().touchDragged(x(885),y(483),0);
                 DispatchGesture gesture=((BattleInputController)input()).getGesture();
-                if(gesture==null||gesture.hover()==null||gesture.sendingCount()!=2)
-                    throw new AssertionError("Expected grouped aim");
-                shot("aim");
-                input().touchUp(x(770),y(505),0,0);
+                if(gesture==null || !gesture.blocked()) throw new AssertionError("Ungated crossing allowed");
+                shot("blocked");
+                input().touchUp(x(885),y(483),0,0);
+                frames(3);shot("rejected");
+                input().touchDown(x(156),y(225),0,0);
+                input().touchDragged(x(215),y(483),0);
+                input().touchDragged(x(405),y(350),0);
+                gesture=((BattleInputController)input()).getGesture();
+                if(gesture==null || gesture.blocked() || gesture.hover()==null || gesture.sendingCount()!=2)
+                    throw new AssertionError("Expected grouped supply");
+                shot("supply");
+                input().touchUp(x(405),y(350),0,0);
                 frames(76);
+                input().touchDown(x(405),y(350),0,0);
+                input().touchDragged(x(695),y(350),0);
+                gesture=((BattleInputController)input()).getGesture();
+                if(gesture==null || gesture.blocked() || gesture.hover()==null || gesture.sendingCount()!=1)
+                    throw new AssertionError("Expected straight assault");
+                shot("aim");
+                input().touchUp(x(695),y(350),0,0);
+                frames(29);
                 shot("march");
                 input().keyDown(Input.Keys.BACK);
                 frames(8);
@@ -87,9 +103,9 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 2 -> {frames(8);tap(MenuLayout.front(2));}
             case 3 -> {
                 checkBattle();shot("wings");
-                input().touchDown(x(150),y(460),0,0);
-                input().touchDragged(x(410),y(490),0);
-                input().touchUp(x(410),y(490),0,0);
+                input().touchDown(x(145),y(470),0,0);
+                input().touchDragged(x(408),y(472),0);
+                input().touchUp(x(408),y(472),0,0);
                 frames(100);shot("trail");
                 game.openPracticeMenu();
             }
@@ -100,7 +116,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                 input().touchDown(x(245),y(215),0,0);
                 input().touchDragged(x(450),y(260),0);
                 input().touchUp(x(450),y(260),0,0);
-                frames(98);
+                frames(98);shot("threat");
                 input().touchDown(x(245),y(215),0,0);
                 input().touchDragged(x(450),y(260),0);
                 shot("help");

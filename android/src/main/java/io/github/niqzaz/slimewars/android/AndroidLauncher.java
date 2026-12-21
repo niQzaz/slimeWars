@@ -15,6 +15,6 @@ public final class AndroidLauncher extends AndroidApplication {
         configuration.disableAudio = false;
         configuration.maxSimultaneousSounds = 12;
         configuration.numSamples = 0;
-        initialize(new SlimeWarsGame(), configuration);
+        initialize(new SlimeWarsGame(getPackageName().endsWith(".lab")), configuration);
     }
 }

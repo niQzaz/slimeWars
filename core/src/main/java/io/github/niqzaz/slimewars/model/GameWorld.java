@@ -19,25 +19,25 @@ public final class GameWorld {
     private long nextArmyId = 1;
     private long tick;
     private ApexColony apex;
-    private final List<MarchRoute.Ridge> ridges;
+    private final Border border;
     private final java.util.Map<Long, MarchRoute> routes = new java.util.HashMap<>();
 
-    public List<MarchRoute.Ridge> ridges() { return ridges; }
-
-    public MarchRoute route(Base from, Base to) {
-        long key = ((long)from.getId()<<32) | (to.getId() & 0xffffffffL);
-        MarchRoute route = routes.get(key);
-        if (route == null) {
-            if (getBase(from.getId()) != from || getBase(to.getId()) != to)
-                throw new IllegalArgumentException("Unknown route endpoint");
-            route = new MarchRoute(from.getPosition(), to.getPosition(), ridges);
-            routes.put(key, route);
-        }
-        return route;
+    public Border border() { return border; }
+    public boolean canMarch(Base from,Base to) {
+        return border.allows(from,to) && getBase(from.getId())==from && getBase(to.getId())==to;
     }
-
+    public MarchRoute route(Base from, Base to) {
+        if (!canMarch(from,to)) throw new IllegalArgumentException("No direct connection");
+        long key=routeKey(from.getId(),to.getId());
+        MarchRoute path=routes.get(key);
+        if (path==null) {
+            path=new MarchRoute(from.getPosition(),to.getPosition());
+            routes.put(key,path);
+        }
+        return path;
+    }
     public double distance(Base from, Base to) {
-        return ridges.isEmpty() ? from.getPosition().distanceTo(to.getPosition()) : route(from, to).length();
+        return border.allows(from,to) ? from.getPosition().distanceTo(to.getPosition()) : Double.POSITIVE_INFINITY;
     }
 
     public GameWorld() { this(true); }
@@ -50,14 +50,10 @@ public final class GameWorld {
         this(livingTrailsEnabled,evolution,BiomeRule.NONE);
     }
     public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome){
-        this(livingTrailsEnabled, evolution, biome, List.of());
+        this(livingTrailsEnabled, evolution, biome, Border.OPEN);
     }
-    public GameWorld(boolean livingTrailsEnabled, EvolutionRules evolution, BiomeRule biome,
-                     List<MarchRoute.Ridge> ridges) {
-        this.ridges = List.copyOf(ridges);
-        for (int i = 1; i < ridges.size(); i++)
-            if (ridges.get(i).x()-ridges.get(i-1).x() <= 2*MarchRoute.Ridge.APPROACH)
-                throw new IllegalArgumentException("Overlapping or unordered ridges");
+    public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome,Border border) {
+        this.border = Objects.requireNonNull(border);
         this.livingTrailsEnabled=livingTrailsEnabled;
         this.evolution=livingTrailsEnabled?Objects.requireNonNull(evolution):EvolutionRules.NONE;
         this.biome=livingTrailsEnabled?Objects.requireNonNull(biome):BiomeRule.NONE;
@@ -81,9 +77,7 @@ public final class GameWorld {
 
     public void addBase(Base base) {
         Objects.requireNonNull(base, "base");
-        for (MarchRoute.Ridge r : ridges)
-            if (Math.abs(base.getPosition().x() - r.x()) <= MarchRoute.Ridge.APPROACH)
-                throw new IllegalArgumentException("Base intersects ridge");
+        border.validate(base);
         if (bases.putIfAbsent(base.getId(), base) != null) {
             throw new IllegalArgumentException("Duplicate base ID: " + base.getId());
         }
@@ -171,7 +165,7 @@ public final class GameWorld {
         if (source == null || source.getOwner() != issuer) {
             throw new IllegalArgumentException("Issuer must own the source base");
         }
-        if (target == null || sourceId == targetId) {
+        if (!canMarch(source,target)) {
             throw new IllegalArgumentException("Invalid target base");
         }
         if (size <= 0 || size > source.getGarrison()) {

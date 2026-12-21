@@ -51,7 +51,7 @@ final class StrategicAi {
             Base from=source.board().base();
             for(Board board:boards){
                 Base to=board.base();
-                if(from==to||!board.baseline().complete())continue;
+                if(!world.canMarch(from,to)||!board.baseline().complete())continue;
                 double eta=travelTime(world,from,to);
                 if(to.getOwner()==Faction.ENEMY){
                     if(!board.baseline().holds(Faction.ENEMY)){
@@ -64,6 +64,9 @@ final class StrategicAi {
                             defense=better(defense,new EnemyAi.Order(from.getId(),to.getId(),units,score));
                             break;
                         }
+                    } else if (!world.border().gates().isEmpty()) {
+                        EnemyAi.Order staged=stageAtGate(world,source,board,eta,priorityTargets);
+                        if(staged!=null)logistics=better(logistics,staged);
                     }else if(!board.forecast().hasArrivals()&&source.board().front()-board.front()>=100){
                         int units=source.shares().get(source.shares().size()-1);
                         // Reserve half the colony for future decisions; six units are needed to upgrade.
@@ -108,6 +111,30 @@ final class StrategicAi {
         return attack != null ? attack : logistics;
     }
 
+    /** Supply an outward-facing post, or move reserves to an already captured bridgehead.
+     * Each transfer is a real order. The garrison must arrive before it can be used again. */
+    private static EnemyAi.Order stageAtGate(GameWorld w,Source source,Board board,double eta,Set<Integer> goals) {
+        Base from=source.board.base(), to=board.base();
+        int peer=w.border().opposite(to.getId());
+        if (peer==0 || board.forecast.hasArrivals()) return null;
+        Base opposite=w.getBase(peer);
+        boolean across=from==opposite;
+        if (across) {
+            // After a breach, only send towards a sector with remaining hostile bases.
+            if (!Double.isFinite(board.front) || board.front>=source.board.front) return null;
+        } else if (w.border().opposite(from.getId())!=0) {
+            return null; // never empty one lane to feed another
+        } else if (opposite.getOwner()==Faction.ENEMY && !Double.isFinite(board.front)
+                   && !Double.isFinite(nearestPlayer(w,opposite))) return null;
+
+        int units=source.shares.get(source.shares.size()-1);
+        if(units<LivingTrail.MIN_PROGRESS_UNITS)return null;
+        double score=(across?55:30) + (goals.contains(peer)?13:0)
+            + Math.min(20,units)*.65 - eta*4 - to.getGarrison()*.42;
+        if(w.hasTrail(Faction.ENEMY,from.getId(),to.getId()))score+=3;
+        return new EnemyAi.Order(from.getId(),to.getId(),units,score);
+    }
+
     private record Plan(EnemyAi.Order first, int recapture, int cost) {
         boolean improves(Plan best) {
             return best == null || recapture < best.recapture ||
@@ -123,6 +150,7 @@ final class StrategicAi {
             (target.getOwner() != Faction.PLAYER && board.baseline().owner() != Faction.PLAYER) ||
             board.forecast().captureTick(0,0,0,0,deadline) > 0) return null;
         List<Source> near = new ArrayList<>(sources);
+        near.removeIf(s -> !w.canMarch(s.board.base,target));
         near.sort(java.util.Comparator.comparingDouble((Source s) -> travelTime(w,s.board.base,target))
             .thenComparingInt(s -> s.board.base.getId()));
         Plan best = null;

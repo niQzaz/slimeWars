@@ -307,3 +307,7 @@ Four approved SVG levels, recolored enemy and neutral variants, and the existing
 ### 0.22.0-dev — Living Front (practice experiment)
 
 Four opt-in battles under Campaign → Practice. Compare timed relay responses, reinforcement estimates and two maps with mandatory gate crossings. The separate SlimeWars Lab Android target can coexist with the primary game. See [playtest notes, controls and limits](docs/living-front.md).
+
+### 0.22.1-dev — Gate towers
+
+Open **Storm the gate** from the Lab home screen. Supply the near tower, then issue a separate straight assault through the gate. Only paired towers can cross, even after capture. **All 4 front maps** opens practice. Campaign rules and saves are unchanged. See [field guide](docs/living-front.md).

@@ -43,12 +43,12 @@ public enum FrontMap {
             center.getBase(3).removeUnits(4);
             return center;
         }
-        List<MarchRoute.Ridge> ridges = switch (this) {
-            case WINGS -> List.of(new MarchRoute.Ridge(328, 416), new MarchRoute.Ridge(772, 284));
-            case NURSERY_PASS -> List.of(new MarchRoute.Ridge(443, 281), new MarchRoute.Ridge(657, 281));
-            default -> List.of();
+        Border border = switch (this) {
+            case WINGS -> new Border(550,List.of(new Border.Gate(5,8,232),new Border.Gate(7,6,472)));
+            case NURSERY_PASS -> new Border(550,List.of(new Border.Gate(5,6,350)));
+            default -> Border.OPEN;
         };
-        GameWorld w = new GameWorld(trails, EvolutionRules.NONE, BiomeRule.NONE, ridges);
+        GameWorld w = new GameWorld(trails, EvolutionRules.NONE, BiomeRule.NONE, border);
         switch (this) {
             case LAST_WAVE -> {
                 add(w,1,155,450,PLAYER,34,STANDARD);
@@ -59,19 +59,17 @@ public enum FrontMap {
                 add(w,8,450,260,PLAYER,8,RELAY);
             }
             case WINGS -> {
-                pair(w,1,150,460,42,STANDARD);
-                pair(w,3,245,210,27,NURSERY);
-                add(w,5,550,345,NEUTRAL,13,FORTRESS);
-                add(w,7,410,490,NEUTRAL,10,RELAY);
-                add(w,8,690,210,NEUTRAL,10,RELAY);
+                pair(w,1,145,470,40,STANDARD);
+                pair(w,3,200,215,32,NURSERY);
+                add(w,5,408,232,PLAYER,23,STANDARD);
+                add(w,8,692,232,ENEMY,18,RELAY);
+                add(w,7,408,472,PLAYER,18,RELAY);
+                add(w,6,692,472,ENEMY,23,STANDARD);
             }
             case NURSERY_PASS -> {
-                pair(w,1,145,345,52,STANDARD);
-                pair(w,3,330,505,26,NURSERY);
-                add(w,5,550,395,NEUTRAL,18,FORTRESS);
-                add(w,6,550,190,NEUTRAL,9,RELAY);
-                add(w,7,345,230,NEUTRAL,10,NURSERY);
-                add(w,8,755,230,NEUTRAL,10,NURSERY);
+                pair(w,1,156,225,38,STANDARD);
+                pair(w,3,215,483,29,NURSERY);
+                pair(w,5,405,350,18,RELAY);
             }
             default -> throw new IllegalStateException();
         }

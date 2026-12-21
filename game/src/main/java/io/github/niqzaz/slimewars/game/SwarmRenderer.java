@@ -47,13 +47,9 @@ final class SwarmRenderer {
                     float variation=.88f+((army.getId()+slot*7+wave*3)%9)*.026f;
                     TextureRegion region=art.slime(army.getOwner(),(int)(army.getId()+wave*3+slot));
                     float side = SwarmLayout.lateral(slot, count) + (reducedMotion?0:(float)Math.sin(phase*.55)*1.7f);
-                    int leg = path.legAt(localTravel);
-                    Position a = path.point(leg), b = path.point(leg+1);
-                    double span = path.offset(leg+1)-path.offset(leg);
-                    float ux = (float)((b.x()-a.x())/span), uy = (float)((b.y()-a.y())/span);
-                    float along = (float)(localTravel-path.offset(leg));
-                    // Tuck the formation in at bends, avoiding a sideways jump at the gate.
-                    if (path.legs() > 1) side *= Math.min(1, Math.min(along,span-along)/45);
+                    Position a=path.start(), b=path.end();
+                    float ux=(float)((b.x()-a.x())/length), uy=(float)((b.y()-a.y())/length);
+                    float along=(float)localTravel;
                     float x = (float)a.x() + ux*along - uy*side;
                     float y = (float)a.y() + uy*along + ux*side + bob*(army.isTrailBoosted()?5.3f:3.8f);
                     float fade=reducedMotion?1:VisualMotion.clamp((float)Math.min((localTravel-39)/18,(length-37-localTravel)/24));
