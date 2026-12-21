@@ -19,6 +19,26 @@ public final class GameWorld {
     private long nextArmyId = 1;
     private long tick;
     private ApexColony apex;
+    private final List<MarchRoute.Ridge> ridges;
+    private final java.util.Map<Long, MarchRoute> routes = new java.util.HashMap<>();
+
+    public List<MarchRoute.Ridge> ridges() { return ridges; }
+
+    public MarchRoute route(Base from, Base to) {
+        long key = ((long)from.getId()<<32) | (to.getId() & 0xffffffffL);
+        MarchRoute route = routes.get(key);
+        if (route == null) {
+            if (getBase(from.getId()) != from || getBase(to.getId()) != to)
+                throw new IllegalArgumentException("Unknown route endpoint");
+            route = new MarchRoute(from.getPosition(), to.getPosition(), ridges);
+            routes.put(key, route);
+        }
+        return route;
+    }
+
+    public double distance(Base from, Base to) {
+        return ridges.isEmpty() ? from.getPosition().distanceTo(to.getPosition()) : route(from, to).length();
+    }
 
     public GameWorld() { this(true); }
 
@@ -30,6 +50,14 @@ public final class GameWorld {
         this(livingTrailsEnabled,evolution,BiomeRule.NONE);
     }
     public GameWorld(boolean livingTrailsEnabled,EvolutionRules evolution,BiomeRule biome){
+        this(livingTrailsEnabled, evolution, biome, List.of());
+    }
+    public GameWorld(boolean livingTrailsEnabled, EvolutionRules evolution, BiomeRule biome,
+                     List<MarchRoute.Ridge> ridges) {
+        this.ridges = List.copyOf(ridges);
+        for (int i = 1; i < ridges.size(); i++)
+            if (ridges.get(i).x()-ridges.get(i-1).x() <= 2*MarchRoute.Ridge.APPROACH)
+                throw new IllegalArgumentException("Overlapping or unordered ridges");
         this.livingTrailsEnabled=livingTrailsEnabled;
         this.evolution=livingTrailsEnabled?Objects.requireNonNull(evolution):EvolutionRules.NONE;
         this.biome=livingTrailsEnabled?Objects.requireNonNull(biome):BiomeRule.NONE;
@@ -53,6 +81,9 @@ public final class GameWorld {
 
     public void addBase(Base base) {
         Objects.requireNonNull(base, "base");
+        for (MarchRoute.Ridge r : ridges)
+            if (Math.abs(base.getPosition().x() - r.x()) <= MarchRoute.Ridge.APPROACH)
+                throw new IllegalArgumentException("Base intersects ridge");
         if (bases.putIfAbsent(base.getId(), base) != null) {
             throw new IllegalArgumentException("Duplicate base ID: " + base.getId());
         }
@@ -153,7 +184,7 @@ public final class GameWorld {
         long id = nextArmyId;
         long followingId = Math.incrementExact(id);
         Army army = new Army(id, issuer, size, sourceId, source.getOwnershipRevision(),
-            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, dispatchTrail);
+            source.getPosition(), targetId, target.getPosition(), effectiveSpeed, dispatchTrail, route(source, target));
         source.removeUnits(size);
         armies.put(id, army);
         nextArmyId = followingId;

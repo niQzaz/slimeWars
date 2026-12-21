@@ -49,28 +49,42 @@ final class TrailRenderer {
         for (LivingTrail trail : world.getTrails()) {
             if (trail.owner() == Faction.PLAYER) playerTrail = true;
             Base from = world.getBase(trail.sourceBaseId()), to = world.getBase(trail.targetBaseId());
-            TrailLayout.Segment segment = TrailLayout.segment(from.getPosition(), to.getPosition());
-            if (segment == null) continue;
-            boolean highlight = selected != null && selected.getId() == from.getId()
-                && (target == null || target.getId() == to.getId());
-            TrailLayout.Point label = null;
-            // Put labels beside the path, not over base garrisons. In crowded routes
-            // the directional strand remains visible even when the label must be omitted.
-            outer: for (float fraction : LABEL_FRACTIONS) {
-                for (float normal : LABEL_SIDES) {
-                    TrailLayout.Point p = segment.at(fraction, normal);
-                    if (TrailLayout.labelClear(p, world.getBases(), labels)) {
-                        label = p;
-                        labels.add(p);
-                        break outer;
+            var route = world.route(from,to);
+            boolean placed = false;
+            for (int leg = 0; leg < route.legs(); leg++) {
+                TrailLayout.Segment segment = route.legs() == 1
+                    ? TrailLayout.segment(from.getPosition(),to.getPosition())
+                    : TrailLayout.segment(route.point(leg), route.point(leg+1),
+                        leg == 0 ? Math.min(48, (float)(route.offset(leg+1)-route.offset(leg))*.65f) : 0,
+                        leg+1 == route.legs() ? Math.min(48, (float)(route.offset(leg+1)-route.offset(leg))*.65f) : 0, 0);
+                if (segment == null) continue;
+                boolean highlight = selected != null && selected.getId() == from.getId()
+                    && (target == null || target.getId() == to.getId());
+                TrailLayout.Point label = null;
+                // Put labels beside the path, not over base garrisons. In crowded routes
+                // the directional strand remains visible even when the label must be omitted.
+                outer: for (float fraction : LABEL_FRACTIONS) {
+                    if (placed || segment.length() < 58) break;
+                    for (float normal : LABEL_SIDES) {
+                        TrailLayout.Point p = segment.at(fraction, normal);
+                        if (TrailLayout.labelClear(p, world.getBases(), labels) && clearOfRidges(p,world)) {
+                            placed = true;
+                            label = p;
+                            labels.add(p);
+                            break outer;
+                        }
                     }
                 }
+                long ticks = trail.remainingTicks(world.getTick());
+                int secondsLeft = (int)Math.ceil(ticks * GameSimulation.FIXED_STEP_SECONDS);
+                float strength = (float)ticks / trail.lifetimeTicks();
+                visuals.add(new Visual(trail,segment,label,secondsLeft,strength,highlight));
             }
-            long ticks = trail.remainingTicks(world.getTick());
-            int secondsLeft = (int)Math.ceil(ticks * GameSimulation.FIXED_STEP_SECONDS);
-            float strength = (float)ticks / trail.lifetimeTicks();
-            visuals.add(new Visual(trail,segment,label,secondsLeft,strength,highlight));
         }
+    }
+    private boolean clearOfRidges(TrailLayout.Point p, GameWorld world) {
+        for (var ridge : world.ridges()) if (Math.abs(ridge.x()-p.x()) < 70) return false;
+        return true;
     }
 
     List<Visual> visuals() { return visuals; }

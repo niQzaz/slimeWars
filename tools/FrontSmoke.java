@@ -1,0 +1,114 @@
+package io.github.niqzaz.slimewars.game;
+
+import com.badlogic.gdx.*;
+import com.badlogic.gdx.backends.lwjgl3.*;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.utils.ScreenUtils;
+import io.github.niqzaz.slimewars.ai.Difficulty;
+import java.nio.file.Files;
+
+/** Render real application screens and drive the input processor in an isolated desktop profile. */
+public final class FrontSmoke extends ApplicationAdapter {
+    private SlimeWarsGame game;
+    private int step;
+    private final int width, height;
+    private final UiText language;
+    private FrontSmoke(int w,int h,UiText language) { width=w; height=h; this.language=language; }
+    public static void main(String[] args) throws Exception {
+        System.setProperty("user.home",Files.createTempDirectory("front-smoke-").toString());
+        int w=Integer.parseInt(args[0]), h=Integer.parseInt(args[1]);
+        var config=new Lwjgl3ApplicationConfiguration();
+        config.setWindowedMode(w,h);
+        config.disableAudio(true);
+        config.useVsync(false);
+        new Lwjgl3Application(new FrontSmoke(w,h,UiText.valueOf(args[2])),config);
+    }
+    @Override public void create() {
+        game=new SlimeWarsGame();
+        game.create();
+        game.changeSettings(new PresentationSettings(false,false,false,language,Difficulty.NORMAL));
+    }
+    @Override public void resize(int w,int h) { game.resize(w,h); }
+    private int x(double x) {return (int)Math.round(width/2.0+(x-550)*height/700.0);}
+    private int y(double y) {return (int)Math.round((700-y)*height/700.0);}
+    private InputProcessor input(){return Gdx.input.getInputProcessor();}
+    private void tap(HudLayout.Area a) {
+        input().touchDown(x(a.centerX()),y(a.centerY()),0,0);
+        input().touchUp(x(a.centerX()),y(a.centerY()),0,0);
+    }
+    private void frames(int count) {
+        for(int i=0;i<count;i++) game.getScreen().render(.05f);
+    }
+    private void shot(String label) {
+        game.getScreen().render(0);
+        byte[] data=ScreenUtils.getFrameBufferPixels(0,0,width,height,true);
+        for(int i=3;i<data.length;i+=4) data[i]=(byte)255;
+        Pixmap p=new Pixmap(width,height,Pixmap.Format.RGBA8888);
+        p.getPixels().put(data).flip();
+        PixmapIO.writePNG(Gdx.files.local("visual-evidence/"+width+"-"+language+"-"+label+".png"),p);
+        p.dispose();
+    }
+    private void checkBattle() {
+        if (!(game.getScreen() instanceof GameScreen)) throw new AssertionError("Practice card did not launch");
+        frames(5);
+    }
+    @Override public void render() {
+        switch(step++) {
+            case 0 -> {
+                frames(8);
+                tap(MenuLayout.HOME_CAMPAIGN);
+                frames(8);
+                tap(MenuLayout.SKIRMISH);
+                frames(8);
+                shot("practice");
+                tap(MenuLayout.front(3));
+            }
+            case 1 -> {
+                checkBattle();
+                shot("gates");
+                input().touchDown(x(145),y(345),0,0);
+                input().touchDragged(x(330),y(505),0);
+                input().touchDragged(x(770),y(505),0);
+                DispatchGesture gesture=((BattleInputController)input()).getGesture();
+                if(gesture==null||gesture.hover()==null||gesture.sendingCount()!=2)
+                    throw new AssertionError("Expected grouped aim");
+                shot("aim");
+                input().touchUp(x(770),y(505),0,0);
+                frames(76);
+                shot("march");
+                input().keyDown(Input.Keys.BACK);
+                frames(8);
+                shot("pause");
+                game.openPracticeMenu();
+            }
+            case 2 -> {frames(8);tap(MenuLayout.front(2));}
+            case 3 -> {
+                checkBattle();shot("wings");
+                input().touchDown(x(150),y(460),0,0);
+                input().touchDragged(x(410),y(490),0);
+                input().touchUp(x(410),y(490),0,0);
+                frames(100);shot("trail");
+                game.openPracticeMenu();
+            }
+            case 4 -> {frames(8);tap(MenuLayout.front(0));}
+            case 5 -> {
+                checkBattle();
+                frames(15);
+                input().touchDown(x(245),y(215),0,0);
+                input().touchDragged(x(450),y(260),0);
+                input().touchUp(x(450),y(260),0,0);
+                frames(98);
+                input().touchDown(x(245),y(215),0,0);
+                input().touchDragged(x(450),y(260),0);
+                shot("help");
+                input().touchUp(x(450),y(260),0,0);
+                frames(320);shot("result");
+                game.openPracticeMenu();
+            }
+            case 6 -> {frames(8);tap(MenuLayout.front(1));}
+            case 7 -> {checkBattle();shot("center");Gdx.app.exit();}
+        }
+    }
+    @Override public void dispose(){game.dispose();}
+}

@@ -31,6 +31,7 @@ public final class GameScreen extends ScreenAdapter {
     private final CampaignLevel level; // null = specialized skirmish
     private boolean livingTrails = true;
     private BattleSession session;
+    private final io.github.niqzaz.slimewars.match.FrontMap front;
     private TutorialGuide tutorial;
     private boolean tutorialVisible=true;
     private final BattleInputController input;
@@ -55,6 +56,12 @@ public final class GameScreen extends ScreenAdapter {
         this(game,campaign,level,expedition,evolution,challenge,true);
     }
     GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,Expedition expedition,RunBattle evolution,ChallengeSpec challenge,boolean livingTrails) {
+        this(game,campaign,level,expedition,evolution,challenge,livingTrails,null);
+    }
+    GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level,
+               Expedition expedition, RunBattle evolution, ChallengeSpec challenge, boolean livingTrails,
+               io.github.niqzaz.slimewars.match.FrontMap front) {
+        this.front=front;
         this.game=game;
         this.livingTrails=livingTrails;
         this.challenge=challenge;
@@ -180,6 +187,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
+        if(front!=null)return front.start(difficulty,livingTrails);
         if(evolution!=null)return evolution.newSession();
         if(expedition!=null)return expedition.newSession(difficulty);
         return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)

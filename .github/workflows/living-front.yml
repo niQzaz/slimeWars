@@ -1,0 +1,67 @@
+name: SlimeWars Living Front validation
+on:
+  push:
+    branches: [feature/living-front]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Java tests and desktop build
+        run: |
+          chmod +x gradlew
+          bash tools/gradle_ci_retry.sh -Pandroid=false :core:test :game:test :lwjgl3:installDist
+      - name: Exercise real menus, gestures, gates and routed waves
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          mkdir -p /tmp/front
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontSmoke.java
+          for size in '1100 700 RU' '660 420 RU' '1480 700 EN'; do
+            xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size
+          done
+          test "$(find visual-evidence -name '*.png' | wc -l)" = 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SlimeWars-0.22.0-dev-QA
+          path: |
+            visual-evidence/
+            core/build/test-results/test/*.xml
+            game/build/test-results/test/*.xml
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Android debug build
+        run: |
+          chmod +x gradlew
+          bash tools/gradle_ci_retry.sh -Pandroid=true :android:assembleDebug
+          apk=android/build/outputs/apk/debug/android-debug.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee android-verify.txt
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          grep "^package:" badging.txt
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SlimeWars-0.22.0-dev-android-ci
+          path: |
+            android/build/outputs/apk/debug/android-debug.apk
+            android-verify.txt
+            badging.txt

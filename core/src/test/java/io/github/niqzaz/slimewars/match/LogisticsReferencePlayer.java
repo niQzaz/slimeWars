@@ -14,7 +14,7 @@ public final class LogisticsReferencePlayer {
         Order best=null;
         for(Base from:world.getBases())if(from.getOwner()==Faction.PLAYER&&from.getGarrison()>1)
             for(Base to:world.getBases())if(to!=from){
-                double eta=from.getPosition().distanceTo(to.getPosition())/world.getDispatchSpeed(Faction.PLAYER,from.getId(),to.getId(),100);
+                double eta=world.distance(from,to)/world.getDispatchSpeed(Faction.PLAYER,from.getId(),to.getId(),100);
                 long hostile=units(world,from,Faction.ENEMY),friendly=units(world,from,Faction.PLAYER);
                 long incoming=units(world,to,Faction.ENEMY),sent=units(world,to,Faction.PLAYER);
                 boolean defend=to.getOwner()==Faction.PLAYER;

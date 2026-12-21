@@ -23,7 +23,7 @@ final class DefenseForecast {
 
     static long arrivalTick(double seconds) {
         // New and existing arrivals cannot resolve until the next simulation tick.
-        return Math.max(1, (long) Math.ceil(seconds / GameSimulation.FIXED_STEP_SECONDS - 1e-9));
+        return io.github.niqzaz.slimewars.match.MarchTiming.tick(seconds);
     }
 
     static Pressure evaluate(GameWorld world, Base target, int margin) {

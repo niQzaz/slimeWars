@@ -26,8 +26,11 @@ public record Expedition(int number) {
         return newWorld(rules,BiomeRule.NONE);
     }
     public GameWorld newWorld(EvolutionRules rules,BiomeRule biome){
+        return createField(true, rules, biome);
+    }
+    GameWorld createField(boolean trails, EvolutionRules rules, BiomeRule biome) {
         Random rng=new Random(0x534C494D45L+number*1009L);
-        GameWorld world=new GameWorld(true,rules,biome);
+        GameWorld world=new GameWorld(trails,rules,biome);
         // Paired positions, roles, production and garrisons are exactly mirrored.
         pair(world,1,145+rng.nextInt(26),355+rng.nextInt(31),Faction.PLAYER,58+rng.nextInt(7),BaseRole.STANDARD);
         pair(world,3,240+rng.nextInt(26),layout()==Layout.SIEGE?495:215,Faction.PLAYER,36+rng.nextInt(5),BaseRole.NURSERY);

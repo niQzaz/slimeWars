@@ -15,13 +15,18 @@ final class ExpeditionGoal {
     ExpeditionGoal(Expedition expedition,ExpeditionObjective objective){
         this.expedition=expedition;this.objective=objective;targets=objective.targets(expedition);
     }
+    ExpeditionGoal(ExpeditionObjective objective, List<Integer> targets) {
+        this.expedition = null; // Practice objectives have no sector identity or records.
+        this.objective = objective;
+        this.targets = List.copyOf(targets);
+    }
     int owned(GameWorld world,Faction faction){
         int count=0;for(int id:targets)if(world.getBase(id).getOwner()==faction)count++;return count;
     }
     void tick(GameWorld world){
         if(!mastered)mastered=world.hasTrailAtLevel(Faction.PLAYER,2);
         if(objective!=ExpeditionObjective.RELAY_HOLD)return;
-        Base target=world.getBase(expedition.targetId());
+        Base target=world.getBase(targets.get(0));
         Faction next=target.getOwner();
         if(next!=holder||revision!=target.getOwnershipRevision()){holder=next;revision=target.getOwnershipRevision();held=0;return;}
         if(holder!=Faction.NEUTRAL&&held<Expedition.HOLD_TICKS)held++;

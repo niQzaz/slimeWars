@@ -26,6 +26,7 @@ public final class BattleSession {
     private final GameSimulation simulation;
     private final EnemyAi opponent;
     private final ExpeditionGoal goal;
+    private final FrontMap front;
     private final int evolutionStage, evolutionStages;
     private MatchState state;
     private boolean paused;
@@ -53,10 +54,15 @@ public final class BattleSession {
         this(world,opponent,expedition,evolutionStage,evolutionStages,expedition==null?ExpeditionObjective.CONQUEST:ExpeditionObjective.legacy(expedition));
     }
     public BattleSession(GameWorld world,EnemyAi opponent,Expedition expedition,int evolutionStage,int evolutionStages,ExpeditionObjective objective){
+        this(world, opponent, expedition, evolutionStage, evolutionStages, objective, null);
+    }
+    BattleSession(GameWorld world, EnemyAi opponent, Expedition expedition, int evolutionStage,
+                  int evolutionStages, ExpeditionObjective objective, FrontMap front) {
+        this.front = front;
         if(evolutionStage<0||evolutionStage>evolutionStages)throw new IllegalArgumentException("Invalid run stage");
         this.evolutionStage=evolutionStage;this.evolutionStages=evolutionStages;
         this.opponent = opponent;
-        this.goal=expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
+        this.goal=front!=null ? new ExpeditionGoal(objective,front.targets()) : expedition==null?null:new ExpeditionGoal(expedition,Objects.requireNonNull(objective));
         this.world = Objects.requireNonNull(world, "world");
         if(objective.apex()!=(world.apex()!=null)||(objective.apex()&&world.apex().kind()!=objective.apexKind()))
             throw new IllegalArgumentException("Apex objective and world must agree");
@@ -64,6 +70,7 @@ public final class BattleSession {
         this.state = MatchState.evaluate(world);
     }
 
+    public FrontMap front() { return front; }
     public int evolutionStage(){return evolutionStage;}
     public int evolutionStages(){return evolutionStages;}
     public Expedition expedition(){return goal==null?null:goal.expedition;}
@@ -126,7 +133,10 @@ public final class BattleSession {
         }
         simulation.updateWhile(seconds, () -> evaluate() == MatchState.RUNNING, () -> {
             if (opponent != null) {
-                opponent.update(world, simulation.getTick());
+                if (front != null && objective() == ExpeditionObjective.RELAY_HOLD) {
+                    opponent.updateHold(world, simulation.getTick(), goal.targets.get(0),
+                        Expedition.HOLD_TICKS - (goal.holder()==Faction.PLAYER ? goal.held() : 0));
+                } else opponent.update(world, simulation.getTick());
             }
         }, () -> {if(goal!=null)goal.tick(world);});
         state = evaluate();

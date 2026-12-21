@@ -176,6 +176,9 @@ public final class SlimeWarsGame extends Game {
     String runWarning(RunBattle battle){
         return battle instanceof RouteRun?route.warning():evolution.warning();
     }
+    void openFront(io.github.niqzaz.slimewars.match.FrontMap map) {
+        navigate(()->new GameScreen(this,campaign,null,null,null,null,true,map));
+    }
     void openPractice(boolean trails){
         navigate(()->new GameScreen(this,campaign,null,null,null,null,trails));
     }
