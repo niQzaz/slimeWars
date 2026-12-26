@@ -93,6 +93,13 @@ final class BattleInputController extends InputAdapter {
         else if(!session.isPaused()) shareMenu.update(delta);
     }
 
+    /** A destructive confirmation must be requested again after losing the app. */
+    void onBackground() {
+        pending = Pending.NONE;
+        shareMenu.reset();
+        resetGesture();
+    }
+
     void resetGesture() {
         pointers.clear();
         focus=null;hoverValid=false;
@@ -265,7 +272,7 @@ final class BattleInputController extends InputAdapter {
             return true;
         }
         if((keycode==Input.Keys.ENTER||keycode==Input.Keys.SPACE)&&focus!=null&&currentFocusArea(focus)){
-            HudLayout.Area chosen=focus;focus=null;handleTap(chosen.centerX(),chosen.centerY());return true;
+            HudLayout.Area chosen=focus;resetGesture();handleTap(chosen.centerX(),chosen.centerY());return true;
         }
         if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
             boolean menuWasOpen = playing() && shareMenu.isOpen();
@@ -279,6 +286,7 @@ final class BattleInputController extends InputAdapter {
             return true;
         }
         if (keycode == Input.Keys.R && (session.isPaused() || session.getState() != MatchState.RUNNING)) {
+            resetGesture();
             if(session.getState()==MatchState.RUNNING){if(pending==Pending.NONE)pending=Pending.RESTART;}else restart.run();
             return true;
         }

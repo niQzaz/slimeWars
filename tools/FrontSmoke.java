@@ -53,6 +53,32 @@ public final class FrontSmoke extends ApplicationAdapter {
         if (!(game.getScreen() instanceof GameScreen)) throw new AssertionError("Practice card did not launch");
         frames(5);
     }
+    private void checkInterruptions() {
+        BattleInputController controller = (BattleInputController)input();
+        input().touchDown(x(156),y(225),0,0);
+        input().touchDragged(x(215),y(483),0);
+        input().touchDragged(x(405),y(350),0);
+        if (controller.getGesture()==null || controller.getGesture().sendingCount()!=2)
+            throw new AssertionError("Expected live group before pause");
+        game.pause();
+        game.resume();
+        if (controller.getGesture()!=null || input().touchUp(x(405),y(350),0,0))
+            throw new AssertionError("Stale group release survived background");
+        int rx=x(HudLayout.RESTART.centerX()), ry=y(HudLayout.RESTART.centerY());
+        input().touchDown(rx,ry,0,0);
+        input().keyDown(Input.Keys.R);
+        if (input().touchUp(rx,ry,0,0) || controller.pending()!=BattleInputController.Pending.RESTART)
+            throw new AssertionError("Old touch confirmed keyboard restart");
+        game.pause();
+        game.resume();
+        if (controller.pending()!=BattleInputController.Pending.NONE)
+            throw new AssertionError("Confirmation survived background");
+        tap(HudLayout.RESTART);
+        if (controller.pending()!=BattleInputController.Pending.RESTART)
+            throw new AssertionError("Expected fresh confirmation on paused screen");
+        input().keyDown(Input.Keys.BACK);
+        tap(HudLayout.RESUME);
+    }
     @Override public void render() {
         switch(step++) {
             case 0 -> {
@@ -67,6 +93,7 @@ public final class FrontSmoke extends ApplicationAdapter {
             }
             case 1 -> {
                 checkBattle();
+                checkInterruptions();
                 shot("gates");
                 input().touchDown(x(215),y(483),0,0);
                 input().touchDragged(x(885),y(483),0);

@@ -123,6 +123,8 @@ public final class GameScreen extends ScreenAdapter {
         SoundCue cue=fx.observe(session.getWorld(),clock);
         if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
+            // A finger still down in battle must not activate a result button.
+            input.resetGesture();
             resultRecorded=true;
             if(evolution!=null)finishRun();
             else if(level!=null) campaign.recordResult(level,difficulty,session);
@@ -162,7 +164,7 @@ public final class GameScreen extends ScreenAdapter {
     @Override
     public void pause() {
         session.pause();
-        input.resetGesture();
+        input.onBackground();
         discardNextDelta = true;
     }
 

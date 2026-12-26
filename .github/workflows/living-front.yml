@@ -1,7 +1,7 @@
 name: SlimeWars Living Front validation
 on:
   push:
-    branches: [feature/living-front]
+    branches: [feature/living-front, feature/stabilization-0.22.2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,14 +41,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SlimeWars-0.22.1-dev-QA
+          name: SlimeWars-0.22.2-dev-QA
           path: |
             visual-evidence/
             core/build/test-results/test/*.xml
             game/build/test-results/test/*.xml
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.22.1-dev-Desktop
+          name: SlimeWars-0.22.2-dev-Desktop
           path: lwjgl3/build/distributions/*.zip
   android:
     runs-on: ubuntu-latest
@@ -69,14 +69,14 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee android-verify.txt
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package:" badging.txt
-          grep -F "name='io.github.niqzaz.slimewars.lab' versionCode='30' versionName='0.22.1-dev'" badging.txt
+          grep -F "name='io.github.niqzaz.slimewars.lab' versionCode='31' versionName='0.22.2-dev'" badging.txt
           grep -F "application-label:'SlimeWars Lab'" badging.txt
           "$tools/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk > standard.txt
-          grep -F "name='io.github.niqzaz.slimewars' versionCode='30'" standard.txt
+          grep -F "name='io.github.niqzaz.slimewars' versionCode='31'" standard.txt
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.22.1-dev-Lab
+          name: SlimeWars-0.22.2-dev-Lab
           path: |
             android/build/outputs/apk/lab/android-lab.apk
             android-verify.txt
