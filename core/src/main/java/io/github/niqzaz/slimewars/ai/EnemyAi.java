@@ -40,7 +40,7 @@ public final class EnemyAi {
 
     private final Settings settings;
     private final boolean coordinated;
-    private final Set<Integer> priorityTargets;
+    private Set<Integer> priorityTargets;
     private long nextDecisionTick;
     private final Map<Integer,DefenseForecast.Pressure> pressures = new HashMap<>();
 
@@ -64,6 +64,12 @@ public final class EnemyAi {
     /** Called before each fixed tick. Returns the dispatched army or null if no legal order is useful. */
     public Army update(GameWorld world, long tick) {
         return updateHold(world, tick, 0, 0);
+    }
+
+    /** Track the visible marker while keeping the same decision cooldown across switches. */
+    public Army updateObjective(GameWorld world,long tick,int id,int ticksLeft){
+        if(!priorityTargets.contains(id))priorityTargets=Set.of(id);
+        return updateHold(world,tick,id,ticksLeft);
     }
 
     public Army updateHold(GameWorld world, long tick, int relay, int ticksLeft) {

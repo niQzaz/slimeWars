@@ -13,7 +13,8 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
-    private boolean chapter,world,training,group;
+    private boolean chapter,world,training,group,rematch;
+    private String saved;
     private final int width, height;
     private final UiText language;
     private FrontSmoke(int w,int h,UiText language) { width=w; height=h; this.language=language; }
@@ -26,6 +27,7 @@ public final class FrontSmoke extends ApplicationAdapter {
         config.useVsync(false);
         var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
         smoke.chapter=args.length>3&&args[3].equals("chapter");
+        smoke.rematch=args.length>3&&args[3].equals("rematch");
         smoke.world=args.length>3&&args[3].equals("world");
         smoke.training=args.length>3&&args[3].equals("training");
         smoke.group=args.length>3&&args[3].equals("group");
@@ -47,7 +49,7 @@ public final class FrontSmoke extends ApplicationAdapter {
             progress=progress.withExpeditions(sectors);
             Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
         }
-        if(group){
+        if(group||rematch){
             CampaignProgress progress=new CampaignProgress().recordVictory(CampaignLevel.FIRST_CONTACT,200).recordVictory(CampaignLevel.CROSSROADS,400);
             Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
         }
@@ -243,7 +245,59 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 3 -> {checkBattle();if(!lesson().title().startsWith("1/4"))throw new AssertionError("Replay not reset");Gdx.app.exit();}
         }
     }
+    private void rematchFrame(){
+        float w=width*700f/height;
+        switch(step++){
+            case 0 -> {frames(5);tap(MenuLayout.HOME_CAMPAIGN);frames(6);tap(MenuLayout.region(CampaignRegion.VERDANT));}
+            case 1 -> {
+                frames(6);tap(MenuLayout.card(CampaignLevel.FIRST_CONTACT,w));
+            }
+            case 2 -> {
+                checkBattle();tapPoint(270,375);tapPoint(835,375);frames(200);
+                if(!((BattleInputController)input()).offersRematch())throw new AssertionError("No victory shortcut");
+                saved=Gdx.app.getPreferences("slimewars-campaign").getString("snapshot");
+                shot("replay-offer");tap(HudLayout.REMATCH);
+            }
+            case 3 -> {
+                checkBattle();
+                if(battle().rematch()==null||battle().rematch().moving())throw new AssertionError("Expected hold");
+                for(int i=0;i<32&&battle().getState()==io.github.niqzaz.slimewars.match.MatchState.RUNNING;i++){
+                    if(battle().getWorld().getBase(1).getGarrison()>=5)drag(270,375,535,375);
+                    frames(30);
+                    if(i==6)shot("replay-hold");
+                }
+                if(battle().getState()!=io.github.niqzaz.slimewars.match.MatchState.VICTORY)throw new AssertionError("Hold replay");
+                if(!saved.equals(Gdx.app.getPreferences("slimewars-campaign").getString("snapshot")))throw new AssertionError("Campaign modified");
+                var records=new RematchRecords();
+                if(records.best(CampaignLevel.FIRST_CONTACT,Difficulty.NORMAL)!=battle().getTick()||
+                    records.best(CampaignLevel.FIRST_CONTACT,Difficulty.HARD)!=0)throw new AssertionError("Rematch record");
+                shot("replay-win");tap(HudLayout.RESTART);
+            }
+            case 4 -> {
+                frames(6);shot("replay-menu");tap(MenuLayout.card(CampaignLevel.SPLIT_STREAM,w));
+            }
+            case 5 -> {
+                if(!(game.getScreen() instanceof MenuScreen))throw new AssertionError("Locked replay opened");
+                tap(MenuLayout.rematchToggle(w));frames(3);tap(MenuLayout.rematchToggle(w));frames(3);
+                tap(MenuLayout.card(CampaignLevel.CROSSROADS,w));
+            }
+            case 6 -> {
+                checkBattle();var rule=battle().rematch();
+                if(rule==null||!rule.moving())throw new AssertionError("Expected rotation");
+                drag(155,370,370,470);frames(140);shot("replay-moving");
+                game.pause();game.resume();int left=rule.untilSwitch();frames(5);
+                if(rule.untilSwitch()!=left)throw new AssertionError("Paused clock");
+                tap(HudLayout.RESUME);frames(left+3);
+                if(rule.active()!=4)throw new AssertionError("No point switch");
+                shot("replay-switch");
+                input().keyDown(Input.Keys.BACK);tap(HudLayout.RESTART);tap(HudLayout.RESTART);
+                if(battle().rematch().active()!=2||battle().getTick()!=0)throw new AssertionError("Stale restart");
+                Gdx.app.exit();
+            }
+        }
+    }
     @Override public void render() {
+        if(rematch){rematchFrame();return;}
         if(training){trainingFrame();return;}
         if(group){groupFrame();return;}
         if(world){worldFrame();return;}

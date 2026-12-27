@@ -30,6 +30,11 @@ public final class GameScreen extends ScreenAdapter {
     private final RunBattle evolution;
     private final ChallengeSpec challenge;
     private final CampaignLevel level; // null = specialized skirmish
+    private final boolean rematch;
+    private String recordWarning="";
+    GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,boolean rematch){
+        this(game,campaign,level,null,null,null,true,null,rematch);
+    }
     private boolean livingTrails = true;
     private BattleSession session;
     private final FrontMap front;
@@ -62,6 +67,11 @@ public final class GameScreen extends ScreenAdapter {
     GameScreen(SlimeWarsGame game, CampaignController campaign, CampaignLevel level,
                Expedition expedition, RunBattle evolution, ChallengeSpec challenge, boolean livingTrails,
                FrontMap front) {
+        this(game,campaign,level,expedition,evolution,challenge,livingTrails,front,false);
+    }
+    private GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,Expedition expedition,
+                       RunBattle evolution,ChallengeSpec challenge,boolean livingTrails,FrontMap front,boolean rematch){
+        this.rematch=rematch;
         this.front=front;
         this.game=game;
         this.livingTrails=livingTrails;
@@ -74,20 +84,23 @@ public final class GameScreen extends ScreenAdapter {
         renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty,challenge);
         session=newMatch();
         fx.reset(session.getWorld());
-        tutorial=TutorialGuide.supports(level)?new TutorialGuide(level):null;
+        tutorial=!rematch&&TutorialGuide.supports(level)?new TutorialGuide(level):null;
         input=new BattleInputController(viewport,session,this::restart,
             level==null&&expedition==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
+        if(level!=null&&!rematch)input.setRematch(()->game.openRematch(level),()->campaign.progress().cleared(level));
         if(tutorial!=null)input.setTutorialToggle(()->tutorialVisible=!tutorialVisible,()->tutorialVisible);
     }
 
     private boolean finishRun(){return challenge==null?game.finishRun(evolution,session):game.finishChallenge(challenge,evolution,session);}
     private boolean hasNext() {
+        if(rematch)return false;
         if(evolution!=null)return false;
         if(expedition!=null)return session.getState()==MatchState.VICTORY&&expedition.number()<Expedition.COUNT&&campaign.progress().expeditions().unlocked(expedition.number()+1);
         return level!=null && session.getState()==MatchState.VICTORY &&
             level.next()!=null && campaign.progress().unlocked(level.next());
     }
     private void exit() {
+        if(rematch){game.openRematches(level);return;}
         if(evolution!=null){
             if(session.getState()!=MatchState.RUNNING&&!finishRun())return;
             if(challenge!=null)game.openChallenge(challenge);else if(evolution instanceof RouteRun)game.openRoute();else game.openEvolution();return;
@@ -127,7 +140,10 @@ public final class GameScreen extends ScreenAdapter {
             input.resetGesture();
             resultRecorded=true;
             if(evolution!=null)finishRun();
-            else if(level!=null) campaign.recordResult(level,difficulty,session);
+            else if(rematch){
+                if(session.getState()==MatchState.VICTORY)
+                    recordWarning=game.rematches.win(level,difficulty,session.getTick());
+            }else if(level!=null) campaign.recordResult(level,difficulty,session);
             else if(expedition!=null){campaign.recordExpedition(difficulty,session);game.observeExpedition(session);}
         }
         game.audio().play(cue);
@@ -138,7 +154,7 @@ public final class GameScreen extends ScreenAdapter {
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
         TutorialGuide.Hint lesson=tutorial==null?null:tutorial.hint(session);
         renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial!=null?(tutorialVisible?lesson:null):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
+            level, tutorial!=null?(tutorialVisible?lesson:null):!rematch&&level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), rematch?recordWarning:evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {
@@ -191,6 +207,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
+        if(rematch)return io.github.niqzaz.slimewars.match.Rematch.start(level,difficulty);
         if(front!=null)return front.start(difficulty,livingTrails);
         if(evolution!=null)return evolution.newSession();
         if(expedition!=null)return expedition.newSession(difficulty);
@@ -208,8 +225,8 @@ public final class GameScreen extends ScreenAdapter {
         game.resetFrameProbe();
         session = newMatch();
         fx.reset(session.getWorld());
-        tutorial=TutorialGuide.supports(level)?new TutorialGuide(level):null;
-        resultRecorded=false;
+        tutorial=!rematch&&TutorialGuide.supports(level)?new TutorialGuide(level):null;
+        resultRecorded=false;recordWarning="";
         overlayAge=0;
         input.setSession(session);
         feedback = "Drag from a mint base to a target.";

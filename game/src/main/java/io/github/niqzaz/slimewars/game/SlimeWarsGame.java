@@ -22,7 +22,14 @@ public final class SlimeWarsGame extends Game {
     public SlimeWarsGame(boolean lab) { this.lab=lab; }
     boolean lab() { return lab; }
 
+    final RematchRecords rematches=new RematchRecords();
     private CampaignController campaign;
+    void openRematch(CampaignLevel level){
+        if(campaign.progress().cleared(level))navigate(()->new GameScreen(this,campaign,level,true));
+    }
+    void openRematches(CampaignLevel level){
+        navigate(()->new MenuScreen(this,campaign,level,true));
+    }
     private EvolutionStore evolution;
     private RouteStore route;
     private MasteryStore mastery;

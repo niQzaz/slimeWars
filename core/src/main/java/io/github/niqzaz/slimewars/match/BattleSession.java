@@ -27,6 +27,12 @@ public final class BattleSession {
     private final EnemyAi opponent;
     private final ExpeditionGoal goal;
     private final FrontMap front;
+    private Rematch rematch;
+    public Rematch rematch(){return rematch;}
+    BattleSession(Rematch rule, GameWorld world, EnemyAi ai){
+        this(world,ai);
+        rematch=Objects.requireNonNull(rule);
+    }
     private final int evolutionStage, evolutionStages;
     private MatchState state;
     private boolean paused;
@@ -75,13 +81,13 @@ public final class BattleSession {
     public int evolutionStages(){return evolutionStages;}
     public Expedition expedition(){return goal==null?null:goal.expedition;}
     public ExpeditionObjective objective(){return goal==null?ExpeditionObjective.CONQUEST:goal.objective;}
-    public List<Integer> objectiveTargets(){return goal==null?List.of():goal.targets;}
+    public List<Integer> objectiveTargets(){return rematch!=null?List.of(rematch.active()):goal==null?List.of():goal.targets;}
     public int objectiveOwned(Faction faction){return goal==null?0:goal.owned(world,faction);}
     public int requiredHoldTicks(){return goal==null?0:goal.requiredTicks();}
     public int expeditionHeldTicks(){return goal==null?0:goal.held();}
     public Faction expeditionHolder(){return goal==null?Faction.NEUTRAL:goal.holder();}
     public boolean expeditionTrailMastered(){return goal!=null&&goal.mastered();}
-    private MatchState evaluate(){return goal==null?MatchState.evaluate(world):goal.state(world);}
+    private MatchState evaluate(){return rematch!=null?rematch.state(world):goal==null?MatchState.evaluate(world):goal.state(world);}
 
     public GameWorld getWorld() { return world; }
     public MatchState getState() { return state; }
@@ -134,12 +140,16 @@ public final class BattleSession {
         }
         simulation.updateWhile(seconds, () -> evaluate() == MatchState.RUNNING, () -> {
             if (opponent != null) {
-                if (front != null && objective() == ExpeditionObjective.RELAY_HOLD) {
+                if(rematch!=null){
+                    int remaining=rematch.goal()-rematch.score(Faction.PLAYER);
+                    opponent.updateObjective(world,simulation.getTick(),rematch.active(),
+                        rematch.moving()?Math.min(remaining,rematch.untilSwitch()):remaining);
+                } else if (front != null && objective() == ExpeditionObjective.RELAY_HOLD) {
                     opponent.updateHold(world, simulation.getTick(), goal.targets.get(0),
                         Expedition.HOLD_TICKS - (goal.holder()==Faction.PLAYER ? goal.held() : 0));
                 } else opponent.update(world, simulation.getTick());
             }
-        }, () -> {if(goal!=null)goal.tick(world);});
+        }, () -> {if(goal!=null)goal.tick(world);if(rematch!=null)rematch.tick(world);});
         state = evaluate();
         if (state != MatchState.RUNNING || getSelectedBase() == null) {
             cancelSelection();

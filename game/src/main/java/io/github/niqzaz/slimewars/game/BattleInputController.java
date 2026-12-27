@@ -41,6 +41,10 @@ final class BattleInputController extends InputAdapter {
     private boolean menuGesture, cancelled;
     enum Pending { NONE, RESTART, EXIT, RULES }
     private Pending pending=Pending.NONE;
+    private Runnable rematch;
+    private BooleanSupplier unlocked;
+    void setRematch(Runnable action,BooleanSupplier allowed){rematch=action;unlocked=allowed;}
+    boolean offersRematch(){return rematch!=null&&session.getState()==MatchState.VICTORY&&unlocked.getAsBoolean();}
     private Runnable tutorialToggle;
     private BooleanSupplier tutorialShown;
     void setTutorialToggle(Runnable toggle,BooleanSupplier shown){tutorialToggle=toggle;tutorialShown=shown;}
@@ -128,6 +132,7 @@ final class BattleInputController extends InputAdapter {
     private float pressAmount(boolean reduced){return reduced?1:.35f+.65f*VisualMotion.ease(pressAge/UiTheme.PRESS_SECONDS);}
     boolean focused(HudLayout.Area a){return a.equals(focus);}
     private boolean currentFocusArea(HudLayout.Area a){
+        if(offersRematch()&&a.equals(HudLayout.REMATCH))return true;
         if(playing())return a.equals(HudLayout.pause(viewport.getWorldWidth()));
         if(a.equals(HudLayout.RESUME)||a.equals(HudLayout.RESTART))return true;
         if(pending!=Pending.NONE)return false;
@@ -143,6 +148,7 @@ final class BattleInputController extends InputAdapter {
             if(pending!=Pending.NONE)return a;
             if(session.isPaused()&&switchMode!=null){a.add(HudLayout.MODE_HALF);a.add(HudLayout.MENU_HALF);}
             else if(session.isPaused()||hasNext.getAsBoolean())a.add(HudLayout.MODE_RESTART);
+            if(offersRematch())a.add(HudLayout.REMATCH);
             if(session.isPaused()&&hasTutorialToggle())a.add(HudLayout.TUTORIAL_HINTS);
         }
         return a;
@@ -238,7 +244,8 @@ final class BattleInputController extends InputAdapter {
 
     private void handleTap(float x, float y) {
         if (session.getState() != MatchState.RUNNING) {
-            if (HudLayout.RESUME.contains(x, y)) resultPrimary.run();
+            if(offersRematch()&&HudLayout.REMATCH.contains(x,y))rematch.run();
+            else if (HudLayout.RESUME.contains(x, y)) resultPrimary.run();
             else if (HudLayout.RESTART.contains(x,y)) exit.run();
             else if (hasNext.getAsBoolean()&&HudLayout.MODE_RESTART.contains(x,y)) restart.run();
             return;

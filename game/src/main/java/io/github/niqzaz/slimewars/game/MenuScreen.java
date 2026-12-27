@@ -47,6 +47,11 @@ final class MenuScreen extends ScreenAdapter {
     private final MenuInput input=new MenuInput();
     private MenuLayout.Page page;
     private int levelPage,sector,activePage;
+    private boolean rematches;
+    MenuScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,boolean rematches){
+        this(game,campaign,level);
+        this.rematches=rematches;
+    }
     private boolean practiceFromWorld;
     private List<PlayerJourney.Active> activeRuns=List.of();
     private int masteryTab;
@@ -204,7 +209,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.23.1":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.23.2":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -537,6 +542,13 @@ final class MenuScreen extends ScreenAdapter {
         typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
+        if(page==MenuLayout.Page.LEVELS){
+            float width=viewport.getWorldWidth();
+            if(MenuLayout.rematchToggle(width).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.TOGGLE_REMATCH,null);
+            if(rematches)for(CampaignLevel l:CampaignRegion.values()[levelPage].levels())
+                if(MenuLayout.card(l,width).contains(x,y))
+                    return campaign.progress().cleared(l)?new MenuLayout.Choice(MenuLayout.Action.REMATCH,l):new MenuLayout.Choice(MenuLayout.Action.NONE,null);
+        }
         if(page==MenuLayout.Page.HOME && game.lab() && MenuLayout.FRONT_PICK.contains(x,y))
             return new MenuLayout.Choice(MenuLayout.Action.SKIRMISH,null);
         if(page==MenuLayout.Page.ACTIVE_RUNS){
@@ -1127,11 +1139,12 @@ final class MenuScreen extends ScreenAdapter {
         fit(translated?label:t(label),679,y,24,336,earned?WHITE:MUTED);
     }
     private void levelShapes(CampaignProgress progress) {
+        button(MenuLayout.rematchToggle(viewport.getWorldWidth()),rematches?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY);
         for(CampaignLevel level:CampaignLevel.values()) {
             if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());
-            boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
-            Color edge=cleared?MINT:unlocked?BORDER:UiTheme.DISABLED_BORDER;
+            boolean cleared=progress.cleared(level), unlocked=rematches?cleared:progress.unlocked(level);
+            Color edge=rematches&&cleared?GOLD:cleared?MINT:unlocked?BORDER:UiTheme.DISABLED_BORDER;
             surface.card(a,edge,unlocked?PANEL:UiTheme.DISABLED,input.focused(a));
             panel(a.x()+12,a.y()+125,a.width()-24,155,BOARD);
             HudLayout.Area status=new HudLayout.Area(a.x()+12,a.y()+13,a.width()-24,78);
@@ -1150,8 +1163,12 @@ final class MenuScreen extends ScreenAdapter {
     private void levelText(CampaignProgress progress) {
         float left=MenuLayout.contentLeft(viewport.getWorldWidth());
         var region=CampaignRegion.values()[levelPage];
-        heading(t(region.title()),left+45,668,UiTypography.TITLE,510,WHITE);
-        text(region.status(progress).wins()+" / "+CampaignRegion.MISSIONS+" "+t("missions cleared"),left+46,608,27,MUTED);
+        heading(t(region.title()),left+45,665,36,282,WHITE);
+        var toggle=MenuLayout.rematchToggle(viewport.getWorldWidth());
+        centerFit(t(rematches?"Missions":"Rematches"),toggle.centerX(),toggle.centerY(),26,200,rematches?INK:WHITE);
+        int won=0;
+        for(var l:region.levels())if(game.rematches.best(l,game.settings().difficulty())>0)won++;
+        fit(rematches?t("Rematches")+" "+won+"/4":region.status(progress).wins()+" / 4 "+t("missions cleared"),left+46,609,23,282,rematches?GOLD:MUTED);
         float width=viewport.getWorldWidth();
         text(t("Difficulty"),MenuLayout.difficulty(Difficulty.EASY,width).x(),682,19,MUTED);
         for(Difficulty d:DIFFICULTIES){
@@ -1161,9 +1178,17 @@ final class MenuScreen extends ScreenAdapter {
         for(CampaignLevel level:CampaignLevel.values()) {
             if(MenuLayout.pageOf(level)!=levelPage)continue;
             HudLayout.Area a=MenuLayout.card(level,viewport.getWorldWidth());float mid=a.centerX();
-            boolean unlocked=progress.unlocked(level), cleared=progress.cleared(level);
+            boolean cleared=progress.cleared(level), unlocked=rematches?cleared:progress.unlocked(level);
             text(String.format(Locale.ROOT,"%02d",level.ordinal()+1),a.x()+15,a.y()+390,28,unlocked?MINT:MUTED);
             centerFit(t(level.title()),mid,a.y()+342,28,a.width()-20,unlocked?WHITE:MUTED);
+            if(rematches){
+                boolean moving=io.github.niqzaz.slimewars.match.Rematch.route(level).size()>1;
+                centerFit(t(moving?"Moving target":"Hold the base"),mid,a.y()+303,23,a.width()-16,GOLD);
+                long best=game.rematches.best(level,game.settings().difficulty());
+                centerFit(!cleared?t("Clear this mission"):best>0?t("Best")+" "+preciseTime(best):t(moving?"25 s total":"20 s straight"),mid,a.y()+106,21,a.width()-16,best>0?GOLD:MUTED);
+                centerFit(t(cleared?"Rematch":"Locked"),cleared?mid:mid+14,a.y()+52,25,a.width()-56,cleared?INK:MUTED);
+                continue;
+            }
             centerFit(t(level.hasSpecializations()?level.difficulty():Biome.forLevel(level).title),mid,a.y()+303,21,a.width()-20,unlocked?MINT:MUTED);
             Long best=progress.bestTicks(level,game.settings().difficulty());
             int stars=progress.stars(level,game.settings().difficulty());
@@ -1320,8 +1345,10 @@ final class MenuScreen extends ScreenAdapter {
         switch(choice.action()) {
             case CONTINUE -> recommended();
             case LEVEL -> game.openBattle(choice.level());
+            case TOGGLE_REMATCH -> rematches=!rematches;
+            case REMATCH -> game.openRematch(choice.level());
             case CAMPAIGN_HUB -> page=MenuLayout.Page.CAMPAIGN_HUB;
-            case REGION -> {page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(choice.level());}
+            case REGION -> {rematches=false;page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(choice.level());}
             case REGION_SECTORS -> {selectSector(CampaignRegion.of(choice.level()).recommendedSector(campaign.progress()));page=MenuLayout.Page.EXPEDITIONS;}
             case EXPEDITION_HUB -> {refreshActiveRuns();page=MenuLayout.Page.EXPEDITION_HUB;}
             case ACTIVE_0,ACTIVE_1,ACTIVE_2,ACTIVE_3 -> openActive(activeRuns.get(activePage*4+choice.action().ordinal()-MenuLayout.Action.ACTIVE_0.ordinal()));
@@ -1441,8 +1468,9 @@ final class MenuScreen extends ScreenAdapter {
                     candidates.add(MenuLayout.BACK);
                 }
                 case LEVELS -> {
+                    candidates.add(MenuLayout.rematchToggle(width));
                     for(Difficulty d:DIFFICULTIES)candidates.add(MenuLayout.difficulty(d,width));
-                    for(CampaignLevel l:CampaignLevel.values())if(MenuLayout.pageOf(l)==levelPage&&campaign.progress().unlocked(l))
+                    for(CampaignLevel l:CampaignLevel.values())if(MenuLayout.pageOf(l)==levelPage&&(rematches?campaign.progress().cleared(l):campaign.progress().unlocked(l)))
                         candidates.add(MenuLayout.card(l,width));
                     candidates.add(MenuLayout.back(width));
                     if(levelPage>0)candidates.add(MenuLayout.previous(width));

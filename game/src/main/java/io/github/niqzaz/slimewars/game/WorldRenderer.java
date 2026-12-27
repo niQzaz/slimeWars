@@ -118,6 +118,13 @@ final class WorldRenderer implements Disposable {
                 surface.progress(x-48,y+60,96,7,session.expeditionHeldTicks()/(float)session.requiredHoldTicks(),
                     factionColor(session.expeditionHolder()));
         }
+        Rematch rule=session.rematch();
+        if(rule!=null&&rule.moving()){
+            var p=session.getWorld().getBase(rule.next()).getPosition();
+            float x=(float)p.x(),y=(float)p.y()+59;
+            shapes.setColor(WHITE);
+            shapes.triangle(x-8,y+10,x+8,y+10,x,y);
+        }
         drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
         if(hint!=null&&(hint.cue()==TutorialGuide.Cue.SHARE_QUARTER||hint.cue()==TutorialGuide.Cue.SHARE_ALL)&&!session.isPaused()&&session.getState()==MatchState.RUNNING)
             drawShareCue(menu,worldWidth,hint);
@@ -549,10 +556,13 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(session.front()!=null?FrontText.name(session.front(),ui):session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(level.isFrontChapter()?level.title():Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.rematch()!=null?t(session.rematch().moving()?"Moving target":"Hold the base"):session.front()!=null?FrontText.name(session.front(),ui):session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(level.isFrontChapter()?level.title():Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
-        if(sector!=null||session.front()!=null){
+        if(session.rematch()!=null){
+            Rematch r=session.rematch();
+            subtitle=t("YOU")+" "+r.score(Faction.PLAYER)/20+"  /  "+t("RIVAL")+" "+r.score(Faction.ENEMY)/20+"  ·  "+r.goal()/20+" "+t("sec");
+        }else if(sector!=null||session.front()!=null){
             subtitle=session.objective().apex()?ApexPresentation.status(session.getWorld(),ui):session.objective()==ExpeditionObjective.DUAL_RELAY?t("Relays")+": "+t("YOU")+" "+session.objectiveOwned(Faction.PLAYER)+"/2 / "+t("RIVAL")+" "+session.objectiveOwned(Faction.ENEMY)+"/2":
                 session.objective()==ExpeditionObjective.RELAY_HOLD?t("Relay")+": "+(session.expeditionHolder()==Faction.PLAYER?t("YOU"):session.expeditionHolder()==Faction.ENEMY?t("RIVAL"):t("FREE"))
                 +" "+session.expeditionHeldTicks()/20+"/20 "+t("sec"):
@@ -562,7 +572,7 @@ final class WorldRenderer implements Disposable {
             subtitle=t(session.expeditionHolder()==Faction.PLAYER?"YOU":"RIVAL")+"  2/2  /  "
                 +session.expeditionHeldTicks()/20+"/"+session.requiredHoldTicks()/20+" "+t("sec");
         }
-        fitLeft(subtitle,left+30,629,22,worldWidth*.273f-45,(sector!=null||session.front()!=null)&&session.objective()!=ExpeditionObjective.CONQUEST?GOLD:FADED);
+        fitLeft(subtitle,left+30,629,22,worldWidth*.273f-45,session.rematch()!=null||(sector!=null||session.front()!=null)&&session.objective()!=ExpeditionObjective.CONQUEST?GOLD:FADED);
         counter(t("YOU"), countBases(session, Faction.PLAYER), left+worldWidth*.273f+18, PLAYER,counterPulse(fx,Faction.PLAYER,clock,reduced));
         counter(t("RIVAL"), countBases(session, Faction.ENEMY), left+worldWidth*.445f+18, ENEMY,counterPulse(fx,Faction.ENEMY,clock,reduced));
         counter(t("FREE"), countBases(session, Faction.NEUTRAL), left+worldWidth*.618f+18, NEUTRAL,counterPulse(fx,Faction.NEUTRAL,clock,reduced));
@@ -688,6 +698,11 @@ final class WorldRenderer implements Disposable {
                 ||feedback.equals("Group dispatched")||feedback.equals("Group dispatched: trail boost");
             String objective;
             if (upgradeNotice && (tutorial==null||feedback.equals("Not enough slimes to upgrade"))) objective=t(feedback);
+            else if(session.rematch()!=null){
+                var r=session.rematch();
+                objective=ui==UiText.RU?"База "+r.active()+(r.moving()?" · набери 25 с контроля":" · удержи 20 с подряд"):
+                    "Base "+r.active()+(r.moving()?" · collect 25 s of control":" · hold for 20 s straight");
+            }
             else if (session.front()==FrontMap.WINGS)
                 objective=ui==UiText.RU?"Удерживай оба узла 10 секунд подряд.":"Hold both relays for 10 consecutive seconds.";
             else if (session.expedition()!=null || session.front()!=null)
@@ -707,6 +722,13 @@ final class WorldRenderer implements Disposable {
             else if(session.expedition()!=null)
                 hint=session.expeditionTrailMastered()?"Trail medal ready: win to claim":"Build a level II trail and win";
             if(session.getWorld().apex()!=null)hint=ApexPresentation.detail(session.getWorld(),ui);
+            if(session.rematch()!=null){
+                Rematch r=session.rematch();
+                int seconds=(r.untilSwitch()+19)/20;
+                hint=r.moving()?(ui==UiText.RU?"Далее база "+r.next()+" через "+seconds+" с · белая метка":
+                    "Next base "+r.next()+" in "+seconds+" s · white marker"):
+                    (ui==UiText.RU?"Потеря базы сбросит отсчёт. Подводи подкрепления.":"Losing the base resets the timer. Send reinforcements.");
+            }
             if (session.front()!=null) {
                 hint=FrontText.hint(session,ui);
                 Army incoming = null;
@@ -769,12 +791,13 @@ final class WorldRenderer implements Disposable {
             button(HudLayout.MODE_HALF,UiSurface.Role.SECONDARY,input,reduced);
             button(HudLayout.MENU_HALF,UiSurface.Role.SECONDARY,input,reduced);
         } else if(paused || hasNext) button(HudLayout.MODE_RESTART,UiSurface.Role.SECONDARY,input,reduced);
+        if(input.offersRematch())button(HudLayout.REMATCH,UiSurface.Role.SECONDARY,input,reduced);
         if(paused&&input.hasTutorialToggle())button(HudLayout.TUTORIAL_HINTS,UiSurface.Role.SECONDARY,input,reduced);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
         boolean evolution=session.evolutionStage()>0;
-        boolean rated=state==MatchState.VICTORY&&!sandbox&&!evolution;
+        boolean rated=session.rematch()==null&&state==MatchState.VICTORY&&!sandbox&&!evolution;
         typography.center(batch,t(paused?"Paused":state==MatchState.VICTORY?"Victory":state==MatchState.DEFEAT?"Defeat":"Draw"),
             550,(rated?462:paused&&evolution&&session.getWorld().biome()!=BiomeRule.NONE?453:444)+(paused||reduced?0:8*(1-VisualMotion.ease(age/.3f))),UiTypography.TITLE,496,color,true);
         if(rated){
@@ -787,7 +810,11 @@ final class WorldRenderer implements Disposable {
                 ? (level.next()==null?"Campaign complete!":"Mission cleared.")
                 : switch(state){case VICTORY->"Enemy forces eliminated";case DEFEAT->"You lost your last base and army";case DRAW->"Both factions eliminated";default->"";};
         if(session.front()!=null) description=FrontText.name(session.front(),ui)+"  /  "+FrontText.task(session.front(),ui);
-        if(rated&&sector!=null){
+        if(session.rematch()!=null){
+            Rematch r=session.rematch();
+            String scores=t("YOU")+" "+r.score(Faction.PLAYER)/20+" / "+t("RIVAL")+" "+r.score(Faction.ENEMY)/20+" "+t("sec");
+            fitCenter(t(r.moving()?"Moving target":"Hold the base")+" · "+scores,550,397,23,496,GOLD);
+        }else if(rated&&sector!=null){
             int medals=sector.medals(session);
             String result=(medals&2)!=0?t("Speed medal earned"):t("Win within")+" "+sector.speedSeconds()+" "+t("sec");
             result+=" / "+((medals&4)!=0?t("Trail medal earned"):t("Build a level II trail and win"));
@@ -821,7 +848,11 @@ final class WorldRenderer implements Disposable {
             if(input.hasTutorialToggle())fitCenter(t(input.tutorialShown()?"Hide tutorial hints":"Show tutorial hints"),HudLayout.TUTORIAL_HINTS.centerX(),HudLayout.TUTORIAL_HINTS.centerY(),27,425,WHITE);
         }else{
             centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
-            centered(t(evolution?runBack(session):sector!=null?"Sectors":sandbox?"Practice":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            centered(t(session.rematch()!=null?"Rematches":evolution?runBack(session):sector!=null?"Sectors":sandbox?"Practice":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
+            if(input.offersRematch()){
+                boolean moving=Rematch.route(level).size()>1;
+                fitCenter(t(moving?"Rematch · moving target":"Rematch · hold the base"),550,94,26,421,GOLD);
+            }
             if(hasNext)centered(t("Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);
