@@ -106,6 +106,22 @@ final class StrategicAi {
             for (Board target : boards) if (target.base().getId() == relay) {
                 EnemyAi.Order response = contest(world, settings, sources, target, ticksLeft);
                 if (response != null) return response;
+                // When a held relay exceeds two leading shipments, start attrition
+                // only with time for follow-up decisions. Reevaluate every order.
+                if (target.base.getOwner() == Faction.PLAYER && target.baseline.complete()
+                    && target.baseline.owner() == Faction.PLAYER
+                    && ticksLeft > 2L * settings.decisionIntervalTicks()) {
+                    EnemyAi.Order push = null;
+                    for (Source source : sources) {
+                        Base from = source.board.base;
+                        if (!world.canMarch(from,target.base)) continue;
+                        int units = source.shares.get(source.shares.size()-1);
+                        double eta = travelTime(world,from,target.base);
+                        if (DefenseForecast.arrivalTick(eta) > ticksLeft) continue;
+                        push = better(push,new EnemyAi.Order(from.getId(),relay,units,units-eta*2));
+                    }
+                    if (push != null && target.baseline.garrison() > 2L * push.units()) return push;
+                }
             }
         }
         return attack != null ? attack : logistics;

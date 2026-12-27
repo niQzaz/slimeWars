@@ -172,6 +172,12 @@ final class FrontMapTest {
         assertEquals(MatchState.VICTORY,central(Difficulty.NORMAL,true,DispatchShare.THREE_QUARTERS,true).getState());
     }
 
+    @Test void aSmallFeintAndFullBackupCanBeCounteredWithoutRemovingTheEasyOpening() {
+        assertEquals(MatchState.VICTORY,central(Difficulty.EASY,true,DispatchShare.QUARTER,true).getState());
+        for (Difficulty d : List.of(Difficulty.NORMAL,Difficulty.HARD))
+            assertEquals(MatchState.DEFEAT,central(d,true,DispatchShare.QUARTER,true).getState());
+    }
+
     @Test void oneLegalOrderPerDecisionAndNoBlindFollowUp() {
         var s=FrontMap.CENTER.start(Difficulty.NORMAL,true);
         s.update(2);
