@@ -1,0 +1,17 @@
+-source
+17
+-target
+17
+-cp
+/workspace/scratch/d9f493724d04/sw23/lwjgl3-0.1.0-SNAPSHOT/lib/*
+-d
+../classes
+core/src/main/java/io/github/niqzaz/slimewars/campaign/TutorialGuide.java
+core/src/main/java/io/github/niqzaz/slimewars/campaign/CampaignRegion.java
+core/src/main/java/io/github/niqzaz/slimewars/campaign/AdvancedMissionGuide.java
+game/src/main/java/io/github/niqzaz/slimewars/game/GameScreen.java
+game/src/main/java/io/github/niqzaz/slimewars/game/WorldRenderer.java
+game/src/main/java/io/github/niqzaz/slimewars/game/MenuLayout.java
+game/src/main/java/io/github/niqzaz/slimewars/game/MenuScreen.java
+game/src/main/java/io/github/niqzaz/slimewars/game/UiText.java
+tools/FrontSmoke.java

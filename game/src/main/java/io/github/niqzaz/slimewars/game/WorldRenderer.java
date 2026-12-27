@@ -119,6 +119,8 @@ final class WorldRenderer implements Disposable {
                     factionColor(session.expeditionHolder()));
         }
         drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
+        if(hint!=null&&(hint.cue()==TutorialGuide.Cue.SHARE_QUARTER||hint.cue()==TutorialGuide.Cue.SHARE_ALL)&&!session.isPaused()&&session.getState()==MatchState.RUNNING)
+            drawShareCue(menu,worldWidth,hint);
         shapes.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
         batch.begin();
@@ -219,25 +221,50 @@ final class WorldRenderer implements Disposable {
     }
     private void drawTutorialCue(BattleSession session,TutorialGuide.Hint hint,double clock) {
         Base from=session.getWorld().getBase(hint.sourceId()),to=session.getWorld().getBase(hint.targetId());
-        if(from==null||to==null||from==to||from.getOwner()!=Faction.PLAYER)return;
+        if(from==null||from.getOwner()!=Faction.PLAYER)return;
+        float pulse=(float)(.75+.18*Math.sin(clock*4));
+        shapes.setColor(GOLD.r,GOLD.g,GOLD.b,pulse);
+        if(hint.cue()==TutorialGuide.Cue.BASE){cueBrackets(from);return;}
+        if(to==null||from==to)return;
+        if(hint.cue()==TutorialGuide.Cue.GROUP){
+            Base via=session.getWorld().getBase(hint.viaId());
+            if(via==null||via.getOwner()!=Faction.PLAYER)return;
+            cueRoute(from,via);cueBrackets(via);cueRoute(via,to);
+        }else cueRoute(from,to);
+        cueBrackets(from);cueBrackets(to);
+    }
+    private void cueRoute(Base from,Base to){
         Position a=from.getPosition(),b=to.getPosition();
         float dx=(float)(b.x()-a.x()),dy=(float)(b.y()-a.y()),len=(float)Math.hypot(dx,dy);
         if(len<112)return;
         float ux=dx/len,uy=dy/len;
-        float pulse=(float)(.6+.25*Math.sin(clock*4));
-        shapes.setColor(PLAYER.r,PLAYER.g,PLAYER.b,pulse);
-        for(float d=62;d<len-65;d+=33) {
+        for(float d=62;d<len-65;d+=33){
             float x=(float)a.x()+ux*d,y=(float)a.y()+uy*d;
             shapes.triangle(x+ux*7,y+uy*7,x-ux*5-uy*5,y-uy*5+ux*5,x-ux*5+uy*5,y-uy*5-ux*5);
         }
-        for(Base base:new Base[]{from,to}) {
-            float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
-            for(int i=0;i<4;i++) {
-                double ang=Math.toRadians(i*90+45);
-                float cx=(float)Math.cos(ang),cy=(float)Math.sin(ang);
-                shapes.rectLine(x+cx*50-cy*8,y+cy*50+cx*8,x+cx*58,y+cy*58,3);
-                shapes.rectLine(x+cx*58,y+cy*58,x+cx*50+cy*8,y+cy*50-cx*8,3);
-            }
+    }
+    private void cueBrackets(Base base){
+        float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
+        for(int i=0;i<4;i++){
+            double ang=Math.toRadians(i*90+45);
+            float cx=(float)Math.cos(ang),cy=(float)Math.sin(ang);
+            shapes.rectLine(x+cx*50-cy*8,y+cy*50+cx*8,x+cx*58,y+cy*58,3);
+            shapes.rectLine(x+cx*58,y+cy*58,x+cx*50+cy*8,y+cy*50-cx*8,3);
+        }
+    }
+    private void drawShareCue(ShareMenu menu,float width,TutorialGuide.Hint hint){
+        HudLayout.Circle c=HudLayout.shareToggle(width);
+        if(menu.optionsReady()){
+            // Quarter is the first reinforcement lesson; the final assault allows any bigger share.
+            int index=hint.cue()==TutorialGuide.Cue.SHARE_ALL?DispatchShare.ALL.ordinal():DispatchShare.QUARTER.ordinal();
+            c=HudLayout.shareOption(width,index,menu.easedProgress());
+        }
+        shapes.setColor(GOLD);
+        float r=c.radius()+5;
+        for(int i=0;i<4;i++){
+            double a=Math.toRadians(45+90*i);
+            float x=c.x()+(float)Math.cos(a)*r,y=c.y()+(float)Math.sin(a)*r;
+            shapes.circle(x,y,3.5f,12);
         }
     }
 
@@ -660,7 +687,7 @@ final class WorldRenderer implements Disposable {
                 ||feedback.equals("Not enough slimes to upgrade")||feedback.equals("Max level")
                 ||feedback.equals("Group dispatched")||feedback.equals("Group dispatched: trail boost");
             String objective;
-            if (upgradeNotice) objective=t(feedback);
+            if (upgradeNotice && (tutorial==null||feedback.equals("Not enough slimes to upgrade"))) objective=t(feedback);
             else if (session.front()==FrontMap.WINGS)
                 objective=ui==UiText.RU?"Удерживай оба узла 10 секунд подряд.":"Hold both relays for 10 consecutive seconds.";
             else if (session.expedition()!=null || session.front()!=null)

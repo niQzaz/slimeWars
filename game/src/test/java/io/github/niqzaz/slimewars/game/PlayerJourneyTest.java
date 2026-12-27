@@ -58,6 +58,16 @@ class PlayerJourneyTest {
         checkAreas(worldAreas);
         checkAreas(List.of(MenuLayout.BACK,MenuLayout.EVOLUTION,MenuLayout.ROUTE,MenuLayout.CHALLENGES));
     }
+    @Test void trainingIsReplayableFromPracticeWithoutANewMode(){
+        var progress=new CampaignProgress().recordVictory(CampaignLevel.FIRST_CONTACT,300);
+        var button=MenuLayout.TRAINING;
+        var choice=MenuLayout.pick(MenuLayout.Page.PRACTICE,button.centerX(),button.centerY(),progress);
+        assertEquals(MenuLayout.Action.TRAINING,choice.action());
+        assertEquals(CampaignLevel.FIRST_CONTACT,choice.level());
+        var practice=new ArrayList<HudLayout.Area>(List.of(MenuLayout.BACK,MenuLayout.PRACTICE_TRAILS,MenuLayout.PRACTICE_CLASSIC,button));
+        for(int i=0;i<4;i++)practice.add(MenuLayout.front(i));
+        checkAreas(practice);
+    }
     private void checkAreas(List<HudLayout.Area> areas){
         for(var a:areas){
             assertTrue(a.width()>=60&&a.height()>=60&&a.x()>=0&&a.y()>=0&&a.x()+a.width()<=1100&&a.y()+a.height()<=700);

@@ -74,7 +74,7 @@ public final class GameScreen extends ScreenAdapter {
         renderer=new WorldRenderer(game.art(),game.settings().language(),difficulty,challenge);
         session=newMatch();
         fx.reset(session.getWorld());
-        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        tutorial=TutorialGuide.supports(level)?new TutorialGuide(level):null;
         input=new BattleInputController(viewport,session,this::restart,
             level==null&&expedition==null?this::restartWithOtherRules:null,this::exit,this::resultPrimary,this::hasNext,this::onAction);
         if(tutorial!=null)input.setTutorialToggle(()->tutorialVisible=!tutorialVisible,()->tutorialVisible);
@@ -136,8 +136,9 @@ public final class GameScreen extends ScreenAdapter {
         ScreenUtils.clear(0.035f, 0.055f, 0.082f, 1f);
         viewport.apply();
         input.advanceMenu(game.settings().reducedMotion()?1f:Math.min(delta,.1f));
+        TutorialGuide.Hint lesson=tutorial==null?null:tutorial.hint(session);
         renderer.render(viewport, session, feedback, input.getGesture(), input.getShareMenu(),
-            level, tutorial!=null?(tutorialVisible?tutorial.hint(session.getWorld()):null):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
+            level, tutorial!=null?(tutorialVisible?lesson:null):level!=null&&level.hasSpecializations()?AdvancedMissionGuide.hint(level,session.getWorld()):null, hasNext(), evolution==null?campaign.warning():challenge!=null?game.challenges().warning():game.runWarning(evolution),fx,game.settings().reducedMotion(),game.settings().quality(),overlayAge,game.frameSummary(),input);
     }
 
     private boolean insetsChanged() {
@@ -207,7 +208,7 @@ public final class GameScreen extends ScreenAdapter {
         game.resetFrameProbe();
         session = newMatch();
         fx.reset(session.getWorld());
-        tutorial=level!=null&&level.isTutorial()?new TutorialGuide():null;
+        tutorial=TutorialGuide.supports(level)?new TutorialGuide(level):null;
         resultRecorded=false;
         overlayAge=0;
         input.setSession(session);
@@ -217,7 +218,7 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private void onAction(BattleSession.Action action) {
-        if(tutorial!=null)tutorial.onAction(action);
+        if(tutorial!=null)tutorial.onAction(action,session);
         game.audio().play(switch(action){
             case SELECTED->SoundCue.SELECT;
             case SENT,GROUP_SENT->SoundCue.DISPATCH;

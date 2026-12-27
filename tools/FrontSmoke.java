@@ -13,7 +13,7 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
-    private boolean chapter,world;
+    private boolean chapter,world,training,group;
     private final int width, height;
     private final UiText language;
     private FrontSmoke(int w,int h,UiText language) { width=w; height=h; this.language=language; }
@@ -27,6 +27,8 @@ public final class FrontSmoke extends ApplicationAdapter {
         var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
         smoke.chapter=args.length>3&&args[3].equals("chapter");
         smoke.world=args.length>3&&args[3].equals("world");
+        smoke.training=args.length>3&&args[3].equals("training");
+        smoke.group=args.length>3&&args[3].equals("group");
         new Lwjgl3Application(smoke,config);
     }
     @Override public void create() {
@@ -43,6 +45,10 @@ public final class FrontSmoke extends ApplicationAdapter {
             ExpeditionProgress sectors=progress.expeditions();
             for(int n=1;n<=8;n++)sectors=sectors.win(new io.github.niqzaz.slimewars.match.Expedition(n),Difficulty.NORMAL,100,n<=6?7:3);
             progress=progress.withExpeditions(sectors);
+            Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
+        }
+        if(group){
+            CampaignProgress progress=new CampaignProgress().recordVictory(CampaignLevel.FIRST_CONTACT,200).recordVictory(CampaignLevel.CROSSROADS,400);
             Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
         }
         game=new SlimeWarsGame(!world);
@@ -142,7 +148,104 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 10 -> {checkBattle();shot("world-next-mission");Gdx.app.exit();}
         }
     }
+    private io.github.niqzaz.slimewars.match.BattleSession battle(){
+        try{
+            var f=GameScreen.class.getDeclaredField("session");f.setAccessible(true);
+            return (io.github.niqzaz.slimewars.match.BattleSession)f.get(game.getScreen());
+        }catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+    }
+    private TutorialGuide.Hint lesson(){
+        try{
+            var f=GameScreen.class.getDeclaredField("tutorial");f.setAccessible(true);
+            return ((TutorialGuide)f.get(game.getScreen())).hint(battle());
+        }catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+    }
+    private void waitFor(java.util.function.BooleanSupplier done){
+        for(int i=0;i<450&&!done.getAsBoolean();i++)frames(1);
+        if(!done.getAsBoolean())throw new AssertionError("Lesson timeout: "+lesson());
+    }
+    private void tapPoint(double px,double py){
+        input().touchDown(x(px),y(py),0,0);input().touchUp(x(px),y(py),0,0);
+    }
+    private void pickShare(io.github.niqzaz.slimewars.match.DispatchShare share,boolean screenshot){
+        float w=width*700f/height;
+        var main=HudLayout.shareToggle(w);
+        tapPoint(main.x(),main.y());frames(8);
+        if(screenshot)shot("training-share");
+        var c=HudLayout.shareOption(w,share.ordinal(),1);
+        tapPoint(c.x(),c.y());
+        tapPoint(main.x(),main.y());frames(5);
+        if(battle().getShare()!=share)throw new AssertionError("Share touch not applied");
+    }
+    private void drag(double ax,double ay,double bx,double by){
+        input().touchDown(x(ax),y(ay),0,0);input().touchDragged(x(bx),y(by),0);input().touchUp(x(bx),y(by),0,0);
+    }
+    private void trainingFrame(){
+        switch(step++){
+            case 0 -> {frames(8);shot("training-home");tap(MenuLayout.CONTINUE);}
+            case 1 -> {
+                checkBattle();
+                if(!lesson().title().startsWith("1/4"))throw new AssertionError("Fresh start bypassed training");
+                shot("training-capture");drag(270,375,535,375);
+                waitFor(()->battle().getWorld().hasTrail(io.github.niqzaz.slimewars.model.Faction.PLAYER,1,2));
+                if(lesson().cue()!=TutorialGuide.Cue.SHARE_QUARTER)throw new AssertionError("Missing size lesson");
+                pickShare(io.github.niqzaz.slimewars.match.DispatchShare.QUARTER,true);
+                shot("training-trail");drag(270,375,535,375);frames(2);
+                if(!lesson().title().startsWith("3/4"))throw new AssertionError("Boost was not recorded");
+                int source=lesson().sourceId();
+                var p=battle().getWorld().getBase(source).getPosition();
+                tapPoint(p.x(),p.y());tapPoint(p.x(),p.y());frames(2);
+                if(!battle().getWorld().getBase(source).isConstructing())throw new AssertionError("Upgrade touch not applied");
+                shot("training-upgrade");
+                input().keyDown(Input.Keys.BACK);frames(4);shot("training-pause");
+                tap(HudLayout.TUTORIAL_HINTS);
+                if(((BattleInputController)input()).tutorialShown())throw new AssertionError("Hints still visible");
+                tap(HudLayout.RESUME);
+                waitFor(()->battle().getWorld().getBase(source).getLevel().getNumber()>1);
+                input().keyDown(Input.Keys.BACK);tap(HudLayout.TUTORIAL_HINTS);tap(HudLayout.RESUME);frames(3);
+                if(!lesson().title().startsWith("4/4"))throw new AssertionError("Lesson did not track hidden progression");
+                pickShare(io.github.niqzaz.slimewars.match.DispatchShare.ALL,false);
+                waitFor(()->lesson().cue()==TutorialGuide.Cue.ROUTE);
+                var b=battle().getWorld().getBase(lesson().sourceId()).getPosition();
+                drag(b.x(),b.y(),835,375);
+                waitFor(()->battle().getState()==io.github.niqzaz.slimewars.match.MatchState.VICTORY);
+                shot("training-victory");tap(HudLayout.RESUME);
+            }
+            case 2 -> {
+                checkBattle();shot("training-next");
+                if(!battle().getWorld().getBase(1).getPosition().equals(new io.github.niqzaz.slimewars.model.Position(155,370)))
+                    throw new AssertionError("Next mission did not launch");
+                var progress=ProgressCodec.decode(Gdx.app.getPreferences("slimewars-campaign").getString("snapshot")).progress();
+                if(!progress.cleared(CampaignLevel.FIRST_CONTACT))throw new AssertionError("Training victory not stored");
+                Gdx.app.exit();
+            }
+        }
+    }
+    private void groupFrame(){
+        switch(step++){
+            case 0 -> {frames(5);tap(MenuLayout.CONTINUE);}
+            case 1 -> {
+                checkBattle();var hint=lesson();
+                if(hint.cue()!=TutorialGuide.Cue.GROUP)throw new AssertionError("Expected group lesson");
+                shot("training-group");
+                var w=battle().getWorld();
+                var a=w.getBase(hint.sourceId()).getPosition();var b=w.getBase(hint.viaId()).getPosition();
+                var c=w.getBase(hint.targetId()).getPosition();
+                input().touchDown(x(a.x()),y(a.y()),0,0);
+                input().touchDragged(x(b.x()),y(b.y()),0);
+                input().touchDragged(x(c.x()),y(c.y()),0);
+                input().touchUp(x(c.x()),y(c.y()),0,0);frames(4);
+                if(!lesson().title().equals("Group order successful"))throw new AssertionError("Group lesson not completed");
+                shot("training-group-done");
+                game.openPracticeMenu();
+            }
+            case 2 -> {frames(5);tap(MenuLayout.TRAINING);}
+            case 3 -> {checkBattle();if(!lesson().title().startsWith("1/4"))throw new AssertionError("Replay not reset");Gdx.app.exit();}
+        }
+    }
     @Override public void render() {
+        if(training){trainingFrame();return;}
+        if(group){groupFrame();return;}
         if(world){worldFrame();return;}
         if(chapter){chapterFrame();return;}
         switch(step++) {
@@ -154,7 +257,8 @@ public final class FrontSmoke extends ApplicationAdapter {
                 shot("practice");
                 tap(MenuLayout.BACK);
                 frames(8);
-                tap(MenuLayout.CONTINUE);
+                tap(MenuLayout.FRONT_PICK);
+                frames(8);tap(MenuLayout.front(io.github.niqzaz.slimewars.match.FrontMap.NURSERY_PASS.ordinal()));
             }
             case 1 -> {
                 checkBattle();

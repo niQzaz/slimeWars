@@ -204,7 +204,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.23.0":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.23.1":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -214,12 +214,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             case CHOOSE -> {title=t("Saved expeditions");detail=t("Active runs")+": "+activeRuns.size();cta=t("Continue");}
             case SHORT -> {title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");}
-            default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn to capture nests"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+t("NEXT MISSION");cta=t(progress.completedCount()==0?"Start game":"Continue campaign");}
-        }
-        if (game.lab()) {
-            title=FrontText.name(FrontMap.NURSERY_PASS,ui());
-            detail=ui()==UiText.RU?"Снабди башню и прорвись через ворота":"Supply the tower and break through";
-            cta=ui()==UiText.RU?"Штурм ворот":"Storm the gate";
+            default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn the basics in battle"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+t("NEXT MISSION");cta=t(progress.completedCount()==0?"Start training":"Continue campaign");}
         }
         heading(title,65,410,36,435,WHITE);
         fit(detail,65,359,24,435,MUTED);
@@ -267,6 +262,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             case PRACTICE -> {
                 button(MenuLayout.PRACTICE_TRAILS,UiSurface.Role.SECONDARY);button(MenuLayout.PRACTICE_CLASSIC,UiSurface.Role.SECONDARY);
+                button(MenuLayout.TRAINING,UiSurface.Role.SECONDARY);
                 shapes.setColor(MINT);shapes.rectLine(316,388,446,388,9);
                 shapes.setColor(MUTED);for(int i=0;i<5;i++)shapes.circle(808+i*32,388,4);
                 for(int i=0;i<4;i++)button(MenuLayout.front(i),UiSurface.Role.SECONDARY);
@@ -347,7 +343,8 @@ final class MenuScreen extends ScreenAdapter {
                 centerFit(FrontText.name(map,ui()),a.centerX(),a.centerY()+19,25,a.width()-20,WHITE);
                 centerFit(FrontText.task(map,ui()),a.centerX(),a.centerY()-20,20,a.width()-20,MINT);
             }
-            centerFit(t("No campaign records are changed."),650,72,23,737,MUTED);
+            centerFit(t("Practice battles do not affect records."),522,72,22,505,MUTED);
+            centerFit(t("Training mission"),MenuLayout.TRAINING.centerX(),72,26,212,WHITE);
         }else{
             heading(t("Saved expeditions"),65,665,UiTypography.TITLE,970,WHITE);
             fit(t("Pick up where you left off."),65,602,27,970,MUTED);
@@ -372,7 +369,6 @@ final class MenuScreen extends ScreenAdapter {
         page=run.shortRun()?MenuLayout.Page.EVOLUTION:MenuLayout.Page.ROUTE;
     }
     private void recommended(){
-        if (game.lab()) { game.openFront(FrontMap.NURSERY_PASS); return; }
         refreshActiveRuns();
         switch(PlayerJourney.target(campaign.progress(),activeRuns)){
             case MISSION -> game.openBattle(campaign.progress().continueLevel());
@@ -1334,6 +1330,7 @@ final class MenuScreen extends ScreenAdapter {
             case SKIRMISH -> {practiceFromWorld=page==MenuLayout.Page.CAMPAIGN_HUB;page=MenuLayout.Page.PRACTICE;}
             case FRONT_1,FRONT_2,FRONT_3,FRONT_4 ->
                 game.openFront(FrontMap.values()[choice.action().ordinal()-MenuLayout.Action.FRONT_1.ordinal()]);
+            case TRAINING -> game.openBattle(CampaignLevel.FIRST_CONTACT);
             case PRACTICE_TRAILS -> game.openPractice(true);
             case PRACTICE_CLASSIC -> game.openPractice(false);
             case CHALLENGES -> {openChallengeHub();}
@@ -1433,7 +1430,7 @@ final class MenuScreen extends ScreenAdapter {
                 case EXPEDITION_HUB -> candidates.addAll(List.of(MenuLayout.EVOLUTION,MenuLayout.ROUTE,MenuLayout.CHALLENGES,MenuLayout.BACK));
                 case PRACTICE -> {
                     for(Difficulty d:DIFFICULTIES)candidates.add(MenuLayout.difficulty(d,1100));
-                    candidates.addAll(List.of(MenuLayout.PRACTICE_TRAILS,MenuLayout.PRACTICE_CLASSIC));
+                    candidates.addAll(List.of(MenuLayout.PRACTICE_TRAILS,MenuLayout.PRACTICE_CLASSIC,MenuLayout.TRAINING));
                     for(int i=0;i<4;i++)candidates.add(MenuLayout.front(i));
                     candidates.add(MenuLayout.BACK);
                 }
