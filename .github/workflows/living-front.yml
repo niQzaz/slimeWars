@@ -1,7 +1,7 @@
 name: SlimeWars Living Front validation
 on:
   push:
-    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4]
+    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4, feature/world-progression-0.23.0]
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,19 +37,20 @@ jobs:
           for size in '1100 700 RU' '660 420 RU' '1480 700 EN'; do
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size chapter
+            xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size world
           done
-          test "$(find visual-evidence -name '*.png' | wc -l)" = 63
+          test "$(find visual-evidence -name '*.png' | wc -l)" = 81
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SlimeWars-0.22.4-dev-QA
+          name: SlimeWars-0.23.0-dev-QA
           path: |
             visual-evidence/
             core/build/test-results/test/*.xml
             game/build/test-results/test/*.xml
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.22.4-dev-Desktop
+          name: SlimeWars-0.23.0-dev-Desktop
           path: lwjgl3/build/distributions/*.zip
   android:
     runs-on: ubuntu-latest
@@ -70,14 +71,14 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee android-verify.txt
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package:" badging.txt
-          grep -F "name='io.github.niqzaz.slimewars.lab' versionCode='33' versionName='0.22.4-dev'" badging.txt
+          grep -F "name='io.github.niqzaz.slimewars.lab' versionCode='34' versionName='0.23.0-dev'" badging.txt
           grep -F "application-label:'SlimeWars Lab'" badging.txt
           "$tools/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk > standard.txt
-          grep -F "name='io.github.niqzaz.slimewars' versionCode='33'" standard.txt
+          grep -F "name='io.github.niqzaz.slimewars' versionCode='34'" standard.txt
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.22.4-dev-Lab
+          name: SlimeWars-0.23.0-dev-Lab
           path: |
             android/build/outputs/apk/lab/android-lab.apk
             android-verify.txt

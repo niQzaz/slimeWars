@@ -203,7 +203,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.22.4":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.23.0":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -213,7 +213,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             case CHOOSE -> {title=t("Saved expeditions");detail=t("Active runs")+": "+activeRuns.size();cta=t("Continue");}
             case SHORT -> {title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");}
-            default -> {title=t(progress.continueLevel().title());detail=t(progress.completedCount()==0?"Learn to capture nests":"NEXT MISSION");cta=t(progress.completedCount()==0?"Start game":"Continue campaign");}
+            default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn to capture nests"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+t("NEXT MISSION");cta=t(progress.completedCount()==0?"Start game":"Continue campaign");}
         }
         if (game.lab()) {
             title=FrontText.name(FrontMap.NURSERY_PASS,ui());
@@ -226,7 +226,7 @@ final class MenuScreen extends ScreenAdapter {
         if (game.lab())
             centerFit(ui()==UiText.RU?"Все 4 карты фронта":"All 4 front maps",MenuLayout.FRONT_PICK.centerX(),MenuLayout.FRONT_PICK.centerY(),28,395,WHITE);
         else fit(t("Campaign")+"  "+progress.completedCount()+"/"+CampaignLevel.values().length,65,175,25,435,WHITE);
-        navText(MenuLayout.HOME_CAMPAIGN,"Campaign","Missions, sectors and practice","",WHITE);
+        navText(MenuLayout.HOME_CAMPAIGN,"World map","Conquer four regions",CampaignRegion.conqueredCount(progress)+"/"+CampaignRegion.values().length+" "+t("regions conquered"),WHITE);
         navText(MenuLayout.HOME_EXPEDITIONS,"Expeditions","Runs of 3 or 5 battles","",WHITE);
         centerFit(t("Colony"),MenuLayout.MASTERY.centerX(),MenuLayout.MASTERY.centerY(),27,205,WHITE);
         centerFit(t("Settings"),MenuLayout.SETTINGS.centerX(),MenuLayout.SETTINGS.centerY(),27,205,WHITE);
@@ -240,10 +240,27 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
         switch(page){
             case CAMPAIGN_HUB -> {
-                button(MenuLayout.LEVELS,UiSurface.Role.SECONDARY);
-                button(MenuLayout.EXPEDITIONS,UiSurface.Role.SECONDARY);
-                button(MenuLayout.SKIRMISH,UiSurface.Role.SECONDARY);
-                surface.progress(91,279,418,10,campaign.progress().completedCount()/(float)CampaignLevel.values().length,MINT);
+                var progress=campaign.progress();
+                shapes.setColor(BORDER);
+                shapes.rectLine(MenuLayout.region(CampaignRegion.VERDANT).centerX(),393,
+                    MenuLayout.region(CampaignRegion.BORDERLANDS).centerX(),393,6);
+                for(CampaignRegion region:CampaignRegion.values()){
+                    var a=MenuLayout.region(region);
+                    var status=region.status(progress);
+                    button(a,region==CampaignRegion.of(progress.continueLevel())&&!status.conquered()?UiSurface.Role.ACCENT:UiSurface.Role.SECONDARY);
+                    for(int i=0;i<CampaignRegion.MISSIONS;i++){
+                        float x=a.x()+30+i*57;
+                        shapes.setColor(i<status.wins()?MINT:BORDER);shapes.circle(x,a.y()+144,10,20);
+                        if(i>=status.wins()){shapes.setColor(PANEL);shapes.circle(x,a.y()+144,6,16);}
+                    }
+                    if(status.conquered()){
+                        shapes.setColor(status.mastered()?GOLD:MINT);
+                        float x=a.x()+a.width()-25,y=a.y()+a.height()-24;
+                        shapes.triangle(x-9,y,x,y+12,x+9,y);shapes.triangle(x-9,y,x+9,y,x,y-12);
+                    }
+                }
+                for(var a:List.of(MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.WORLD_RUNS,MenuLayout.WORLD_COLONY))
+                    button(a,UiSurface.Role.SECONDARY);
             }
             case EXPEDITION_HUB -> {
                 button(MenuLayout.EVOLUTION,UiSurface.Role.SECONDARY);
@@ -284,19 +301,31 @@ final class MenuScreen extends ScreenAdapter {
         return active!=null?active.status(ui()):t(run==null?"Not started":"New run");
     }
     private void hubText(CampaignProgress progress){
-        centerFit(t(page==MenuLayout.Page.PRACTICE && !game.lab()?"Campaign":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
+        centerFit(t(page==MenuLayout.Page.PRACTICE && !game.lab()?"World map":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
         if(page==MenuLayout.Page.CAMPAIGN_HUB){
-            heading(t("Campaign"),65,665,UiTypography.TITLE,970,WHITE);
-            fit(t("Permanent progress. Learn and master the maps."),65,604,27,970,MUTED);
-            var a=MenuLayout.LEVELS;
-            heading(t("Missions"),91,504,40,418,WHITE);
-            fit(t("Learn the rules and conquer new maps."),91,438,25,418,MUTED);
-            fit(t(progress.completedCount()==CampaignLevel.values().length?"CAMPAIGN COMPLETE":"NEXT MISSION"),91,380,22,418,MINT);
-            heading(t(progress.continueLevel().title()),91,341,30,418,WHITE);
-            fit(progress.completedCount()+"/"+CampaignLevel.values().length+" "+t("missions cleared"),91,260,25,418,WHITE);
-            action(t("Choose level"),a.centerX(),202,29,418,MINT);
-            navText(MenuLayout.EXPEDITIONS,"Sectors","24 fixed maps with medals",t("Sectors cleared")+": "+progress.expeditions().cleared()+"/"+Expedition.COUNT,WHITE);
-            navText(MenuLayout.SKIRMISH,"Practice","Free battle · no progress lost",ui().difficulty(game.settings().difficulty()),WHITE);
+            heading(t("World map"),65,665,UiTypography.TITLE,970,WHITE);
+            fit(CampaignRegion.conqueredCount(progress)+"/4 "+t("regions conquered")+"  ·  "+
+                CampaignRegion.masteredCount(progress)+"/4 "+t("mastery seals"),65,604,27,970,MUTED);
+            for(CampaignRegion region:CampaignRegion.values()){
+                var a=MenuLayout.region(region);var status=region.status(progress);
+                float mid=a.centerX();Color color=status.unlocked()?WHITE:MUTED;
+                centerFit(t(region.title()),mid,a.y()+312,27,a.width()-35,color);
+                centerFit(t(region.focus()),mid,a.y()+275,20,a.width()-20,MUTED);
+                batch.setColor(1,1,1,status.unlocked()?1:.45f);
+                art.floor(batch,Biome.forLevel(region.last()),a.x()+12,a.y()+164,a.width()-24,94);
+                batch.setColor(Color.WHITE);
+                centerFit(t("Missions")+" "+status.wins()+"/4  ·  "+status.stars()+"/12★",mid,a.y()+111,21,a.width()-18,color);
+                centerFit(t("Sectors")+" "+status.sectors()+"/6  ·  "+t("Medals")+" "+status.medals()+"/18",mid,a.y()+79,19,a.width()-16,MUTED);
+                String label=status.mastered()?"Mastered":status.conquered()?"Conquered":status.unlocked()?"Explore region":"Locked";
+                centerFit(t(label),mid,a.y()+34,23,a.width()-20,status.mastered()?GOLD:status.unlocked()?MINT:MUTED);
+            }
+            centerFit(t("Sectors")+" "+progress.expeditions().cleared()+"/"+Expedition.COUNT,MenuLayout.EXPEDITIONS.centerX(),164,24,216,WHITE);
+            centerFit(t("Practice"),MenuLayout.SKIRMISH.centerX(),164,24,216,WHITE);
+            centerFit(t("Expeditions"),MenuLayout.WORLD_RUNS.centerX(),164,24,216,WHITE);
+            centerFit(t("Colony"),MenuLayout.WORLD_COLONY.centerX(),164,24,216,WHITE);
+            fit(progress.completedCount()==CampaignLevel.values().length?t("CAMPAIGN COMPLETE"):
+                t("NEXT MISSION")+"  ·  "+t(progress.continueLevel().title()),280,91,24,740,MINT);
+            fit(t("Earn seals with 3 stars and 3 medals per map."),280,56,20,740,MUTED);
         }else if(page==MenuLayout.Page.EXPEDITION_HUB){
             heading(t("Expeditions"),65,665,UiTypography.TITLE,970,WHITE);
             fit(t("Several battles, one colony. Mutations change your next battles."),65,604,27,970,MUTED);
@@ -397,7 +426,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             batch.draw(art.nest(base.getOwner(),1),x-17,y-17,34,34);
         }
-        fit(t(biome.title),84,185,23,500,MUTED);
+        fit(t(CampaignRegion.forSector(sector).title())+" · "+t(biome.title),84,185,23,500,MUTED);
         fit(t(expedition.control()?"Hold the relay":"Total conquest"),642,520,31,375,WHITE);
         fit(t(expedition.control()?"Hold the golden relay for 20 seconds.":"Eliminate all enemy bases and armies."),642,470,24,375,MUTED);
         if(expedition.control())fit(t("Both sides can win by holding it."),642,437,22,375,MUTED);
@@ -409,7 +438,7 @@ final class MenuScreen extends ScreenAdapter {
         fit(t("Best time")+": "+(record==null?t("No record"):preciseTime(record.ticks())),
             642,228,27,375,GOLD);
         fit(t("Single battle · permanent medals"),642,181,22,375,MUTED);
-        centerFit(t("Campaign"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
+        centerFit(t("World map"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
         if(sector>1)centerFit(t("Previous"),MenuLayout.EXP_PREV.centerX(),72,25,155,WHITE);
         if(sector<progress.frontier())centerFit(t("Next"),MenuLayout.EXP_NEXT.centerX(),72,25,155,WHITE);
         action(t(record==null?"Play":"Replay"),MenuLayout.EXP_PLAY.centerX(),72,UiTypography.ACTION,335,INK);
@@ -757,11 +786,12 @@ final class MenuScreen extends ScreenAdapter {
     };}
     private String starterName(Starter s){return t(switch(s){case BALANCED->"Balanced";case NETWORK->"Network colony";case VANGUARD->"Vanguard colony";});}
     private List<HudLayout.Area> masteryAreas(){
-        List<HudLayout.Area> list=new ArrayList<>();list.add(MenuLayout.BACK);
+        List<HudLayout.Area> list=new ArrayList<>();list.add(MenuLayout.BACK);list.add(MenuLayout.COLONY_WORLD);
         for(int i=0;i<4;i++)list.add(MenuLayout.masteryTab(i));
         if(masteryTab==3&&!game.mastery().blocked()){list.add(MenuLayout.MASTER_COPY);list.add(MenuLayout.MASTER_IMPORT);}return list;
     }
     private MenuLayout.Choice masteryPick(float x,float y){
+        if(MenuLayout.COLONY_WORLD.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.CAMPAIGN_HUB,null);
         if(MenuLayout.BACK.contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.BACK,null);
         for(int i=0;i<4;i++)if(MenuLayout.masteryTab(i).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.values()[MenuLayout.Action.MASTER_ACH.ordinal()+i],null);
         if(masteryTab==3&&!game.mastery().blocked()){
@@ -772,7 +802,7 @@ final class MenuScreen extends ScreenAdapter {
     }
     private void masteryShapes(){
         MasteryProfile p=game.mastery().profile();
-        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
+        button(MenuLayout.BACK,UiSurface.Role.SECONDARY);button(MenuLayout.COLONY_WORLD,UiSurface.Role.SECONDARY);
         for(int i=0;i<4;i++)button(MenuLayout.masteryTab(i),i==masteryTab?UiSurface.Role.SELECTED:UiSurface.Role.SECONDARY);
         if(masteryTab==3){
             panel(65,145,970,330,DARK_GLASS);
@@ -792,9 +822,11 @@ final class MenuScreen extends ScreenAdapter {
     private void masteryText(){
         MasteryProfile p=game.mastery().profile();
         heading(t("Colony profile"),65,665,40,720,WHITE);
-        fit(t("Achievements")+" "+p.achievements()+"/6  •  "+t("Mutations")+" "+p.mutations()+"/6  •  "+t("Biomes")+" "+p.biomes()+"/8",65,613,25,900,MUTED);
+        var progress=campaign.progress();
+        fit(CampaignRegion.conqueredCount(progress)+"/4 "+t("regions conquered")+"  ·  "+CampaignRegion.masteredCount(progress)+"/4 "+t("mastery seals"),65,613,25,700,MUTED);
+        centerFit(t("World map"),MenuLayout.COLONY_WORLD.centerX(),MenuLayout.COLONY_WORLD.centerY(),24,210,WHITE);
         String[] tabs={"Achievements","Mutations","Biomes","Records"};
-        for(int i=0;i<tabs.length;i++){HudLayout.Area a=MenuLayout.masteryTab(i);centerFit(t(tabs[i]),a.centerX(),a.centerY(),25,a.width()-22,i==masteryTab?INK:WHITE);}
+        for(int i=0;i<tabs.length;i++){HudLayout.Area a=MenuLayout.masteryTab(i);String count=switch(i){case 0->" "+p.achievements()+"/6";case 1->" "+p.mutations()+"/6";case 2->" "+p.biomes()+"/8";default->"";};centerFit(t(tabs[i])+count,a.centerX(),a.centerY(),25,a.width()-22,i==masteryTab?INK:WHITE);}
         centerFit(t("Home"),MenuLayout.BACK.centerX(),72,28,190,WHITE);
         if(masteryTab==0){
             for(Achievement a:Achievement.values()){
@@ -1120,12 +1152,14 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.back(width),UiSurface.Role.SECONDARY);
         if(levelPage>0)button(MenuLayout.previous(width),UiSurface.Role.SECONDARY);
         if(levelPage<MenuLayout.pageCount()-1)button(MenuLayout.next(width),UiSurface.Role.SECONDARY);
+        button(MenuLayout.REGION_SECTORS,CampaignRegion.values()[levelPage].sectorsAvailable(progress)?UiSurface.Role.SECONDARY:UiSurface.Role.DISABLED);
         for(Difficulty d:DIFFICULTIES)difficultyButton(d,width);
     }
     private void levelText(CampaignProgress progress) {
         float left=MenuLayout.contentLeft(viewport.getWorldWidth());
-        heading(t("Missions"),left+45,668,UiTypography.TITLE,510,WHITE);
-        text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),left+46,608,27,MUTED);
+        var region=CampaignRegion.values()[levelPage];
+        heading(t(region.title()),left+45,668,UiTypography.TITLE,510,WHITE);
+        text(region.status(progress).wins()+" / "+CampaignRegion.MISSIONS+" "+t("missions cleared"),left+46,608,27,MUTED);
         float width=viewport.getWorldWidth();
         text(t("Difficulty"),MenuLayout.difficulty(Difficulty.EASY,width).x(),682,19,MUTED);
         for(Difficulty d:DIFFICULTIES){
@@ -1147,10 +1181,11 @@ final class MenuScreen extends ScreenAdapter {
             centerFit(t(cleared?"Replay":unlocked?"Play":"Locked"),unlocked?mid:mid+14,a.y()+52,unlocked?27:23,a.width()-60,unlocked?INK:MUTED);
         }
         HudLayout.Area back=MenuLayout.back(viewport.getWorldWidth());
-        centerFit(t("Campaign"),back.centerX(),back.centerY(),28,188,WHITE);
+        centerFit(t("World map"),back.centerX(),back.centerY(),28,188,WHITE);
         if(levelPage>0)centerFit(t("Previous"),MenuLayout.previous(width).centerX(),72,25,145,WHITE);
         if(levelPage<MenuLayout.pageCount()-1)centerFit(t("Next"),MenuLayout.next(width).centerX(),72,25,145,WHITE);
         center((levelPage+1)+" / "+MenuLayout.pageCount(),550,72,25,MUTED);
+        centerFit(t(region.sectorsAvailable(progress)?"Region sectors":"Sectors locked"),MenuLayout.REGION_SECTORS.centerX(),72,23,230,region.sectorsAvailable(progress)?WHITE:MUTED);
     }
     static String formatTime(long ticks) {
         long seconds=ticks/20;
@@ -1294,6 +1329,8 @@ final class MenuScreen extends ScreenAdapter {
             case CONTINUE -> recommended();
             case LEVEL -> game.openBattle(choice.level());
             case CAMPAIGN_HUB -> page=MenuLayout.Page.CAMPAIGN_HUB;
+            case REGION -> {page=MenuLayout.Page.LEVELS;levelPage=MenuLayout.pageOf(choice.level());}
+            case REGION_SECTORS -> {selectSector(CampaignRegion.of(choice.level()).recommendedSector(campaign.progress()));page=MenuLayout.Page.EXPEDITIONS;}
             case EXPEDITION_HUB -> {refreshActiveRuns();page=MenuLayout.Page.EXPEDITION_HUB;}
             case ACTIVE_0,ACTIVE_1,ACTIVE_2,ACTIVE_3 -> openActive(activeRuns.get(activePage*4+choice.action().ordinal()-MenuLayout.Action.ACTIVE_0.ordinal()));
             case ACTIVE_PREV -> activePage--;
@@ -1393,7 +1430,10 @@ final class MenuScreen extends ScreenAdapter {
                     if (game.lab()) candidates.add(MenuLayout.FRONT_PICK);
                     candidates.addAll(List.of(MenuLayout.HOME_CAMPAIGN,MenuLayout.HOME_EXPEDITIONS,MenuLayout.MASTERY,MenuLayout.SETTINGS));
                 }
-                case CAMPAIGN_HUB -> candidates.addAll(List.of(MenuLayout.LEVELS,MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.BACK));
+                case CAMPAIGN_HUB -> {
+                    for(CampaignRegion r:CampaignRegion.values())candidates.add(MenuLayout.region(r));
+                    candidates.addAll(List.of(MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.WORLD_RUNS,MenuLayout.WORLD_COLONY,MenuLayout.BACK));
+                }
                 case EXPEDITION_HUB -> candidates.addAll(List.of(MenuLayout.EVOLUTION,MenuLayout.ROUTE,MenuLayout.CHALLENGES,MenuLayout.BACK));
                 case PRACTICE -> {
                     for(Difficulty d:DIFFICULTIES)candidates.add(MenuLayout.difficulty(d,1100));
@@ -1414,6 +1454,7 @@ final class MenuScreen extends ScreenAdapter {
                     candidates.add(MenuLayout.back(width));
                     if(levelPage>0)candidates.add(MenuLayout.previous(width));
                     if(levelPage<MenuLayout.pageCount()-1)candidates.add(MenuLayout.next(width));
+                    if(CampaignRegion.values()[levelPage].sectorsAvailable(campaign.progress()))candidates.add(MenuLayout.REGION_SECTORS);
                 }
                 case SETTINGS -> {candidates.add(MenuLayout.MUSIC);candidates.add(MenuLayout.EFFECTS);
                     candidates.add(MenuLayout.MOTION);candidates.add(MenuLayout.LANGUAGE);candidates.add(MenuLayout.QUALITY);

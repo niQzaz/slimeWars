@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.Disposable;
 import io.github.niqzaz.slimewars.match.*;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import io.github.niqzaz.slimewars.campaign.CampaignLevel;
+import io.github.niqzaz.slimewars.campaign.CampaignRegion;
 import io.github.niqzaz.slimewars.campaign.TutorialGuide;
 import io.github.niqzaz.slimewars.model.*;
 
@@ -764,6 +765,10 @@ final class WorldRenderer implements Disposable {
             String result=(medals&2)!=0?t("Speed medal earned"):t("Win within")+" "+sector.speedSeconds()+" "+t("sec");
             result+=" / "+((medals&4)!=0?t("Trail medal earned"):t("Build a level II trail and win"));
             fitCenter(result,550,384,21,496,FADED);
+         }else if(rated&&level!=null&&level==CampaignRegion.of(level).last()){
+            String regionResult=t("Region conquered")+" · "+t(CampaignRegion.of(level).title());
+            if(level.next()!=null)regionResult+=" / "+t("Next region")+" "+t(CampaignRegion.of(level.next()).title());
+            fitCenter(regionResult,550,384,22,496,GOLD);
         }else if(rated&&level.stars(session.getTick())<3)
             fitCenter(t("3-star goal")+" ≤ "+MenuScreen.formatTime(level.goldSeconds()*20L),550,384,23,496,FADED);
         else if(evolution&&paused&&(session.getWorld().biome()!=BiomeRule.NONE||!session.getWorld().evolution().mutations().isEmpty())){

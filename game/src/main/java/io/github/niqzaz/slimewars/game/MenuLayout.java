@@ -7,7 +7,7 @@ import java.util.Objects;
 /** Four landscape cards per page. Drawn and actionable areas share coordinates. */
 final class MenuLayout {
     enum Page { HOME, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_RUNS, PRACTICE, LEVELS, SETTINGS, TOOLS, EXPEDITIONS, EVOLUTION, ROUTE, MASTERY, STARTER, CHALLENGES }
-    enum Action { NONE, CONTINUE, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_0, ACTIVE_1, ACTIVE_2, ACTIVE_3, ACTIVE_PREV, ACTIVE_NEXT, PRACTICE_TRAILS, PRACTICE_CLASSIC, FRONT_1, FRONT_2, FRONT_3, FRONT_4, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE, MASTERY, MASTER_ACH, MASTER_MUT, MASTER_BIO, MASTER_REC, MASTER_COPY, MASTER_IMPORT, STARTER, STARTER_0, STARTER_1, STARTER_2, CHALLENGES, CH_DAILY, CH_WEEKLY, CH_HISTORY, CH_PREV, CH_NEXT, CH_DATE, CH_TODAY, CH_COPY, CH_PASTE, CH_PLAY, CH_ROW_0, CH_ROW_1, CH_ROW_2, CH_ROW_3, CH_RUN_COPY }
+    enum Action { NONE, CONTINUE, CAMPAIGN_HUB, EXPEDITION_HUB, ACTIVE_0, ACTIVE_1, ACTIVE_2, ACTIVE_3, ACTIVE_PREV, ACTIVE_NEXT, PRACTICE_TRAILS, PRACTICE_CLASSIC, FRONT_1, FRONT_2, FRONT_3, FRONT_4, REGION, REGION_SECTORS, LEVELS, SKIRMISH, SETTINGS, BACK, LEVEL, MUSIC, EFFECTS, MOTION, LANGUAGE, QUALITY, PREVIOUS, NEXT, DIFFICULTY, TOOLS, COPY_PROGRESS, IMPORT_PROGRESS, DIAGNOSTICS, EXPEDITIONS, EXP_PLAY, EXP_PREV, EXP_NEXT, EVOLUTION, EV_START, EV_CONTINUE, EV_REWARD_0, EV_REWARD_1, EV_REWARD_2, EV_SKIP, ROUTE, RT_START, RT_CONTINUE, RT_BRANCH_0, RT_BRANCH_1, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2, RT_SKIP, RT_KEEP, RT_ADAPT, RT_REMOVE, MASTERY, MASTER_ACH, MASTER_MUT, MASTER_BIO, MASTER_REC, MASTER_COPY, MASTER_IMPORT, STARTER, STARTER_0, STARTER_1, STARTER_2, CHALLENGES, CH_DAILY, CH_WEEKLY, CH_HISTORY, CH_PREV, CH_NEXT, CH_DATE, CH_TODAY, CH_COPY, CH_PASTE, CH_PLAY, CH_ROW_0, CH_ROW_1, CH_ROW_2, CH_ROW_3, CH_RUN_COPY }
     record Choice(Action action, CampaignLevel level, Difficulty difficulty) {
         Choice(Action action,CampaignLevel level){this(action,level,null);}
     }
@@ -36,9 +36,15 @@ final class MenuLayout {
     static final HudLayout.Area HOME_CAMPAIGN=new HudLayout.Area(548,365,489,172);
     static final HudLayout.Area HOME_EXPEDITIONS=new HudLayout.Area(548,175,489,172);
     static final HudLayout.Area SETTINGS=new HudLayout.Area(800,42,237,76);
-    static final HudLayout.Area LEVELS=new HudLayout.Area(65,166,470,367);
-    static final HudLayout.Area EXPEDITIONS=new HudLayout.Area(553,337,482,196);
-    static final HudLayout.Area SKIRMISH=new HudLayout.Area(553,166,482,153);
+    static HudLayout.Area region(CampaignRegion region){
+        return new HudLayout.Area(65+246*region.ordinal(),220,232,346);
+    }
+    static final HudLayout.Area EXPEDITIONS=new HudLayout.Area(65,126,232,76);
+    static final HudLayout.Area SKIRMISH=new HudLayout.Area(311,126,232,76);
+    static final HudLayout.Area WORLD_RUNS=new HudLayout.Area(557,126,232,76);
+    static final HudLayout.Area WORLD_COLONY=new HudLayout.Area(803,126,232,76);
+    static final HudLayout.Area REGION_SECTORS=new HudLayout.Area(785,34,250,76);
+    static final HudLayout.Area COLONY_WORLD=new HudLayout.Area(804,604,231,54);
     static final HudLayout.Area EVOLUTION=new HudLayout.Area(65,247,470,286);
     static final HudLayout.Area ROUTE=new HudLayout.Area(553,247,482,286);
     static HudLayout.Area front(int index) {
@@ -96,7 +102,9 @@ final class MenuLayout {
             if(SETTINGS.contains(x,y))return new Choice(Action.SETTINGS,null);
         } else if(page==Page.CAMPAIGN_HUB) {
             if(BACK.contains(x,y))return new Choice(Action.BACK,null);
-            if(LEVELS.contains(x,y))return new Choice(Action.LEVELS,null);
+            for(CampaignRegion r:CampaignRegion.values())if(region(r).contains(x,y))return new Choice(Action.REGION,r.first());
+            if(WORLD_RUNS.contains(x,y))return new Choice(Action.EXPEDITION_HUB,null);
+            if(WORLD_COLONY.contains(x,y))return new Choice(Action.MASTERY,null);
             if(EXPEDITIONS.contains(x,y))return new Choice(Action.EXPEDITIONS,null);
             if(SKIRMISH.contains(x,y))return new Choice(Action.SKIRMISH,null);
         } else if(page==Page.EXPEDITION_HUB) {
@@ -132,6 +140,7 @@ final class MenuLayout {
             if(DIAGNOSTICS.contains(x,y))return new Choice(Action.DIAGNOSTICS,null);
         } else {
             if(back(width).contains(x,y))return new Choice(Action.BACK,null);
+            if(REGION_SECTORS.contains(x,y)&&CampaignRegion.values()[levelPage].sectorsAvailable(progress))return new Choice(Action.REGION_SECTORS,CampaignRegion.values()[levelPage].first());
             if(levelPage>0&&previous(width).contains(x,y))return new Choice(Action.PREVIOUS,null);
             if(levelPage<pageCount()-1&&next(width).contains(x,y))return new Choice(Action.NEXT,null);
             for(Difficulty d:Difficulty.values())if(difficulty(d,width).contains(x,y))return new Choice(Action.DIFFICULTY,null,d);

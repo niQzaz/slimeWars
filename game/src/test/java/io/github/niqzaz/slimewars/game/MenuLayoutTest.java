@@ -87,6 +87,25 @@ final class MenuLayoutTest {
                 MenuLayout.pick(MenuLayout.Page.LEVELS,a.centerX(),a.centerY(),p,width,3).action());
         }
     }
+    @Test void worldRegionAndUtilityHitTargetsSelectCorrectDestinations(){
+        CampaignProgress p=new CampaignProgress();
+        for(float width:new float[]{1100,1555}){
+            float end=0;
+            for(CampaignRegion r:CampaignRegion.values()){
+                var a=MenuLayout.region(r);assertTrue(a.x()>end);end=a.x()+a.width();
+                var choice=MenuLayout.pick(MenuLayout.Page.CAMPAIGN_HUB,a.centerX(),a.centerY(),p,width);
+                assertEquals(MenuLayout.Action.REGION,choice.action());assertEquals(r.first(),choice.level());
+            }
+            assertEquals(MenuLayout.Action.EXPEDITIONS,pick(MenuLayout.Page.CAMPAIGN_HUB,MenuLayout.EXPEDITIONS,p).action());
+            assertEquals(MenuLayout.Action.SKIRMISH,pick(MenuLayout.Page.CAMPAIGN_HUB,MenuLayout.SKIRMISH,p).action());
+            assertEquals(MenuLayout.Action.EXPEDITION_HUB,pick(MenuLayout.Page.CAMPAIGN_HUB,MenuLayout.WORLD_RUNS,p).action());
+            assertEquals(MenuLayout.Action.MASTERY,pick(MenuLayout.Page.CAMPAIGN_HUB,MenuLayout.WORLD_COLONY,p).action());
+            var sector=MenuLayout.REGION_SECTORS;
+            assertEquals(MenuLayout.Action.REGION_SECTORS,MenuLayout.pick(MenuLayout.Page.LEVELS,sector.centerX(),sector.centerY(),p,width,0).action());
+            assertEquals(MenuLayout.Action.NONE,MenuLayout.pick(MenuLayout.Page.LEVELS,sector.centerX(),sector.centerY(),p,width,1).action());
+        }
+    }
+
     private MenuLayout.Choice pick(MenuLayout.Page page,HudLayout.Area a,CampaignProgress p){
         return MenuLayout.pick(page,a.centerX(),a.centerY(),p);
     }

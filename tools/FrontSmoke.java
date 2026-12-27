@@ -13,7 +13,7 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
-    private boolean chapter;
+    private boolean chapter,world;
     private final int width, height;
     private final UiText language;
     private FrontSmoke(int w,int h,UiText language) { width=w; height=h; this.language=language; }
@@ -26,6 +26,7 @@ public final class FrontSmoke extends ApplicationAdapter {
         config.useVsync(false);
         var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
         smoke.chapter=args.length>3&&args[3].equals("chapter");
+        smoke.world=args.length>3&&args[3].equals("world");
         new Lwjgl3Application(smoke,config);
     }
     @Override public void create() {
@@ -35,7 +36,16 @@ public final class FrontSmoke extends ApplicationAdapter {
                 progress=progress.recordVictory(level,500);
             Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
         }
-        game=new SlimeWarsGame(true);
+        if(world){
+            CampaignProgress progress=new CampaignProgress();
+            for(CampaignLevel level:CampaignLevel.values())if(level.ordinal()<8)
+                progress=progress.recordVictory(level,level.ordinal()<4?100:60000);
+            ExpeditionProgress sectors=progress.expeditions();
+            for(int n=1;n<=8;n++)sectors=sectors.win(new io.github.niqzaz.slimewars.match.Expedition(n),Difficulty.NORMAL,100,n<=6?7:3);
+            progress=progress.withExpeditions(sectors);
+            Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
+        }
+        game=new SlimeWarsGame(!world);
         game.create();
         game.changeSettings(new PresentationSettings(false,false,false,language,Difficulty.NORMAL));
     }
@@ -111,7 +121,29 @@ public final class FrontSmoke extends ApplicationAdapter {
             game.openMissions(level);
         }
     }
+    private void worldFrame(){
+        float w=width*700f/height;
+        switch(step++){
+            case 0 -> {frames(8);tap(MenuLayout.HOME_CAMPAIGN);}
+            case 1 -> {frames(8);shot("world");tap(MenuLayout.region(CampaignRegion.BORDERLANDS));}
+            case 2 -> {
+                frames(8);shot("world-locked");
+                tap(MenuLayout.card(CampaignLevel.AMBER_BREACH,w));
+                if(!(game.getScreen() instanceof MenuScreen))throw new AssertionError("Locked mission launched");
+                tap(MenuLayout.back(w));
+            }
+            case 3 -> {frames(8);tap(MenuLayout.region(CampaignRegion.VERDANT));}
+            case 4 -> {frames(8);shot("world-region");tap(MenuLayout.REGION_SECTORS);}
+            case 5 -> {frames(8);shot("world-sector");tap(MenuLayout.BACK);}
+            case 6 -> {frames(8);tap(MenuLayout.WORLD_COLONY);}
+            case 7 -> {frames(8);shot("world-colony");tap(MenuLayout.COLONY_WORLD);}
+            case 8 -> {frames(8);tap(MenuLayout.region(CampaignRegion.MYCELIUM));}
+            case 9 -> {frames(8);tap(MenuLayout.card(CampaignLevel.ROOTWORKS,w));}
+            case 10 -> {checkBattle();shot("world-next-mission");Gdx.app.exit();}
+        }
+    }
     @Override public void render() {
+        if(world){worldFrame();return;}
         if(chapter){chapterFrame();return;}
         switch(step++) {
             case 0 -> {
