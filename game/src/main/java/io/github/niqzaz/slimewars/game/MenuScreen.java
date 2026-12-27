@@ -47,6 +47,7 @@ final class MenuScreen extends ScreenAdapter {
     private final MenuInput input=new MenuInput();
     private MenuLayout.Page page;
     private int levelPage,sector,activePage;
+    private boolean practiceFromWorld;
     private List<PlayerJourney.Active> activeRuns=List.of();
     private int masteryTab;
     private ChallengeSpec challenge, selectedChallenge;
@@ -253,11 +254,6 @@ final class MenuScreen extends ScreenAdapter {
                         shapes.setColor(i<status.wins()?MINT:BORDER);shapes.circle(x,a.y()+144,10,20);
                         if(i>=status.wins()){shapes.setColor(PANEL);shapes.circle(x,a.y()+144,6,16);}
                     }
-                    if(status.conquered()){
-                        shapes.setColor(status.mastered()?GOLD:MINT);
-                        float x=a.x()+a.width()-25,y=a.y()+a.height()-24;
-                        shapes.triangle(x-9,y,x,y+12,x+9,y);shapes.triangle(x-9,y,x+9,y,x,y-12);
-                    }
                 }
                 for(var a:List.of(MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.WORLD_RUNS,MenuLayout.WORLD_COLONY))
                     button(a,UiSurface.Role.SECONDARY);
@@ -301,7 +297,7 @@ final class MenuScreen extends ScreenAdapter {
         return active!=null?active.status(ui()):t(run==null?"Not started":"New run");
     }
     private void hubText(CampaignProgress progress){
-        centerFit(t(page==MenuLayout.Page.PRACTICE && !game.lab()?"World map":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
+        centerFit(t(page==MenuLayout.Page.PRACTICE && (!game.lab()||practiceFromWorld)?"World map":"Home"),MenuLayout.BACK.centerX(),72,27,188,WHITE);
         if(page==MenuLayout.Page.CAMPAIGN_HUB){
             heading(t("World map"),65,665,UiTypography.TITLE,970,WHITE);
             fit(CampaignRegion.conqueredCount(progress)+"/4 "+t("regions conquered")+"  ·  "+
@@ -922,7 +918,7 @@ final class MenuScreen extends ScreenAdapter {
         if(challenge!=null&&(page==MenuLayout.Page.ROUTE||page==MenuLayout.Page.EVOLUTION)){
             selectedChallenge=challenge;openChallengeHub();return;
         }
-        page=game.lab() && page==MenuLayout.Page.PRACTICE ? MenuLayout.Page.HOME : MenuLayout.parent(page,false);
+        page=game.lab() && page==MenuLayout.Page.PRACTICE && !practiceFromWorld ? MenuLayout.Page.HOME : MenuLayout.parent(page,false);
         if(page==MenuLayout.Page.HOME||page==MenuLayout.Page.EXPEDITION_HUB)refreshActiveRuns();
         toolsStatus="";
     }
@@ -1335,7 +1331,7 @@ final class MenuScreen extends ScreenAdapter {
             case ACTIVE_0,ACTIVE_1,ACTIVE_2,ACTIVE_3 -> openActive(activeRuns.get(activePage*4+choice.action().ordinal()-MenuLayout.Action.ACTIVE_0.ordinal()));
             case ACTIVE_PREV -> activePage--;
             case ACTIVE_NEXT -> activePage++;
-            case SKIRMISH -> page=MenuLayout.Page.PRACTICE;
+            case SKIRMISH -> {practiceFromWorld=page==MenuLayout.Page.CAMPAIGN_HUB;page=MenuLayout.Page.PRACTICE;}
             case FRONT_1,FRONT_2,FRONT_3,FRONT_4 ->
                 game.openFront(FrontMap.values()[choice.action().ordinal()-MenuLayout.Action.FRONT_1.ordinal()]);
             case PRACTICE_TRAILS -> game.openPractice(true);

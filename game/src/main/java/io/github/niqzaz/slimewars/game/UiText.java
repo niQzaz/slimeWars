@@ -67,7 +67,7 @@ enum UiText {
         e("Explore region","Открыть регион"),
         e("Region sectors","Секторы региона"),
         e("Sectors locked","Секторы закрыты"),
-        e("Earn seals with 3 stars and 3 medals per map.","Печать за 3 звезды в каждой миссии и 3 медали в секторе."),
+        e("Earn seals with 3 stars and 3 medals per map.","Печать за 3★ в каждой миссии и 3 медали в каждом секторе."),
         e("Region conquered","Регион захвачен"),
         e("Next region","Следующий регион"),
         e("Colony","Колония"),

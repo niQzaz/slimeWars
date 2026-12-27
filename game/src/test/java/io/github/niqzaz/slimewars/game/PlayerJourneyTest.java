@@ -53,7 +53,9 @@ class PlayerJourneyTest {
             assertNotEquals(MenuLayout.Action.ROUTE,MenuLayout.pick(MenuLayout.Page.EXPEDITIONS,a.centerX(),a.centerY(),p).action());
         }
         checkAreas(List.of(MenuLayout.CONTINUE,MenuLayout.HOME_CAMPAIGN,MenuLayout.HOME_EXPEDITIONS,MenuLayout.MASTERY,MenuLayout.SETTINGS));
-        checkAreas(List.of(MenuLayout.BACK,MenuLayout.LEVELS,MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH));
+        var worldAreas=new java.util.ArrayList<HudLayout.Area>(List.of(MenuLayout.BACK,MenuLayout.EXPEDITIONS,MenuLayout.SKIRMISH,MenuLayout.WORLD_RUNS,MenuLayout.WORLD_COLONY));
+        for(CampaignRegion region:CampaignRegion.values())worldAreas.add(MenuLayout.region(region));
+        checkAreas(worldAreas);
         checkAreas(List.of(MenuLayout.BACK,MenuLayout.EVOLUTION,MenuLayout.ROUTE,MenuLayout.CHALLENGES));
     }
     private void checkAreas(List<HudLayout.Area> areas){
