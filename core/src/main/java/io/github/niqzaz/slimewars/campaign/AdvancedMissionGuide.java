@@ -11,6 +11,8 @@ public final class AdvancedMissionGuide {
             case SHELL_PASS -> capture(world,BaseRole.FORTRESS,"Break the shield","Fortresses absorb every third enemy slime. Send a larger force.");
             case CURRENT_GATE -> relay(world);
             case MYCELIAL_SIEGE -> network(world);
+            case AMBER_BREACH,BIFURCATED_FRONT,CITADEL_BREACH -> gates(world);
+            case FLOODED_FLANK -> capture(world,BaseRole.NURSERY,"Grow your reserve","Secure the nursery and protect your exposed relay.");
             default -> null;
         };
     }
@@ -54,9 +56,26 @@ public final class AdvancedMissionGuide {
         return capture(world,BaseRole.RELAY,"Build a living network","Secure relays and link friendly bases; protect the junctions.");
     }
 
+    private static TutorialGuide.Hint gates(GameWorld world) {
+        for (Border.Gate gate:world.border().gates()) {
+            Base near=world.getBase(gate.leftId()), far=world.getBase(gate.rightId());
+            if(near.getOwner()!=Faction.PLAYER)
+                return toward(world,near,"Recover the post","Recover your gate post before crossing.");
+            if(far.getOwner()==Faction.PLAYER)continue;
+            long need=far.rawForDamage(far.getGarrison()+5);
+            if(near.getGarrison()>=need)
+                return new TutorialGuide.Hint("Cross the gate","Send a separate order between the facing posts.",near.getId(),far.getId());
+            return toward(world,near,"Supply the gate","Reinforce the near post, then cross with a separate order.");
+        }
+        for(Base target:world.getBases())if(target.getOwner()!=Faction.PLAYER)
+            for(Base source:world.getBases())if(source.getOwner()==Faction.PLAYER&&source.getGarrison()>1&&world.canMarch(source,target))
+                return new TutorialGuide.Hint("Secure the far bank","Use the captured post to attack the rival rear.",source.getId(),target.getId());
+        return new TutorialGuide.Hint("Press the advantage","Reinforce your front, then finish the rival.",0,0);
+    }
+
     private static TutorialGuide.Hint toward(GameWorld world,Base target,String title,String detail) {
         Base source=null;
-        for(Base b:world.getBases())if(b!=target&&b.getOwner()==Faction.PLAYER&&b.getGarrison()>1) {
+        for(Base b:world.getBases())if(world.canMarch(b,target)&&b.getOwner()==Faction.PLAYER&&b.getGarrison()>1) {
             if(source==null||b.getPosition().distanceTo(target.getPosition())<source.getPosition().distanceTo(target.getPosition()))source=b;
         }
         return new TutorialGuide.Hint(title,detail,source==null?0:source.getId(),target.getId());

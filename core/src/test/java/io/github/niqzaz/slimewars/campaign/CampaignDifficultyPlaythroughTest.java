@@ -12,7 +12,7 @@ final class CampaignDifficultyPlaythroughTest {
     private record Order(int from,int to,DispatchShare share,double score) {}
     @Test void allActiveMapsAreWinnableAtEveryDifficultyWithLegalCommands(){
         for(CampaignLevel level:CampaignLevel.values()){
-            if(level.isTutorial())continue;
+            if(level.isTutorial()||level.isFrontChapter())continue; // FrontChapterTest exercises the new maps with legal supply.
             for(Difficulty difficulty:Difficulty.values()){
                 BattleSession session=winningRoute(level,difficulty,null);
                 assertNotNull(session,level.id()+"/"+difficulty);

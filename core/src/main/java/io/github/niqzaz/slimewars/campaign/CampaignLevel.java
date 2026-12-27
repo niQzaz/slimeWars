@@ -49,7 +49,24 @@ public enum CampaignLevel {
             role(p(3,330,220,60),BaseRole.FORTRESS), role(n(4,550,515,15),BaseRole.NURSERY),
             role(n(5,550,365,20),BaseRole.RELAY), role(n(6,550,220,16),BaseRole.FORTRESS),
             role(e(7,770,365,60,1),BaseRole.RELAY), role(e(8,950,515,59,1),BaseRole.NURSERY),
-            e(9,950,220,54,1)));
+            e(9,950,220,54,1))),
+    AMBER_BREACH("amber-breach", "Amber Breach", "GATE", "Supply the near post, then assault the facing tower.", new EnemyAi.Settings(115,38,8,2,true), 65, 110,
+        List.of(role(p(1,155,225,65),BaseRole.NURSERY), p(2,215,483,52),
+            role(p(3,405,350,24),BaseRole.RELAY), role(e(4,695,350,22,1),BaseRole.RELAY),
+            e(5,945,225,32,1), role(e(6,885,483,28,1),BaseRole.NURSERY))),
+    FLOODED_FLANK("flooded-flank", "Flooded Flank", "ASYMMETRY", "Expand from the nursery while defending the exposed outpost.", new EnemyAi.Settings(85,34,7,2,true), 70, 115,
+        List.of(role(p(1,150,250,108),BaseRole.NURSERY), role(p(2,350,470,37),BaseRole.RELAY),
+            role(n(3,340,230,10),BaseRole.NURSERY), n(4,550,240,15), role(n(5,550,480,18),BaseRole.FORTRESS),
+            e(6,760,480,40,1), role(e(7,950,250,38,1),BaseRole.NURSERY), e(8,950,500,28,1))),
+    BIFURCATED_FRONT("bifurcated-front", "Twin Gates", "TWO GATES", "Supply both crossings and exploit the weaker flank.", new EnemyAi.Settings(65,30,7,2,true), 85, 135,
+        List.of(role(p(1,155,225,58),BaseRole.NURSERY), p(2,155,485,55),
+            role(p(3,410,230,20),BaseRole.RELAY), p(4,410,475,28),
+            role(e(5,690,230,18,1),BaseRole.RELAY), role(e(6,690,475,32,1),BaseRole.FORTRESS),
+            e(7,945,225,32,1), role(e(8,945,485,40,1),BaseRole.NURSERY))),
+    CITADEL_BREACH("citadel-breach", "Citadel Breach", "SIEGE", "Build reserves to break the fortified gate and capture the citadel.", new EnemyAi.Settings(50,26,6,2,true), 100, 160,
+        List.of(role(p(1,145,225,108),BaseRole.NURSERY), p(2,145,485,86), role(n(3,345,205,12),BaseRole.NURSERY),
+            role(p(4,410,380,35),BaseRole.RELAY), role(e(5,690,380,30,1),BaseRole.FORTRESS),
+            e(6,850,205,30,1), role(e(7,950,380,42,1),BaseRole.RELAY), role(e(8,850,525,34,1),BaseRole.NURSERY)));
 
     public record Nest(int id, int x, int y, Faction owner, int garrison, double production, BaseRole role) {
         public Nest(int id,int x,int y,Faction owner,int garrison,double production) {
@@ -72,6 +89,15 @@ public enum CampaignLevel {
     public String description() { return description; }
     public List<Nest> nests() { return nests; }
     public boolean hasSpecializations() { return ordinal()>=ROOTWORKS.ordinal(); }
+    public boolean isFrontChapter() { return ordinal()>=AMBER_BREACH.ordinal(); }
+    public Border border() {
+        return switch(this) {
+            case AMBER_BREACH -> new Border(550,List.of(new Border.Gate(3,4,350)));
+            case BIFURCATED_FRONT -> new Border(550,List.of(new Border.Gate(3,5,230),new Border.Gate(4,6,475)));
+            case CITADEL_BREACH -> new Border(550,List.of(new Border.Gate(4,5,380)));
+            default -> Border.OPEN;
+        };
+    }
     public boolean isTutorial() { return this == FIRST_CONTACT; }
     public EnemyAi.Settings opponentSettings() { return opponent; }
     public CampaignLevel next() { return ordinal()+1 < values().length ? values()[ordinal()+1] : null; }
@@ -90,7 +116,7 @@ public enum CampaignLevel {
     public BattleSession newSession() { return newSession(Difficulty.NORMAL); }
     public BattleSession newSession(Difficulty difficulty) {
         java.util.Objects.requireNonNull(difficulty);
-        GameWorld world=new GameWorld(true);
+        GameWorld world=new GameWorld(true, io.github.niqzaz.slimewars.evolution.EvolutionRules.NONE, BiomeRule.NONE, border());
         for (Nest nest : nests) world.addBase(new Base(nest.id(), new Position(nest.x(),nest.y()),
             nest.owner(),nest.garrison(),nest.production(),nest.role()));
         return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(hasSpecializations()?opponent.withStrategy():opponent)));

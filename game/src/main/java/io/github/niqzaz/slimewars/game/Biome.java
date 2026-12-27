@@ -24,6 +24,8 @@ enum Biome {
             case SPORE_RING->SWAMP;case HEART_OF_GEL->HEART;
             case ROOTWORKS->MUSHROOM;case SHELL_PASS->CRYSTAL;
             case CURRENT_GATE->RUINS;case MYCELIAL_SIEGE->SWAMP;
+            case AMBER_BREACH->FOREST;case FLOODED_FLANK->RUINS;
+            case BIFURCATED_FRONT->VOLCANO;case CITADEL_BREACH->CRYSTAL;
         };
     }
     int column(){return ordinal()%2;}

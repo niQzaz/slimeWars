@@ -7,11 +7,13 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.utils.ScreenUtils;
 import io.github.niqzaz.slimewars.ai.Difficulty;
 import java.nio.file.Files;
+import io.github.niqzaz.slimewars.campaign.*;
 
 /** Render real application screens and drive the input processor in an isolated desktop profile. */
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
+    private boolean chapter;
     private final int width, height;
     private final UiText language;
     private FrontSmoke(int w,int h,UiText language) { width=w; height=h; this.language=language; }
@@ -22,9 +24,17 @@ public final class FrontSmoke extends ApplicationAdapter {
         config.setWindowedMode(w,h);
         config.disableAudio(true);
         config.useVsync(false);
-        new Lwjgl3Application(new FrontSmoke(w,h,UiText.valueOf(args[2])),config);
+        var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
+        smoke.chapter=args.length>3&&args[3].equals("chapter");
+        new Lwjgl3Application(smoke,config);
     }
     @Override public void create() {
+        if(chapter){
+            CampaignProgress progress=new CampaignProgress();
+            for(CampaignLevel level:CampaignLevel.values())if(level!=CampaignLevel.CITADEL_BREACH)
+                progress=progress.recordVictory(level,500);
+            Gdx.app.getPreferences("slimewars-campaign").putString("snapshot",ProgressCodec.encode(progress)).flush();
+        }
         game=new SlimeWarsGame(true);
         game.create();
         game.changeSettings(new PresentationSettings(false,false,false,language,Difficulty.NORMAL));
@@ -79,7 +89,30 @@ public final class FrontSmoke extends ApplicationAdapter {
         input().keyDown(Input.Keys.BACK);
         tap(HudLayout.RESUME);
     }
+    private void chapterFrame() {
+        int turn=step++;
+        if(turn==0){game.openMissions(CampaignLevel.AMBER_BREACH);return;}
+        if(turn==9){Gdx.app.exit();return;}
+        CampaignLevel level=CampaignLevel.values()[CampaignLevel.AMBER_BREACH.ordinal()+(turn-1)/2];
+        if(turn%2==1){
+            frames(8);
+            if(turn==1)shot("chapter-menu");
+            tap(MenuLayout.card(level,width*700f/height));
+        } else {
+            checkBattle();
+            shot("chapter-"+level.id());
+            if(level==CampaignLevel.AMBER_BREACH){
+                input().touchDown(x(155),y(225),0,0);
+                input().touchDragged(x(695),y(350),0);
+                DispatchGesture gesture=((BattleInputController)input()).getGesture();
+                if(gesture==null||!gesture.blocked())throw new AssertionError("Campaign gate bypass");
+                input().touchUp(x(695),y(350),0,0);
+            }
+            game.openMissions(level);
+        }
+    }
     @Override public void render() {
+        if(chapter){chapterFrame();return;}
         switch(step++) {
             case 0 -> {
                 frames(8);

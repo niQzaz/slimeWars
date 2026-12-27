@@ -40,7 +40,7 @@ final class CampaignTest {
     @Test void allMissionsClearedRemainReplayable(){
         CampaignProgress p=new CampaignProgress();
         for(CampaignLevel l:CampaignLevel.values())p=p.recordVictory(l,300);
-        assertEquals(12,p.completedCount());assertEquals(CampaignLevel.MYCELIAL_SIEGE,p.continueLevel());
+        assertEquals(16,p.completedCount());assertEquals(CampaignLevel.CITADEL_BREACH,p.continueLevel());
         for(CampaignLevel l:CampaignLevel.values())assertTrue(p.unlocked(l));
     }
     @Test void versionedRoundTripPreservesStableIdsAndBestTimes(){
@@ -62,10 +62,10 @@ final class CampaignTest {
         }
     }
     @Test void futureVersionPreservedEvenAfterVictory(){
-        Memory store=new Memory();store.data="v5|new-format";
+        Memory store=new Memory();store.data="v6|new-format";
         CampaignController c=new CampaignController(store);
         c.recordResult(FIRST,wonTutorial());
-        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v5|new-format",store.data);
+        assertTrue(c.progress().cleared(FIRST));assertEquals(0,store.writes);assertEquals("v6|new-format",store.data);
         assertFalse(c.warning().isEmpty());
     }
     @Test void victoryPersistsAndReloadOpensNextNotThird(){
@@ -201,7 +201,7 @@ final class CampaignTest {
             }
             if(level.opponentSettings()!=null){
                 int interval=level.opponentSettings().decisionIntervalTicks();
-                if(level==CampaignLevel.ROOTWORKS)previousInterval=Integer.MAX_VALUE;
+                if(level==CampaignLevel.ROOTWORKS||level==CampaignLevel.AMBER_BREACH)previousInterval=Integer.MAX_VALUE;
                 assertTrue(interval<previousInterval);previousInterval=interval;
             }
         }

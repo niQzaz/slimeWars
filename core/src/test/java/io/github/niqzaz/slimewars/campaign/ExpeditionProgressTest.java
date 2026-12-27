@@ -33,7 +33,7 @@ class ExpeditionProgressTest {
     @Test void invalidExpeditionDataCannotBeImported(){
         for(String bad:new String[]{"v4|e2:normal:100:3","v4|e1:normal:100:2","v4|e1:normal:100:1","v4|e1:normal:100:3|e1:normal:100:3","v4|e25:normal:100:3"})
             assertEquals(ProgressCodec.Status.CORRUPT,ProgressCodec.decode(bad).status(),bad);
-        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v5|something").status());
+        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v6|something").status());
     }
     @Test void allRecordsFitTransferAndCampaignWinsPreserveExpeditions(){
         CampaignProgress p=new CampaignProgress();

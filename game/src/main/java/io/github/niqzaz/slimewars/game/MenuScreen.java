@@ -203,7 +203,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.22.3":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.22.4":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){

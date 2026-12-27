@@ -7,13 +7,13 @@ import java.util.Map;
 import java.util.TreeMap;
 import io.github.niqzaz.slimewars.match.Expedition;
 
-/** v1 times migrate to Normal. v2 stores legacy records; v3 adds the expanded campaign; v4 adds expedition records. Newer saves are protected. */
+/** v1 times migrate to Normal. v2 stores legacy records; v3 adds the expanded campaign; v4 adds expedition records; v5 adds the front chapter. Newer saves are protected. */
 public final class ProgressCodec {
     public enum Status { READY, CORRUPT, FUTURE }
     public record Load(CampaignProgress progress, Status status) {}
     private ProgressCodec() {}
     public static String encode(CampaignProgress progress) {
-        StringBuilder text=new StringBuilder(progress.expeditions().cleared()>0?"v4":progress.cleared(CampaignLevel.ROOTWORKS)?"v3":"v2");
+        StringBuilder text=new StringBuilder(progress.cleared(CampaignLevel.AMBER_BREACH)?"v5":progress.expeditions().cleared()>0?"v4":progress.cleared(CampaignLevel.ROOTWORKS)?"v3":"v2");
         for (CampaignLevel level:CampaignLevel.values())
             for(Difficulty difficulty:Difficulty.values()){
                 if(level.recordDifficulty(difficulty)!=difficulty)continue;
@@ -33,10 +33,11 @@ public final class ProgressCodec {
         if (text==null || text.isEmpty()) return new Load(new CampaignProgress(),Status.READY);
         String[] parts=text.split("\\|",-1);
         boolean old=parts[0].equals("v1");
-        boolean expeditionVersion=parts[0].equals("v4");
+        boolean frontVersion=parts[0].equals("v5");
+        boolean expeditionVersion=parts[0].equals("v4")||frontVersion;
         boolean expanded=parts[0].equals("v3")||expeditionVersion;
         if (!old && !expanded && !parts[0].equals("v2")) {
-            return new Load(new CampaignProgress(),parts[0].matches("v[5-9][0-9]*|v[1-4][0-9]+")?Status.FUTURE:Status.CORRUPT);
+            return new Load(new CampaignProgress(),parts[0].matches("v[6-9][0-9]*|v[1-5][0-9]+")?Status.FUTURE:Status.CORRUPT);
         }
         try {
             EnumMap<CampaignLevel,Map<Difficulty,Long>> best=new EnumMap<>(CampaignLevel.class);
@@ -55,7 +56,7 @@ public final class ProgressCodec {
                 if (pair.length!=(old?2:3) || !pair[pair.length-1].matches("[0-9]+")) throw new IllegalArgumentException();
                 CampaignLevel level=null;
                 for (CampaignLevel candidate:CampaignLevel.values()) if(candidate.id().equals(pair[0])) level=candidate;
-                if(level==null || (!expanded && level.hasSpecializations()))throw new IllegalArgumentException();
+                if(level==null || (!expanded && level.hasSpecializations()) || (!frontVersion && level.isFrontChapter()))throw new IllegalArgumentException();
                 Difficulty difficulty=old?Difficulty.NORMAL:Difficulty.valueOf(pair[1].toUpperCase(Locale.ROOT));
                 if(level.recordDifficulty(difficulty)!=difficulty)throw new IllegalArgumentException();
                 Map<Difficulty,Long> times=best.computeIfAbsent(level,l->new EnumMap<>(Difficulty.class));

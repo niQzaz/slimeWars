@@ -521,7 +521,7 @@ final class WorldRenderer implements Disposable {
     private void drawHeader(BattleSession session, float worldWidth, CampaignLevel level,BattleFx fx,double clock,boolean reduced,String frameSummary) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Expedition sector=session.expedition();
-        fitLeft(session.front()!=null?FrontText.name(session.front(),ui):session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
+        fitLeft(session.front()!=null?FrontText.name(session.front(),ui):session.objective().apex()?ApexPresentation.name(session.objective(),ui)+" 5/5":session.evolutionStage()>0?t(runTitle(session))+" "+session.evolutionStage()+"/"+session.evolutionStages():sector!=null?t("Sector")+" "+sector.number():level==null?t("Practice"):t(level.isFrontChapter()?level.title():Biome.forLevel(level).title),left+29,664,30,worldWidth*.273f-42,WHITE);
         String subtitle=level!=null?String.format(Locale.ROOT,"%02d / %s",level.ordinal()+1,level.isTutorial()?t("TRAINING"):ui.difficulty(difficulty))
             :t(session.getWorld().isLivingTrailsEnabled()?"TRAILS":"CLASSIC")+" / "+ui.difficulty(difficulty);
         if(sector!=null||session.front()!=null){
@@ -592,7 +592,7 @@ final class WorldRenderer implements Disposable {
             fitLeft(FrontText.gateRule(session,ui),left+30,39,25,worldWidth-(expanded?585:150),GOLD);
             return;
         }
-        if (session.front()!=null && gesture!=null && gesture.hover()!=null) {
+        if ((session.front()!=null || !session.getWorld().border().gates().isEmpty()) && gesture!=null && gesture.hover()!=null) {
             var timing = MarchTiming.forOrder(session,gesture.sendingSources(),gesture.hover());
             if (timing!=null) {
                 drawTiming(timing, session, left+30, worldWidth-(expanded?585:150), gesture.hover());

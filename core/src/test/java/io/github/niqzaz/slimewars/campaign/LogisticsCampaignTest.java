@@ -28,7 +28,7 @@ final class LogisticsCampaignTest {
         for(CampaignLevel level:CampaignLevel.values())if(!level.hasSpecializations())
             for(Difficulty d:Difficulty.values())assertEquals(original.bestTicks(level,d),transferred.progress().bestTicks(level,d));
         assertEquals(ProgressCodec.Status.CORRUPT,ProgressCodec.decode(OLD+"|rootworks:normal:600").status());
-        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v5|future").status());
+        assertEquals(ProgressCodec.Status.FUTURE,ProgressCodec.decode("v6|future").status());
     }
     @Test void expandedSaveSupportsEveryRecordAtMaximumTickCount(){
         CampaignProgress full=new CampaignProgress();
@@ -38,12 +38,12 @@ final class LogisticsCampaignTest {
         assertTrue(code.length()<=ProgressTransfer.MAX_LENGTH);
         var transferred=ProgressTransfer.decode(code);
         assertEquals(ProgressCodec.Status.READY,transferred.status());
-        assertEquals(12,transferred.progress().completedCount());
+        assertEquals(16,transferred.progress().completedCount());
         assertEquals(code,ProgressTransfer.encode(transferred.progress()));
     }
     @Test void missionRolesAreImmutableAndIdenticalAcrossDifficulties(){
-        assertEquals(12,CampaignLevel.values().length);assertEquals(ROOTWORKS,HEART_OF_GEL.next());
-        assertNull(MYCELIAL_SIEGE.next());
+        assertEquals(16,CampaignLevel.values().length);assertEquals(ROOTWORKS,HEART_OF_GEL.next());
+        assertEquals(AMBER_BREACH,MYCELIAL_SIEGE.next());assertNull(CITADEL_BREACH.next());
         for(CampaignLevel level:CampaignLevel.values()){
             for(Difficulty d:Difficulty.values()){
                 var world=level.newSession(d).getWorld();

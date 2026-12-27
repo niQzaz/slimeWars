@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.niqzaz.slimewars'
         minSdk 26
         targetSdk 35
-        versionCode 32
-        versionName '0.22.3-dev'
+        versionCode 33
+        versionName '0.22.4-dev'
     }
 
     // Standalone, disposable playtest. Existing installations and their saves stay independent.
