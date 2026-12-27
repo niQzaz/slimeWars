@@ -111,15 +111,19 @@ final class CampaignTest {
     }
     @Test void tutorialNaturallyTeachesCaptureBoostAndVictory(){
         BattleSession s=FIRST.newSession();TutorialGuide guide=new TutorialGuide();
-        assertEquals(2,guide.hint(s.getWorld()).targetId());
-        guide.onAction(s.dispatchFrom(1,2));s.update(5);
+        assertEquals(2,guide.hint(s).targetId());
+        guide.onAction(s.dispatchFrom(1,2),s);s.update(5);
         assertEquals(Faction.PLAYER,s.getWorld().getBase(2).getOwner());
         assertTrue(s.getWorld().hasTrail(Faction.PLAYER,1,2));
-        assertTrue(guide.hint(s.getWorld()).title().contains("Ride"));
+        assertEquals(TutorialGuide.Cue.SHARE_QUARTER,guide.hint(s).cue());
+        s.setShare(DispatchShare.QUARTER);
+        assertEquals("2/4  Use a living trail",guide.hint(s).title());
         BattleSession.Action boosted=s.dispatchFrom(1,2);
         assertEquals(BattleSession.Action.SENT_BOOSTED,boosted);
-        guide.onAction(boosted);s.update(6);
-        assertEquals(3,guide.hint(s.getWorld()).targetId());
+        guide.onAction(boosted,s);s.update(6);
+        assertEquals(TutorialGuide.Cue.BASE,guide.hint(s).cue());
+        // Ignoring the upgrade hint does not prevent winning or recording a victory.
+        s.setShare(DispatchShare.ALL);
         assertEquals(BattleSession.Action.SENT,s.dispatchFrom(2,3));s.update(8);
         assertEquals(MatchState.VICTORY,s.getState());
     }
@@ -127,9 +131,11 @@ final class CampaignTest {
         BattleSession s=FIRST.newSession();TutorialGuide guide=new TutorialGuide();
         s.dispatchFrom(1,2);s.update(20);
         assertFalse(s.getWorld().hasTrail(Faction.PLAYER,1,2));
-        assertTrue(guide.hint(s.getWorld()).detail().contains("renew"));
+        s.setShare(DispatchShare.QUARTER);
+        assertEquals("2/4  Create a living trail",guide.hint(s).title());
+        assertEquals(2,guide.hint(s).targetId());
         s.dispatchFrom(1,2);s.update(6);
-        assertTrue(guide.hint(s.getWorld()).title().contains("Ride"));
+        assertEquals("2/4  Use a living trail",guide.hint(s).title());
     }
     @Test void v1SaveMigratesAndUnlocksFifthMission(){
         var load=ProgressCodec.decode("v1|first-contact:211|crossroads:530|split-stream:900|bloom-basin:1200");
