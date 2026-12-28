@@ -269,7 +269,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                 }
                 if(battle().getState()!=io.github.niqzaz.slimewars.match.MatchState.VICTORY)throw new AssertionError("Hold replay");
                 if(!saved.equals(diskCampaign()))throw new AssertionError("Campaign modified");
-                var records=new RematchRecords();
+                var records=new RematchRecords(java.nio.file.Paths.get(System.getProperty("user.home"),".slimewars","profile-v2"));records.read();
                 if(records.best(CampaignLevel.FIRST_CONTACT,Difficulty.NORMAL)!=battle().getTick()||
                     records.best(CampaignLevel.FIRST_CONTACT,Difficulty.HARD)!=0)throw new AssertionError("Rematch record");
                 shot("replay-win");tap(HudLayout.RESTART);
