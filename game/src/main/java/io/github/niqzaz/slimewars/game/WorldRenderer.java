@@ -836,6 +836,7 @@ final class WorldRenderer implements Disposable {
             int medals=sector.medals(session);
             String result=(medals&2)!=0?t("Speed medal earned"):t("Win within")+" "+sector.speedSeconds()+" "+t("sec");
             result+=" / "+((medals&4)!=0?t("Trail medal earned"):t("Build a level II trail and win"));
+            if(sector.number()==Expedition.COUNT&&hasNext)result=t("All 24 sectors cleared!");
             fitCenter(result,550,384,21,496,FADED);
          }else if(rated&&level!=null&&level==CampaignRegion.of(level).last()){
             String regionResult=t("Region conquered")+" · "+t(CampaignRegion.of(level).title());
@@ -868,8 +869,11 @@ final class WorldRenderer implements Disposable {
         }else{
             String primary=evolution?t(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):
                 hasNext?(sector!=null?(sector.number()==Expedition.COUNT?t("Colony"):t("Next sector")+" "+(sector.number()+1)):
-                    level.next()==null?t("World map"):t("Next:")+" "+t(level.next().title())):t(state==MatchState.VICTORY?"Replay":"Retry");
-            fitCenter(primary,HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,195,INK);
+                    level.next()==null?t("World map"):t("Next mission")):t(state==MatchState.VICTORY?"Replay":"Retry");
+            if(hasNext&&level!=null&&level.next()!=null){
+                fitCenter(primary,HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY()+15,29,195,INK);
+                fitCenter(t(level.next().title()),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY()-18,23,195,INK);
+            }else fitCenter(primary,HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,195,INK);
             centered(t(session.rematch()!=null?"Rematches":evolution?runBack(session):sector!=null?"Sectors":sandbox?"Practice":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(input.offersRematch()){
                 boolean moving=Rematch.route(level).size()>1;
