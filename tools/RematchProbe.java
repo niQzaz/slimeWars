@@ -22,7 +22,7 @@ public class RematchProbe {
                     (s.getState()==MatchState.RUNNING?"timeout":MatchState.evaluate(s.getWorld())==MatchState.RUNNING?"score":"elimination"));
             }
     }
-    private static void order(BattleSession s,Plan plan){
+    static void order(BattleSession s,Plan plan){
         var w=s.getWorld();var r=s.rematch();
         Base target=w.getBase(plan==Plan.FORECAST&&r.moving()&&r.untilSwitch()<100?r.next():r.active());
         var own=w.getBases().stream().filter(b->b.getOwner()==Faction.PLAYER).toList();

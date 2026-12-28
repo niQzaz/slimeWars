@@ -746,6 +746,7 @@ final class WorldRenderer implements Disposable {
                 hint=r.moving()?(ui==UiText.RU?"Далее база "+r.next()+" через "+seconds+" с · белая метка":
                     "Next base "+r.next()+" in "+seconds+" s · white marker"):
                     (ui==UiText.RU?"Потеря базы сбросит отсчёт. Подводи подкрепления.":"Losing the base resets the timer. Send reinforcements.");
+                hint=RematchAdvice.hint(session,ui,hint);
             }
             if (session.front()!=null) {
                 hint=FrontText.hint(session,ui);

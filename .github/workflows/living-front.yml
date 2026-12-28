@@ -1,7 +1,7 @@
 name: SlimeWars Living Front validation
 on:
   push:
-    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4, feature/world-progression-0.23.0, feature/onboarding-0.23.1, feature/replayability-0.23.2, feature/garden-0.24.0, feature/final-beta-0.25.0, feature/game-loop-0.25.1]
+    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4, feature/world-progression-0.23.0, feature/onboarding-0.23.1, feature/replayability-0.23.2, feature/garden-0.24.0, feature/final-beta-0.25.0, feature/game-loop-0.25.1, feature/rematch-balance-0.25.2]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,12 +23,14 @@ jobs:
       - name: Compare tactical openings
         run: |
           mkdir -p /tmp/front
-          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java tools/RecoveryProbe.java
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' FrontBalance > visual-evidence/center.csv
           test "$(wc -l < visual-evidence/center.csv)" = 457
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' GateProbe > visual-evidence/gates.csv
           test "$(wc -l < visual-evidence/gates.csv)" = 325
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' RematchProbe > visual-evidence/rematches.csv
+          java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' RecoveryProbe > visual-evidence/recovery.csv
+          test "$(wc -l < visual-evidence/recovery.csv)" = 577
           test "$(wc -l < visual-evidence/rematches.csv)" = 385
       - name: Exercise real menus, gestures, supply and straight gate assaults
         env:
@@ -46,18 +48,18 @@ jobs:
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size transfer
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size journey
           done
-          test "$(find visual-evidence -name '*.png' | wc -l)" = 168
+          test "$(find visual-evidence -name '*.png' | wc -l)" = 171
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SlimeWars-0.25.1-dev-QA
+          name: SlimeWars-0.25.2-dev-QA
           path: |
             visual-evidence/
             core/build/test-results/test/*.xml
             game/build/test-results/test/*.xml
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.25.1-dev-Desktop
+          name: SlimeWars-0.25.2-dev-Desktop
           path: lwjgl3/build/distributions/*.zip
   android:
     runs-on: ubuntu-latest
@@ -78,14 +80,14 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee android-verify.txt
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package:" badging.txt
-          grep -F "name='io.github.niqzaz.slimewars.beta251.lab' versionCode='39' versionName='0.25.1-dev'" badging.txt
-          grep -F "application-label:'SlimeWars Lab 0.25.1'" badging.txt
+          grep -F "name='io.github.niqzaz.slimewars.beta252.lab' versionCode='40' versionName='0.25.2-dev'" badging.txt
+          grep -F "application-label:'SlimeWars Lab 0.25.2'" badging.txt
           "$tools/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk > standard.txt
-          grep -F "name='io.github.niqzaz.slimewars' versionCode='39'" standard.txt
+          grep -F "name='io.github.niqzaz.slimewars' versionCode='40'" standard.txt
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.25.1-dev-Lab
+          name: SlimeWars-0.25.2-dev-Lab
           path: |
             android/build/outputs/apk/lab/android-lab.apk
             android-verify.txt
