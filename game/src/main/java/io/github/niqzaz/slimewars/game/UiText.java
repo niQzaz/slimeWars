@@ -415,6 +415,8 @@ enum UiText {
         e("Level select","Выбрать миссию"),e("Next level","Далее"),e("Retry","Повторить"),e("Levels","Миссии"),
         e("Replay mission","Повторить миссию"),e("Time","Время"),
         e("Beta tools","Бета-инструменты"),e("Progress and diagnostics","Прогресс и диагностика"),
+        e("Campaign, sector medals and times, rematch bests by difficulty.","Кампания, медали и время секторов, рекорды реваншей по сложности."),
+        e("Local only: runs, challenges and settings. Colony has a separate code.","Забеги, испытания и настройки остаются здесь. У колонии свой код."),
         e("Copy the code to a safe place before reinstalling.","Перед переустановкой сохрани код вне игры."),
         e("Import adds progress and keeps the best records.","Импорт добавит прогресс и сохранит лучшие рекорды."),
         e("Copy save code","Копировать код"),e("Import from clipboard","Импорт из буфера"),

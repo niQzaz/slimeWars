@@ -209,7 +209,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.23.2":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.25.0":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -1265,8 +1265,8 @@ final class MenuScreen extends ScreenAdapter {
     private void toolsText(CampaignProgress progress){
         heading(t("Progress and diagnostics"),65,659,UiTypography.TITLE,970,WHITE);
         text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),65,580,28,MINT);
-        fit(t("Copy the code to a safe place before reinstalling."),65,530,25,970,MUTED);
-        fit(t("Import adds progress and keeps the best records."),65,493,25,970,MUTED);
+        fit(t("Campaign, sector medals and times, rematch bests by difficulty."),65,530,25,970,MUTED);
+        fit(t("Local only: runs, challenges and settings. Colony has a separate code."),65,493,25,970,MUTED);
         centerFit(t("Copy save code"),MenuLayout.COPY_PROGRESS.centerX(),MenuLayout.COPY_PROGRESS.centerY(),30,430,INK);
         centerFit(t("Import from clipboard"),MenuLayout.IMPORT_PROGRESS.centerX(),MenuLayout.IMPORT_PROGRESS.centerY(),30,430,WHITE);
         if(!toolsStatus.isEmpty())fit(t(toolsStatus),65,320,25,970,toolsError?CORAL:MINT);
@@ -1279,13 +1279,13 @@ final class MenuScreen extends ScreenAdapter {
         try {
             String code=campaign.exportCode();
             if(code==null){toolsStatus="Save unavailable for transfer.";toolsError=true;return;}
-            Gdx.app.getClipboard().setContents(code);
+            TransferClipboard.copy(Gdx.app.getClipboard(),code);
             toolsStatus="Code copied. Save it outside the game.";toolsError=false;
         } catch(RuntimeException failure){toolsStatus="Clipboard unavailable.";toolsError=true;}
     }
     private void importProgress(){
         try {
-            CampaignController.ImportResult result=campaign.importCode(Gdx.app.getClipboard().getContents());
+            CampaignController.ImportResult result=campaign.importCode(TransferClipboard.read(Gdx.app.getClipboard()));
             toolsError=result!=CampaignController.ImportResult.IMPORTED&&result!=CampaignController.ImportResult.UNCHANGED;
             if(result==CampaignController.ImportResult.IMPORTED)game.refreshMastery();
             toolsStatus=switch(result){

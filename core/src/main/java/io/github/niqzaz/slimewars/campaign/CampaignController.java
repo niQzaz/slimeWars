@@ -12,6 +12,11 @@ public final class CampaignController {
         String read();
         void write(String snapshot);
     }
+    /** Campaign-only adapters retain the v1 API and format. */
+    public interface ProfileStorage extends Storage {
+        java.util.Map<String,Long> times();
+        void writeProfile(String snapshot,java.util.Map<String,Long> times);
+    }
     private final Storage storage;
     private CampaignProgress progress;
     private boolean readOnly;
@@ -34,19 +39,29 @@ public final class CampaignController {
     public enum ImportResult { IMPORTED, UNCHANGED, INVALID, INCOMPATIBLE, UNAVAILABLE, WRITE_FAILED }
 
     /** Never present a partial in-memory fallback as a full backup of an unreadable/future save. */
-    public String exportCode() { return readOnly ? null : ProgressTransfer.encode(progress); }
+    public String exportCode() { if(readOnly)return null;
+        return storage instanceof ProfileStorage profile
+            ? ProfileTransfer.encode(ProgressCodec.encode(progress),profile.times()) : ProgressTransfer.encode(progress); }
 
     /** A manual import only adds progress. Validate before any write; publish into
      * memory only after storage succeeds, and never overwrite an unreadable/newer save. */
     public ImportResult importCode(String code) {
         if(readOnly) return ImportResult.UNAVAILABLE;
-        ProgressCodec.Load load=ProgressTransfer.decode(code);
+        ProfileStorage profile=storage instanceof ProfileStorage p?p:null;
+        var data=profile==null?null:ProfileTransfer.decode(code);
+        ProgressCodec.Load load=data==null?ProgressTransfer.decode(code):data.campaign();
         if(load.status()==ProgressCodec.Status.FUTURE) return ImportResult.INCOMPATIBLE;
         if(load.status()!=ProgressCodec.Status.READY) return ImportResult.INVALID;
         CampaignProgress merged=progress.merge(load.progress());
-        if(merged==progress && !dirty) return ImportResult.UNCHANGED;
+        var times=new java.util.HashMap<String,Long>();
+        if(profile!=null){
+            times.putAll(profile.times());
+            data.times().forEach((key,ticks)->times.merge(key,ticks,Math::min));
+        }
+        if(merged==progress && !dirty && (profile==null||times.equals(profile.times())))return ImportResult.UNCHANGED;
         try {
-            storage.write(ProgressCodec.encode(merged));
+            if(profile==null)storage.write(ProgressCodec.encode(merged));
+            else profile.writeProfile(ProgressCodec.encode(merged),times);
             progress=merged; dirty=false; warning="";
             return ImportResult.IMPORTED;
         } catch(RuntimeException failure) {

@@ -30,9 +30,10 @@ public final class ProgressTransfer {
     private static ProgressCodec.Load invalid() {
         return new ProgressCodec.Load(new CampaignProgress(),ProgressCodec.Status.CORRUPT);
     }
-    private static String checksum(String value) {
+    static String checksum(String value) {
         CRC32 crc=new CRC32();
         crc.update(value.getBytes(StandardCharsets.UTF_8));
         return String.format(Locale.ROOT,"%08x",crc.getValue());
     }
 }
+

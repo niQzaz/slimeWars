@@ -13,7 +13,7 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
-    private boolean chapter,world,training,group,rematch;
+    private boolean chapter,world,training,group,rematch,transfer;
     private String saved;
     private final int width, height;
     private final UiText language;
@@ -26,6 +26,7 @@ public final class FrontSmoke extends ApplicationAdapter {
         config.disableAudio(true);
         config.useVsync(false);
         var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
+        smoke.transfer=args.length>3&&args[3].equals("transfer");
         smoke.chapter=args.length>3&&args[3].equals("chapter");
         smoke.rematch=args.length>3&&args[3].equals("rematch");
         smoke.world=args.length>3&&args[3].equals("world");
@@ -217,7 +218,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                 checkBattle();shot("training-next");
                 if(!battle().getWorld().getBase(1).getPosition().equals(new io.github.niqzaz.slimewars.model.Position(155,370)))
                     throw new AssertionError("Next mission did not launch");
-                var progress=ProgressCodec.decode(Gdx.app.getPreferences("slimewars-campaign").getString("snapshot")).progress();
+                var progress=ProgressCodec.decode(diskCampaign()).progress();
                 if(!progress.cleared(CampaignLevel.FIRST_CONTACT))throw new AssertionError("Training victory not stored");
                 Gdx.app.exit();
             }
@@ -255,7 +256,7 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 2 -> {
                 checkBattle();tapPoint(270,375);tapPoint(835,375);frames(200);
                 if(!((BattleInputController)input()).offersRematch())throw new AssertionError("No victory shortcut");
-                saved=Gdx.app.getPreferences("slimewars-campaign").getString("snapshot");
+                saved=diskCampaign();
                 shot("replay-offer");tap(HudLayout.REMATCH);
             }
             case 3 -> {
@@ -267,7 +268,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                     if(i==6)shot("replay-hold");
                 }
                 if(battle().getState()!=io.github.niqzaz.slimewars.match.MatchState.VICTORY)throw new AssertionError("Hold replay");
-                if(!saved.equals(Gdx.app.getPreferences("slimewars-campaign").getString("snapshot")))throw new AssertionError("Campaign modified");
+                if(!saved.equals(diskCampaign()))throw new AssertionError("Campaign modified");
                 var records=new RematchRecords();
                 if(records.best(CampaignLevel.FIRST_CONTACT,Difficulty.NORMAL)!=battle().getTick()||
                     records.best(CampaignLevel.FIRST_CONTACT,Difficulty.HARD)!=0)throw new AssertionError("Rematch record");
@@ -296,7 +297,26 @@ public final class FrontSmoke extends ApplicationAdapter {
             }
         }
     }
+    private String diskCampaign(){
+        return new RematchRecords(java.nio.file.Paths.get(System.getProperty("user.home"),".slimewars","profile-v2")).read();
+    }
+    private void transferFrame(){
+        frames(3);
+        tap(MenuLayout.SETTINGS);frames(3);tap(MenuLayout.TOOLS);frames(3);
+        var clipboard=Gdx.app.getClipboard();
+        clipboard.setContents(ProgressTransfer.encode(new CampaignProgress().recordVictory(CampaignLevel.FIRST_CONTACT,321)));
+        tap(MenuLayout.IMPORT_PROGRESS);frames(3);
+        if(!ProgressCodec.decode(diskCampaign()).progress().cleared(CampaignLevel.FIRST_CONTACT))throw new AssertionError("Legacy import");
+        shot("transfer-import");
+        tap(MenuLayout.COPY_PROGRESS);frames(3);
+        String code=clipboard.getContents();
+        if(!code.startsWith(ProfileTransfer.PREFIX)||ProfileTransfer.decode(code).campaign().status()!=ProgressCodec.Status.READY)
+            throw new AssertionError("Copy failed");
+        shot("transfer-copy");
+        Gdx.app.exit();
+    }
     @Override public void render() {
+        if(transfer){transferFrame();return;}
         if(rematch){rematchFrame();return;}
         if(training){trainingFrame();return;}
         if(group){groupFrame();return;}
@@ -384,7 +404,7 @@ public final class FrontSmoke extends ApplicationAdapter {
             case 7 -> {
                 checkBattle();
                 shot("center");
-                if (!Gdx.app.getPreferences("slimewars-campaign").getString("snapshot","").isEmpty())
+                if (!diskCampaign().equals("v2"))
                     throw new AssertionError("Practice wrote campaign progress");
                 Gdx.app.exit();
             }

@@ -22,7 +22,7 @@ public final class SlimeWarsGame extends Game {
     public SlimeWarsGame(boolean lab) { this.lab=lab; }
     boolean lab() { return lab; }
 
-    final RematchRecords rematches=new RematchRecords();
+    RematchRecords rematches;
     private CampaignController campaign;
     void openRematch(CampaignLevel level){
         if(campaign.progress().cleared(level))navigate(()->new GameScreen(this,campaign,level,true));
@@ -60,14 +60,11 @@ public final class SlimeWarsGame extends Game {
         try{settings=PresentationSettings.decode(Gdx.app.getPreferences("slimewars-presentation").getString("snapshot",""));}
         catch(RuntimeException failure){settingsWarning="Settings unavailable. Defaults loaded.";}
         art=new GelArt();audio=new AudioDirector();audio.apply(settings);
-        campaign=new CampaignController(new CampaignController.Storage() {
-            private Preferences preferences(){return Gdx.app.getPreferences("slimewars-campaign");}
-            public String read(){return preferences().getString("snapshot","");}
-            public void write(String snapshot){Preferences p=preferences();p.putString("snapshot",snapshot);p.flush();}
-        });
         Path checkpoint=Gdx.app.getType()==com.badlogic.gdx.Application.ApplicationType.Desktop
             ?java.nio.file.Paths.get(System.getProperty("user.home"),".slimewars","evolution-v1")
             :Gdx.files.local("evolution-v1").file().toPath();
+        rematches=new RematchRecords(checkpoint.resolveSibling("profile-v2"));
+        campaign=new CampaignController(rematches);
         evolution=new EvolutionStore(checkpoint);
         route=new RouteStore(checkpoint.resolveSibling("route-v1"));
         mastery=new MasteryStore(checkpoint.resolveSibling("mastery-v1"));
