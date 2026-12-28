@@ -296,12 +296,15 @@ public final class FrontSmoke extends ApplicationAdapter {
                 shot("replay-switch");
                 input().keyDown(Input.Keys.BACK);tap(HudLayout.RESTART);tap(HudLayout.RESTART);
                 if(battle().rematch().active()!=2||battle().getTick()!=0)throw new AssertionError("Stale restart");
+                // Restart deliberately discards the first frame delta. Align orders to simulation ticks.
+                frames(1);
                 for(int i=0;i<24;i++){
                     if(RematchAdvice.target(battle())!=null)throw new AssertionError("Premature advice");
                     if(battle().getWorld().getBase(1).getGarrison()>=5)drag(155,370,945,370);
                     frames(30);
                 }
-                if(RematchAdvice.target(battle())==null)throw new AssertionError("Missing advice at 0-0");
+                if(battle().getTick()!=720 || RematchAdvice.target(battle())==null)
+                    throw new AssertionError("Missing advice at tick "+battle().getTick());
                 shot("replay-recovery");
                 frames(145);
                 if(RematchAdvice.target(battle())!=null)throw new AssertionError("Countdown obscured");
