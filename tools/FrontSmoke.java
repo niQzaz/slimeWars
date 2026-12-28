@@ -14,7 +14,8 @@ public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
     private boolean chapter,world,training,group,rematch,transfer,journey;
-    private int journeyPhase,mission,sectorIndex=1,runIndex;
+    private int journeyPhase,mission,sectorIndex=1,runIndex,routeIndex;
+    private boolean branchCaptured;
     private String saved;
     private final int width, height;
     private final UiText language;
@@ -380,9 +381,36 @@ public final class FrontSmoke extends ApplicationAdapter {
                     tap(MenuLayout.EV_SKIP);frames(3);tap(MenuLayout.EV_PRIMARY);journeyPhase=9;
                 }
             }
-            case 11 -> {frames(3);page(MenuLayout.Page.EXPEDITION_HUB);tap(MenuLayout.BACK);journeyPhase++;}
-            case 12 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.MASTERY);journeyPhase++;}
-            case 13 -> {
+            case 11 -> {frames(3);page(MenuLayout.Page.EXPEDITION_HUB);tap(MenuLayout.ROUTE);journeyPhase++;}
+            case 12 -> {frames(3);page(MenuLayout.Page.ROUTE);tap(MenuLayout.EV_PRIMARY);frames(3);tap(MenuLayout.BACK);tap(MenuLayout.BACK);journeyPhase++;}
+            case 13 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.CONTINUE);journeyPhase++;}
+            case 14 -> {
+                frames(3);page(MenuLayout.Page.ROUTE);
+                var run=game.route().run();
+                switch(run.phase()){
+                    case READY,BATTLE -> {tap(MenuLayout.EV_PRIMARY);journeyPhase=15;}
+                    case REWARD -> tap(MenuLayout.EV_SKIP);
+                    case ROUTE -> {
+                        if(!branchCaptured){shot("journey-route-branch");branchCaptured=true;}
+                        tap(MenuLayout.routeCard(0,2));
+                    }
+                    case EVENT -> tap(MenuLayout.routeCard(0,run.mutations().isEmpty()?2:3));
+                    case COMPLETE -> {
+                        if(routeIndex!=5||!branchCaptured)throw new AssertionError("Long run not completed");
+                        shot("journey-route-complete");tap(MenuLayout.BACK);journeyPhase=16;
+                    }
+                    default -> throw new AssertionError("Unexpected long run phase "+run.phase());
+                }
+            }
+            case 15 -> {conclude(player);routeIndex++;tap(HudLayout.RESUME);journeyPhase=14;}
+            case 16 -> {frames(3);page(MenuLayout.Page.EXPEDITION_HUB);tap(MenuLayout.BACK);journeyPhase++;}
+            case 17 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.HOME_CAMPAIGN);journeyPhase++;}
+            case 18 -> {frames(3);page(MenuLayout.Page.CAMPAIGN_HUB);tap(MenuLayout.SKIRMISH);journeyPhase++;}
+            case 19 -> {frames(3);page(MenuLayout.Page.PRACTICE);tap(MenuLayout.PRACTICE_TRAILS);journeyPhase++;}
+            case 20 -> {conclude(enemy);tap(HudLayout.RESTART);journeyPhase++;}
+            case 21 -> {frames(3);page(MenuLayout.Page.PRACTICE);tap(MenuLayout.BACK);journeyPhase++;}
+            case 22 -> {frames(3);page(MenuLayout.Page.CAMPAIGN_HUB);tap(MenuLayout.WORLD_COLONY);journeyPhase++;}
+            case 23 -> {
                 frames(3);page(MenuLayout.Page.MASTERY);
                 if(diskProgress().completedCount()!=16||diskProgress().expeditions().cleared()!=24)throw new AssertionError("Run modified the campaign");
                 Gdx.app.exit();

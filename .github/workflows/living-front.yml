@@ -46,7 +46,7 @@ jobs:
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size transfer
             xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size journey
           done
-          test "$(find visual-evidence -name '*.png' | wc -l)" = 162
+          test "$(find visual-evidence -name '*.png' | wc -l)" = 168
       - uses: actions/upload-artifact@v4
         if: always()
         with:
