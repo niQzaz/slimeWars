@@ -13,7 +13,8 @@ import io.github.niqzaz.slimewars.campaign.*;
 public final class FrontSmoke extends ApplicationAdapter {
     private SlimeWarsGame game;
     private int step;
-    private boolean chapter,world,training,group,rematch,transfer;
+    private boolean chapter,world,training,group,rematch,transfer,journey;
+    private int journeyPhase,mission,sectorIndex=1,runIndex;
     private String saved;
     private final int width, height;
     private final UiText language;
@@ -26,6 +27,7 @@ public final class FrontSmoke extends ApplicationAdapter {
         config.disableAudio(true);
         config.useVsync(false);
         var smoke=new FrontSmoke(w,h,UiText.valueOf(args[2]));
+        smoke.journey=args.length>3&&args[3].equals("journey");
         smoke.transfer=args.length>3&&args[3].equals("transfer");
         smoke.chapter=args.length>3&&args[3].equals("chapter");
         smoke.rematch=args.length>3&&args[3].equals("rematch");
@@ -315,7 +317,80 @@ public final class FrontSmoke extends ApplicationAdapter {
         shot("transfer-copy");
         Gdx.app.exit();
     }
+    // Inject ownership changes only in this isolated desktop harness. The actual
+    // battle evaluator, result screen, persistence and touch navigation are exercised.
+    private void conclude(io.github.niqzaz.slimewars.model.Faction winner){
+        checkBattle();frames(3);
+        if(battle().getState()!=io.github.niqzaz.slimewars.match.MatchState.RUNNING)throw new AssertionError("Expected active battle");
+        for(var base:battle().getWorld().getBases())if(base.getOwner()!=winner)base.capture(winner,100);
+        for(var army:java.util.List.copyOf(battle().getWorld().getArmies()))battle().getWorld().removeArmy(army.getId());
+        frames(3);
+        var want=winner==io.github.niqzaz.slimewars.model.Faction.PLAYER?
+            io.github.niqzaz.slimewars.match.MatchState.VICTORY:io.github.niqzaz.slimewars.match.MatchState.DEFEAT;
+        if(battle().getState()!=want||battle().getTick()<=0)throw new AssertionError("Synthetic outcome not processed");
+    }
+    private void page(MenuLayout.Page expected){
+        if(!(game.getScreen() instanceof MenuScreen))throw new AssertionError("Expected menu "+expected);
+        try{
+            var f=MenuScreen.class.getDeclaredField("page");f.setAccessible(true);
+            if(f.get(game.getScreen())!=expected)throw new AssertionError("Expected "+expected+", got "+f.get(game.getScreen()));
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+    private CampaignProgress diskProgress(){return ProgressCodec.decode(diskCampaign()).progress();}
+    private void journeyFrame(){
+        var player=io.github.niqzaz.slimewars.model.Faction.PLAYER;
+        var enemy=io.github.niqzaz.slimewars.model.Faction.ENEMY;
+        switch(journeyPhase){
+            case 0 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.CONTINUE);journeyPhase++;}
+            case 1 -> {
+                conclude(enemy);if(diskProgress().completedCount()!=0)throw new AssertionError("Loss unlocked a mission");
+                shot("journey-loss");tap(HudLayout.RESUME);journeyPhase++;
+            }
+            case 2 -> {
+                conclude(player);
+                if(diskProgress().completedCount()!=++mission)throw new AssertionError("Campaign progress "+mission);
+                if(mission==1)shot("journey-next");
+                if(mission==CampaignLevel.values().length){shot("journey-campaign-complete");journeyPhase++;}
+                tap(HudLayout.RESUME);
+            }
+            case 3 -> {frames(3);page(MenuLayout.Page.CAMPAIGN_HUB);tap(MenuLayout.EXPEDITIONS);journeyPhase++;}
+            case 4 -> {frames(3);page(MenuLayout.Page.EXPEDITIONS);shot("journey-sector");tap(MenuLayout.EXP_PLAY);journeyPhase++;}
+            case 5 -> {
+                checkBattle();
+                if(battle().expedition().number()!=sectorIndex)throw new AssertionError("Wrong next sector");
+                conclude(player);
+                if(diskProgress().expeditions().cleared()!=sectorIndex)throw new AssertionError("Sector progress "+sectorIndex);
+                if(sectorIndex++==io.github.niqzaz.slimewars.match.Expedition.COUNT){shot("journey-sectors-complete");journeyPhase++;}
+                tap(HudLayout.RESUME);
+            }
+            case 6 -> {frames(3);page(MenuLayout.Page.MASTERY);shot("journey-colony");tap(MenuLayout.BACK);journeyPhase++;}
+            case 7 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.CONTINUE);journeyPhase++;}
+            case 8 -> {frames(3);page(MenuLayout.Page.EVOLUTION);tap(MenuLayout.EV_PRIMARY);frames(3);tap(MenuLayout.EV_PRIMARY);journeyPhase++;}
+            case 9 -> {
+                conclude(player);runIndex++;tap(HudLayout.RESUME);journeyPhase++;
+            }
+            case 10 -> {
+                frames(3);page(MenuLayout.Page.EVOLUTION);
+                if(runIndex==3){
+                    if(!game.evolution().run().finished()||game.evolution().run().wins()!=3)throw new AssertionError("Run not completed");
+                    shot("journey-run-complete");tap(MenuLayout.BACK);journeyPhase++;
+                }else{
+                    if(game.evolution().run().phase()!=io.github.niqzaz.slimewars.evolution.EvolutionRun.Phase.REWARD)throw new AssertionError("Reward not available");
+                    if(runIndex==1)shot("journey-reward");
+                    tap(MenuLayout.EV_SKIP);frames(3);tap(MenuLayout.EV_PRIMARY);journeyPhase=9;
+                }
+            }
+            case 11 -> {frames(3);page(MenuLayout.Page.EXPEDITION_HUB);tap(MenuLayout.BACK);journeyPhase++;}
+            case 12 -> {frames(3);page(MenuLayout.Page.HOME);tap(MenuLayout.MASTERY);journeyPhase++;}
+            case 13 -> {
+                frames(3);page(MenuLayout.Page.MASTERY);
+                if(diskProgress().completedCount()!=16||diskProgress().expeditions().cleared()!=24)throw new AssertionError("Run modified the campaign");
+                Gdx.app.exit();
+            }
+        }
+    }
     @Override public void render() {
+        if(journey){journeyFrame();return;}
         if(transfer){transferFrame();return;}
         if(rematch){rematchFrame();return;}
         if(training){trainingFrame();return;}
@@ -412,3 +487,4 @@ public final class FrontSmoke extends ApplicationAdapter {
     }
     @Override public void dispose(){game.dispose();}
 }
+

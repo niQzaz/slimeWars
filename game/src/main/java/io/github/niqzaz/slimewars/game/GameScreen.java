@@ -95,9 +95,11 @@ public final class GameScreen extends ScreenAdapter {
     private boolean hasNext() {
         if(rematch)return false;
         if(evolution!=null)return false;
-        if(expedition!=null)return session.getState()==MatchState.VICTORY&&expedition.number()<Expedition.COUNT&&campaign.progress().expeditions().unlocked(expedition.number()+1);
-        return level!=null && session.getState()==MatchState.VICTORY &&
-            level.next()!=null && campaign.progress().unlocked(level.next());
+        if(session.getState()!=MatchState.VICTORY)return false;
+        if(expedition!=null)return expedition.number()==Expedition.COUNT
+            ? campaign.progress().expeditions().cleared()==Expedition.COUNT
+            : campaign.progress().expeditions().unlocked(expedition.number()+1);
+        return level!=null && (level.next()==null?campaign.progress().cleared(level):campaign.progress().unlocked(level.next()));
     }
     private void exit() {
         if(rematch){game.openRematches(level);return;}
@@ -106,7 +108,15 @@ public final class GameScreen extends ScreenAdapter {
             if(challenge!=null)game.openChallenge(challenge);else if(evolution instanceof RouteRun)game.openRoute();else game.openEvolution();return;
         }
         if(expedition!=null)game.openExpeditions(expedition.number());else if(level==null)game.openPracticeMenu();else game.openMissions(level); }
-    private void resultPrimary() { if(evolution!=null){exit();return;} if(hasNext()){if(expedition!=null)game.openExpedition(new Expedition(expedition.number()+1));else game.openBattle(level.next());}else restart(); }
+    private void resultPrimary() {
+        if(evolution!=null){exit();return;}
+        if(!hasNext()){restart();return;}
+        if(expedition!=null){
+            if(expedition.number()==Expedition.COUNT)game.openColony();
+            else game.openExpedition(new Expedition(expedition.number()+1));
+        }else if(level.next()==null)game.openWorld();
+        else game.openBattle(level.next());
+    }
 
     @Override
     public void show() {

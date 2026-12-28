@@ -840,6 +840,7 @@ final class WorldRenderer implements Disposable {
          }else if(rated&&level!=null&&level==CampaignRegion.of(level).last()){
             String regionResult=t("Region conquered")+" · "+t(CampaignRegion.of(level).title());
             if(level.next()!=null)regionResult+=" / "+t("Next region")+" "+t(CampaignRegion.of(level.next()).title());
+            else regionResult=t("Campaign complete!");
             fitCenter(regionResult,550,384,22,496,GOLD);
         }else if(rated&&level.stars(session.getTick())<3)
             fitCenter(t("3-star goal")+" ≤ "+MenuScreen.formatTime(level.goldSeconds()*20L),550,384,23,496,FADED);
@@ -865,13 +866,16 @@ final class WorldRenderer implements Disposable {
             } else centered(t(evolution?runBack(session):sector!=null?"Sectors":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
             if(input.hasTutorialToggle())fitCenter(t(input.tutorialShown()?"Hide tutorial hints":"Show tutorial hints"),HudLayout.TUTORIAL_HINTS.centerX(),HudLayout.TUTORIAL_HINTS.centerY(),27,425,WHITE);
         }else{
-            centered(t(evolution?(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):hasNext?"Next level":state==MatchState.VICTORY?"Replay":"Retry"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,INK);
+            String primary=evolution?t(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):
+                hasNext?(sector!=null?(sector.number()==Expedition.COUNT?t("Colony"):t("Next sector")+" "+(sector.number()+1)):
+                    level.next()==null?t("World map"):t("Next:")+" "+t(level.next().title())):t(state==MatchState.VICTORY?"Replay":"Retry");
+            fitCenter(primary,HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),29,195,INK);
             centered(t(session.rematch()!=null?"Rematches":evolution?runBack(session):sector!=null?"Sectors":sandbox?"Practice":"Levels"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),29,WHITE);
             if(input.offersRematch()){
                 boolean moving=Rematch.route(level).size()>1;
                 fitCenter(t(moving?"Rematch · moving target":"Rematch · hold the base"),550,94,26,421,GOLD);
             }
-            if(hasNext)centered(t("Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
+            if(hasNext)centered(t(sector!=null?"Replay sector":"Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);
         }

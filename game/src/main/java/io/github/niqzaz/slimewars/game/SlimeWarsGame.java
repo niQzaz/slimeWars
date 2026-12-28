@@ -143,8 +143,9 @@ public final class SlimeWarsGame extends Game {
         if(current==null)return false;
         if(!current.equals(battle))return current.equals(battle.finish(session));
         EvolutionRun next=battle.finish(session);
+        if(!evolution.save(next))return false;
         mastery.observe(mastery.profile().observe(session).checkpoint(next,session.getState()==MatchState.VICTORY?session.getTick():0));
-        return evolution.save(next);
+        return true;
     }
     RouteStore route(){return route;}
     void openRoute(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.ROUTE));}
@@ -177,8 +178,9 @@ public final class SlimeWarsGame extends Game {
         if(current==null)return false;
         if(!current.equals(battle))return current.equals(battle.finish(session));
         RouteRun next=battle.finish(session);
+        if(!route.save(next))return false;
         mastery.observe(mastery.profile().observe(session).checkpoint(next,session.getState()==MatchState.VICTORY?session.getTick():0));
-        return route.save(next);
+        return true;
     }
     boolean finishRun(RunBattle battle,BattleSession session){
         return battle instanceof RouteRun r?finishRoute(r,session):finishEvolution((EvolutionRun)battle,session);
@@ -186,13 +188,17 @@ public final class SlimeWarsGame extends Game {
     String runWarning(RunBattle battle){
         return battle instanceof RouteRun?route.warning():evolution.warning();
     }
+    private boolean practiceFromWorld;
+    void practiceOrigin(boolean fromWorld){practiceFromWorld=fromWorld;}
+    void openWorld(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.CAMPAIGN_HUB));}
+    void openColony(){refreshMastery();navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.MASTERY));}
     void openFront(FrontMap map) {
         navigate(()->new GameScreen(this,campaign,null,null,null,null,true,map));
     }
     void openPractice(boolean trails){
         navigate(()->new GameScreen(this,campaign,null,null,null,null,trails));
     }
-    void openPracticeMenu(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.PRACTICE));}
+    void openPracticeMenu(){navigate(()->new MenuScreen(this,campaign,MenuLayout.Page.PRACTICE,practiceFromWorld));}
     void openBattle(CampaignLevel level) {
         if(level!=null&&!campaign.progress().unlocked(level))return;
         navigate(()->new GameScreen(this,campaign,level));

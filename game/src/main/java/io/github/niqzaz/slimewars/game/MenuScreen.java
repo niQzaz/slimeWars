@@ -70,6 +70,10 @@ final class MenuScreen extends ScreenAdapter {
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page) {
         this(game,campaign,page,campaign.progress().expeditions().frontier());
     }
+    MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page,boolean fromWorld){
+        this(game,campaign,page);
+        practiceFromWorld=fromWorld;
+    }
     MenuScreen(SlimeWarsGame game,CampaignController campaign,MenuLayout.Page page,int sector) {
         this.game=game;this.campaign=campaign;this.page=page;this.art=game.art();this.atmosphere=new Atmosphere(art);this.levelPage=MenuLayout.pageOf(campaign.progress().continueLevel());
         selectSector(Math.min(sector,campaign.progress().expeditions().frontier()));
@@ -209,7 +213,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.25.0":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.25.1":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -1355,11 +1359,13 @@ final class MenuScreen extends ScreenAdapter {
             case ACTIVE_PREV -> activePage--;
             case ACTIVE_NEXT -> activePage++;
             case SKIRMISH -> {practiceFromWorld=page==MenuLayout.Page.CAMPAIGN_HUB;page=MenuLayout.Page.PRACTICE;}
-            case FRONT_1,FRONT_2,FRONT_3,FRONT_4 ->
+            case FRONT_1,FRONT_2,FRONT_3,FRONT_4 -> {
+                game.practiceOrigin(practiceFromWorld);
                 game.openFront(FrontMap.values()[choice.action().ordinal()-MenuLayout.Action.FRONT_1.ordinal()]);
+            }
             case TRAINING -> game.openBattle(CampaignLevel.FIRST_CONTACT);
-            case PRACTICE_TRAILS -> game.openPractice(true);
-            case PRACTICE_CLASSIC -> game.openPractice(false);
+            case PRACTICE_TRAILS -> {game.practiceOrigin(practiceFromWorld);game.openPractice(true);}
+            case PRACTICE_CLASSIC -> {game.practiceOrigin(practiceFromWorld);game.openPractice(false);}
             case CHALLENGES -> {openChallengeHub();}
             case CH_DAILY -> selectCalendar(false);
             case CH_WEEKLY -> selectCalendar(true);

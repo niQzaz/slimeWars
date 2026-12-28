@@ -413,6 +413,7 @@ enum UiText {
         e("Both factions eliminated","Обе стороны уничтожены"),e("Resume","Продолжить"),e("Restart","Заново"),
         e("Restart: Classic","Бой: классика"),e("Restart: Trails","Бой: тропы"),e("Home","Меню"),
         e("Level select","Выбрать миссию"),e("Next level","Далее"),e("Retry","Повторить"),e("Levels","Миссии"),
+        e("Next:","Далее:"),e("Next sector","Сектор"),e("Replay sector","Повторить сектор"),
         e("Replay mission","Повторить миссию"),e("Time","Время"),
         e("Beta tools","Бета-инструменты"),e("Progress and diagnostics","Прогресс и диагностика"),
         e("Campaign, sector medals and times, rematch bests by difficulty.","Кампания, медали и время секторов, рекорды реваншей по сложности."),
