@@ -10,10 +10,22 @@ import io.github.niqzaz.slimewars.model.Faction;
 /** Shared atlases. Frames are inset or padded to prevent neighbouring-cell bleed. */
 final class GelArt implements Disposable {
     private final Texture hero=load("gel-garden-hero.jpg"), biomes=load("biomes-v9.jpg"),
-        colonies=load("towers-citadel.png"), infantry=load("swarm-v9.png"), effects=load("effects-v9.png");
+        colonies=load("towers-citadel.png"), infantry=load("garden.png"), effects=load("effects-v9.png");
     static final int TOWER_CELL=256;
     private final TextureRegion[][] nests=new TextureRegion[3][4];
     private final TextureRegion[][] slimes=new TextureRegion[2][4];
+    private final TextureRegion buds=new TextureRegion(infantry,0,192,96,96);
+    private final TextureRegion wall=new TextureRegion(infantry,96,192,96,96);
+    private final TextureRegion spires=new TextureRegion(infantry,192,192,96,96);
+    final TextureRegion shadow=new TextureRegion(infantry,288,192,96,96);
+    TextureRegion wings(io.github.niqzaz.slimewars.model.BaseRole role){
+        return switch(role){
+            case NURSERY->buds;
+            case FORTRESS->wall;
+            case RELAY->spires;
+            case STANDARD->null;
+        };
+    }
     private final TextureRegion glow=new TextureRegion(effects,0,0,128,128);
     private final TextureRegion ripple=new TextureRegion(effects,128,0,128,128);
     private final TextureRegion dust=new TextureRegion(colonies,0,3*TOWER_CELL,TOWER_CELL,TOWER_CELL);

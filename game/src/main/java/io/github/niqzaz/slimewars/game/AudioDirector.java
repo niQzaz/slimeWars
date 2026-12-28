@@ -48,7 +48,7 @@ final class AudioDirector implements Disposable {
         Sound effect=sounds.get(cue);
         if(effect==null||!limiter.allow(cue,System.nanoTime()))return;
         try{
-            effect.stop(); // At most one active voice per event type, at most nine voices.
+            effect.stop(); // At most one active voice per event type, at most ten voices.
             effect.play(cue.volume);
         }catch(RuntimeException failure){Gdx.app.log("Audio","Playback unavailable",failure);}
     }

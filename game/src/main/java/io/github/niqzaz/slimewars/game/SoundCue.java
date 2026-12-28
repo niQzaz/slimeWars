@@ -7,6 +7,7 @@ enum SoundCue {
     BOOST("boost",2,.40f,280),
     REINFORCE("reinforce",1,.25f,330),
     IMPACT("impact",1,.30f,270),
+    ROTATE("rotate",3,.36f,800),
     CAPTURE("capture",3,.46f,500),
     UPGRADE("upgrade",3,.42f,500),
     VICTORY("victory",4,.46f,1200),

@@ -287,7 +287,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                 drag(155,370,370,470);frames(140);shot("replay-moving");
                 game.pause();game.resume();int left=rule.untilSwitch();frames(5);
                 if(rule.untilSwitch()!=left)throw new AssertionError("Paused clock");
-                tap(HudLayout.RESUME);frames(left+3);
+                tap(HudLayout.RESUME);frames(left-50);shot("replay-countdown");frames(53);
                 if(rule.active()!=4)throw new AssertionError("No point switch");
                 shot("replay-switch");
                 input().keyDown(Input.Keys.BACK);tap(HudLayout.RESTART);tap(HudLayout.RESTART);

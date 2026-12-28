@@ -119,6 +119,8 @@ public final class GameScreen extends ScreenAdapter {
     public void render(float delta) {
         // Insets can settle after immersive bars appear/disappear without a resize callback.
         if (insetsChanged()) resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        var rule=session.rematch();
+        int previousTarget=rule==null?0:rule.active();
         boolean hadSelection = session.getSelectedBase() != null;
         if (!discardNextDelta && !(wasPaused && !session.isPaused())) {
             // A long OS interruption must not simulate seconds of unseen battle in one render.
@@ -134,6 +136,8 @@ public final class GameScreen extends ScreenAdapter {
         }
         double clock=session.getTick()*.05+session.getRenderOffsetSeconds();
         SoundCue cue=fx.observe(session.getWorld(),clock);
+        if(rule!=null && previousTarget!=rule.active() &&
+            (cue==null || cue.priority<SoundCue.ROTATE.priority))cue=SoundCue.ROTATE;
         if (!resultRecorded && session.getState()!=MatchState.RUNNING) {
             cue=session.getState()==MatchState.VICTORY?SoundCue.VICTORY:SoundCue.DEFEAT;
             // A finger still down in battle must not activate a result button.

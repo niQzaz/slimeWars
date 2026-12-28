@@ -51,10 +51,18 @@ final class SwarmRenderer {
                     float ux=(float)((b.x()-a.x())/length), uy=(float)((b.y()-a.y())/length);
                     float along=(float)localTravel;
                     float x = (float)a.x() + ux*along - uy*side;
-                    float y = (float)a.y() + uy*along + ux*side + bob*(army.isTrailBoosted()?5.3f:3.8f);
+                    float ground = (float)a.y() + uy*along + ux*side;
+                    float y = ground + bob*(army.isTrailBoosted()?5.3f:3.8f);
                     float fade=reducedMotion?1:VisualMotion.clamp((float)Math.min((localTravel-39)/18,(length-37-localTravel)/24));
                     float width = (29f - bob*5.5f)*variation*(.8f+.2f*fade);
                     float height = (26f + bob*6.4f)*variation*(.8f+.2f*fade);
+                    if(quality!=GraphicsQuality.LOW){
+                        float footprint=(25-6*bob)*variation;
+                        batch.setColor(1,1,1,fade*(1-.48f*bob));
+                        batch.draw(art.shadow,x-footprint/2,ground-20,footprint,20);
+                    }
+                    // Mirror the face with the march, including its speed echo.
+                    if(ux<0)width=-width;
                     if(army.isTrailBoosted()&&!reducedMotion&&quality!=GraphicsQuality.LOW&&(rendered&3)==0){
                         batch.setColor(1,1,1,.25f*fade);
                         batch.draw(region,x-ux*12-width*.38f,y-uy*12-height*.38f,width*.76f,height*.76f);

@@ -3,6 +3,8 @@ package io.github.niqzaz.slimewars.game;
 /** Easing and scale rules are pure, shared by real-time presentation and tests. */
 final class VisualMotion {
     private VisualMotion(){}
+    // The last three whole or partial seconds, at 20 simulation ticks per second.
+    static int countdown(int ticks){return ticks>0&&ticks<=60?(ticks+19)/20:0;}
     static float clamp(float t){return Math.max(0,Math.min(1,t));}
     static float ease(float t){float p=1-clamp(t);return 1-p*p*p;}
     static float pulse(double clock,int id,boolean reduced){

@@ -122,8 +122,17 @@ final class WorldRenderer implements Disposable {
         if(rule!=null&&rule.moving()){
             var p=session.getWorld().getBase(rule.next()).getPosition();
             float x=(float)p.x(),y=(float)p.y()+59;
+            shapes.setColor(INK);
+            shapes.triangle(x-13,y+13,x+13,y+13,x,y-3);
             shapes.setColor(WHITE);
             shapes.triangle(x-8,y+10,x+8,y+10,x,y);
+            int remaining=VisualMotion.countdown(rule.untilSwitch());
+            for(int i=1;i<=remaining;i++){
+                shapes.setColor(INK);
+                shapes.circle(x-12-9*i,y+7,5,12);
+                shapes.setColor(GOLD);
+                shapes.circle(x-12-9*i,y+7,3.5f,12);
+            }
         }
         drawShareMenuShapes(session, menu, worldWidth,input,reducedMotion);
         if(hint!=null&&(hint.cue()==TutorialGuide.Cue.SHARE_QUARTER||hint.cue()==TutorialGuide.Cue.SHARE_ALL)&&!session.isPaused()&&session.getState()==MatchState.RUNNING)
@@ -136,6 +145,15 @@ final class WorldRenderer implements Disposable {
         for(Base base:session.getWorld().getBases())drawBaseGlow(base,clock,reducedMotion,session.getWorld().apex()!=null&&base.getId()==ApexColony.CORE);
         batch.setColor(1,1,1,1);
         for(Base base:session.getWorld().getBases())drawBaseSprite(base,fx,clock,reducedMotion,session.getWorld().apex()!=null&&base.getId()==ApexColony.CORE);
+        // One atlas pass for role silhouettes. Keep the central portal clear.
+        for(Base base:session.getWorld().getBases()){
+            var wings=art.wings(base.getRole());
+            if(wings==null)continue;
+            float x=(float)base.getPosition().x(),y=(float)base.getPosition().y();
+            float lift=reducedMotion||base.getRole()==BaseRole.FORTRESS?0:
+                (float)Math.sin(clock*2.5+base.getId())*1.7f;
+            batch.draw(wings,x-49,y-49+lift,98,98);
+        }
         fxRenderer.drawConstruction(batch,session.getWorld(),reducedMotion,quality);
         swarms.draw(batch, session,reducedMotion,quality);
         if(!reducedMotion)for(Base base:session.getWorld().getBases())drawProduction(base);

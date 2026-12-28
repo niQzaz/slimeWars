@@ -35,6 +35,18 @@ final class Atmosphere {
             batch.setColor(red,green,blue,opacity);
             batch.draw(glow,px-size/2,py-size/2,size,size);
             batch.setColor(red,green,blue,opacity*.9f);
+            if(quality!=GraphicsQuality.LOW && (i%3)==0){
+                // Short streaks in the air, four-point refractions in crystal caves.
+                if(biome==Biome.CRYSTAL||biome==Biome.ICE){
+                    batch.draw(glow,px-9,py-2,18,4);
+                    batch.draw(glow,px-2,py-10,4,20);
+                }else if(biome==Biome.VOLCANO||biome==Biome.MUSHROOM){
+                    batch.draw(glow,px-3,py-11,6,15);
+                }else{
+                    float span=4+5*Math.abs((float)Math.sin(clock*6+i));
+                    batch.draw(glow,px-span,py-2,span*2,5);
+                }
+            }
             batch.draw(glow,px-3,py-3,6,6);
         }
         if(biome==Biome.RUINS||biome==Biome.SWAMP||biome==Biome.HEART){
