@@ -23,13 +23,15 @@ jobs:
       - name: Compare tactical openings
         run: |
           mkdir -p /tmp/front
-          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java tools/RecoveryProbe.java
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java tools/RecoveryProbe.java tools/OpeningProbe.java
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' FrontBalance > visual-evidence/center.csv
           test "$(wc -l < visual-evidence/center.csv)" = 457
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' GateProbe > visual-evidence/gates.csv
           test "$(wc -l < visual-evidence/gates.csv)" = 325
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' RematchProbe > visual-evidence/rematches.csv
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' RecoveryProbe > visual-evidence/recovery.csv
+          java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' OpeningProbe > visual-evidence/openings.csv
+          test "$(wc -l < visual-evidence/openings.csv)" = 1891
           test "$(wc -l < visual-evidence/recovery.csv)" = 577
           test "$(wc -l < visual-evidence/rematches.csv)" = 385
       - name: Exercise real menus, gestures, supply and straight gate assaults
