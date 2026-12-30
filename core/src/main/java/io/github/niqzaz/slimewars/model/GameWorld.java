@@ -109,7 +109,7 @@ public final class GameWorld {
     /** Stable source/target order, with invalid connections excluded immediately. */
     public List<LivingTrail> getTrails() {
         if (trails.isEmpty()) return List.of();
-        return trails.values().stream().filter(this::active).toList();
+        return java.util.Collections.unmodifiableList(trails.values().stream().filter(this::active).collect(java.util.stream.Collectors.toList()));
     }
 
     /** Cheap fixed-tick query for expedition mastery, without constructing a route list. */

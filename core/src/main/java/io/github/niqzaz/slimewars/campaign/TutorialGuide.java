@@ -76,7 +76,7 @@ public final class TutorialGuide {
     }
     private Hint groupHint(GameWorld world){
         if(grouped)return plain("Group order successful","Keep expanding and capture all rival bases.");
-        List<Base> owned=world.getBases().stream().filter(b->b.getOwner()==Faction.PLAYER&&b.getGarrison()>0).toList();
+        List<Base> owned=world.getBases().stream().filter(b->b.getOwner()==Faction.PLAYER&&b.getGarrison()>0).collect(java.util.stream.Collectors.toList());
         if(owned.size()<2)return plain("Combine your forces","Capture a second base to send a group.");
         Base a=owned.get(0),b=owned.get(1);
         Base target=world.getBases().stream().filter(t->t.getOwner()!=Faction.PLAYER)

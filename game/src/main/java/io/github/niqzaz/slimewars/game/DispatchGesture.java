@@ -120,7 +120,7 @@ final class DispatchGesture {
             session.cancelSelection();
             return BattleSession.Action.CANCELLED;
         }
-        List<Integer> sources=sendingSources().stream().map(Base::getId).toList();
+        List<Integer> sources=sendingSources().stream().map(Base::getId).collect(java.util.stream.Collectors.toList());
         if(sources.size()==1)return session.dispatchFrom(sources.get(0),target.getId());
         return session.dispatchGroup(sources,target.getId());
     }
