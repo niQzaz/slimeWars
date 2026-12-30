@@ -147,6 +147,13 @@ public enum CampaignLevel {
             default -> false;
         };
         var settings=middle || hasSpecializations() ? opponent.withStrategy() : opponent;
+        // Keep a larger home guard on Normal in the highlands and network.
+        // Hard can commit these units to earlier attacks. Gate supply stays unchanged.
+        if (difficulty==Difficulty.NORMAL && !isFrontChapter() && (middle || hasSpecializations())
+                && nests.stream().filter(n -> n.owner()==Faction.ENEMY).count()>=3) {
+            settings=new EnemyAi.Settings(settings.initialDelayTicks(),settings.decisionIntervalTicks(),
+                    settings.reserve()+4,settings.captureMargin(),settings.tactical(),settings.strategic());
+        }
         var ai=middle || (hasSpecializations() && this!=ROOTWORKS)
                 ? EnemyAi.campaign(settings,difficulty) : new EnemyAi(difficulty.tune(settings));
         return new BattleSession(world,ai);
