@@ -18,6 +18,8 @@ final class RematchRecords implements CampaignController.ProfileStorage {
     private final Path file;
     private final Legacy legacy;
     private Map<String,Long> times=Map.of();
+    // Pending wins live only in this process. Publish them after a successful rename.
+    private final Map<String,Long> pending=new HashMap<>();
     private String saved;
     RematchRecords(Path file){
         this(file,new Legacy(){
@@ -59,7 +61,9 @@ final class RematchRecords implements CampaignController.ProfileStorage {
     public void write(String snapshot){writeProfile(snapshot,times);}
     public void writeProfile(String snapshot,Map<String,Long> records){
         if(saved==null)throw new IllegalStateException();
-        var next=Map.copyOf(records);
+        var merged=new HashMap<>(records);
+        pending.forEach((key,value)->merged.merge(key,value,Math::min));
+        var next=Map.copyOf(merged);
         byte[] bytes=ProfileTransfer.encode(snapshot,next).getBytes(StandardCharsets.UTF_8);
         Path temp=file.resolveSibling(file.getFileName()+".tmp");
         try{
@@ -73,14 +77,15 @@ final class RematchRecords implements CampaignController.ProfileStorage {
             Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             saved=snapshot;
             times=next;
+            pending.clear();
         }catch(IOException failure){throw new UncheckedIOException(failure);}
     }
     String win(CampaignLevel level,Difficulty d,long ticks){
         long old=best(level,d);
-        if(ticks<=0||old>0&&old<=ticks)return "";
-        var next=new HashMap<>(times);
-        next.put(key(level,d),ticks);
-        try{writeProfile(saved,next);return "";}
+        if(ticks<=0)return "";
+        if(old==0||ticks<old)pending.merge(key(level,d),ticks,Math::min);
+        if(pending.isEmpty())return "";
+        try{writeProfile(saved,times);return "";}
         catch(RuntimeException failure){return "Could not save. Next victory retries.";}
     }
 }
