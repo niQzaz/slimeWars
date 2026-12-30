@@ -490,7 +490,7 @@ public final class FrontSmoke extends ApplicationAdapter {
                 shot("pause");
                 tap(HudLayout.MENU_HALF);
                 frames(8);
-                tap(HudLayout.RESTART);
+                tap(HudLayout.RESUME);
             }
             case 2 -> {frames(8);tap(MenuLayout.front(2));}
             case 3 -> {
