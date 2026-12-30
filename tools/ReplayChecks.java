@@ -32,16 +32,18 @@ public class ReplayChecks {
             var goal=ReplayGoal.forStage(l,stage);
             if(goal==null)continue;
             goals++;
-            boolean won=false;
-            for(var d:Difficulty.values())for(int step:new int[]{12,20,26,30}){
-                s=l.newSession(d);
-                s.startReplayGoal(goal);
-                open(s,goal);
-                finish(s,step);
-                won|=s.replayWon();
-                System.out.println(l+","+stage+","+goal+","+d+","+step+","+s.getState()+","+s.replayCount()+","+s.getTick());
+            for(var d:Difficulty.values()){
+                boolean won=false;
+                for(int step:new int[]{10,12,14,16,18,20,22,24,26,28,30,32}){
+                    s=l.newSession(d);
+                    s.startReplayGoal(goal);
+                    open(s,goal);
+                    finish(s,step);
+                    won|=s.replayWon();
+                    System.out.println(l+","+stage+","+goal+","+d+","+step+","+s.getState()+","+s.replayCount()+","+s.getTick());
+                }
+                if(!won)throw new AssertionError(l+" "+goal+" "+d);
             }
-            if(!won)throw new AssertionError(l+" "+goal);
         }
         assert goals==24;
     }
@@ -53,7 +55,11 @@ public class ReplayChecks {
             case GROUP -> s.dispatchGroup(List.of(1,2),w.getBases().stream().filter(b->b.getOwner()==Faction.ENEMY).findFirst().orElseThrow().getId());
             case BUILD -> {s.upgradeBase(1);s.upgradeBase(2);}
             case GATES -> {s.dispatchFrom(3,5);s.dispatchFrom(4,6);}
-            case EXPAND -> {s.dispatchFrom(1,3);s.dispatchFrom(2,4);if(s.replayCount()<2)s.dispatchFrom(1,5);}
+            case EXPAND -> {
+                if(w.getBase(3).getOwner()==Faction.PLAYER){
+                    s.setShare(DispatchShare.HALF);s.dispatchFrom(2,4);s.dispatchFrom(3,5);
+                }else{s.dispatchFrom(1,3);s.dispatchFrom(2,4);}
+            }
             case SHARES -> {s.dispatchFrom(1,2);s.setShare(DispatchShare.HALF);s.dispatchFrom(2,1);}
             case SUPPLY -> {int post=w.getBase(3).getOwner()==Faction.PLAYER?3:4;s.dispatchFrom(1,post);s.dispatchFrom(2,post);}
             case TRAIL -> {s.dispatchFrom(1,2);s.update(5.0);s.dispatchFrom(1,2);s.dispatchFrom(1,2);}

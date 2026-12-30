@@ -1190,6 +1190,7 @@ final class MenuScreen extends ScreenAdapter {
         button(MenuLayout.REGION_SECTORS,CampaignRegion.values()[levelPage].sectorsAvailable(progress)?UiSurface.Role.SECONDARY:UiSurface.Role.DISABLED);
         for(Difficulty d:DIFFICULTIES)difficultyButton(d,width);
     }
+    private final java.util.EnumMap<CampaignLevel,Integer> replayStages=new java.util.EnumMap<>(CampaignLevel.class);
     private void levelText(CampaignProgress progress) {
         float left=MenuLayout.contentLeft(viewport.getWorldWidth());
         var region=CampaignRegion.values()[levelPage];
@@ -1219,7 +1220,12 @@ final class MenuScreen extends ScreenAdapter {
                 centerFit(t(cleared?"Rematch":"Locked"),cleared?mid:mid+14,a.y()+52,25,a.width()-56,cleared?INK:MUTED);
                 continue;
             }
-            centerFit(t(level.hasSpecializations()?level.difficulty():Biome.forLevel(level).title),mid,a.y()+303,21,a.width()-20,unlocked?MINT:MUTED);
+            int stage=cleared && io.github.niqzaz.slimewars.match.ReplayGoal.forStage(level,0)!=null
+                ?replayStages.computeIfAbsent(level,l->ReplayJournal.stage(ReplayJournal.open(),l)):-1;
+            if(stage>=0)centerFit((ui()==UiText.RU?"Цели ":"Goals ")+stage+"/2",mid+20,a.y()+382,21,a.width()-75,GOLD);
+            var goal=io.github.niqzaz.slimewars.match.ReplayGoal.forStage(level,stage);
+            String subtitle=goal!=null?ReplayJournal.label(goal,ui()):t(level.hasSpecializations()?level.difficulty():Biome.forLevel(level).title);
+            centerFit(subtitle,mid,a.y()+303,21,a.width()-20,goal!=null?GOLD:unlocked?MINT:MUTED);
             Long best=progress.bestTicks(level,game.settings().difficulty());
             int stars=progress.stars(level,game.settings().difficulty());
             String small=best!=null?UiText.stars(stars)+"  "+preciseTime(best)

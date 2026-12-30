@@ -31,6 +31,7 @@ public final class GameScreen extends ScreenAdapter {
     private final ChallengeSpec challenge;
     private final CampaignLevel level; // null = specialized skirmish
     private final boolean rematch;
+    private final com.badlogic.gdx.Preferences journal=ReplayJournal.open();
     private String recordWarning="";
     GameScreen(SlimeWarsGame game,CampaignController campaign,CampaignLevel level,boolean rematch){
         this(game,campaign,level,null,null,null,true,null,rematch);
@@ -157,7 +158,10 @@ public final class GameScreen extends ScreenAdapter {
             else if(rematch){
                 if(session.getState()==MatchState.VICTORY)
                     recordWarning=game.rematches.win(level,difficulty,session.getTick());
-            }else if(level!=null) campaign.recordResult(level,difficulty,session);
+            }else if(level!=null){
+                campaign.recordResult(level,difficulty,session);
+                renderer.replayResult=ReplayJournal.record(journal,level,session);
+            }
             else if(expedition!=null){campaign.recordExpedition(difficulty,session);game.observeExpedition(session);}
         }
         game.audio().play(cue);
@@ -221,12 +225,19 @@ public final class GameScreen extends ScreenAdapter {
     }
 
     private BattleSession newMatch() {
+        renderer.replayResult=0;
+        renderer.firstReplay=level!=null && !rematch && ReplayJournal.stage(journal,level)==0;
         if(rematch)return io.github.niqzaz.slimewars.match.Rematch.start(level,difficulty);
         if(front!=null)return front.start(difficulty,livingTrails);
         if(evolution!=null)return evolution.newSession();
         if(expedition!=null)return expedition.newSession(difficulty);
-        return level==null?LevelFactory.newSkirmish(livingTrails,difficulty)
-            :level.newSession(difficulty);
+        if(level==null)return LevelFactory.newSkirmish(livingTrails,difficulty);
+        var battle=level.newSession(difficulty);
+        if(campaign.progress().cleared(level)){
+            var goal=io.github.niqzaz.slimewars.match.ReplayGoal.forStage(level,ReplayJournal.stage(journal,level));
+            if(goal!=null)battle.startReplayGoal(goal);
+        }
+        return battle;
     }
 
     private void restartWithOtherRules() {
@@ -279,3 +290,4 @@ public final class GameScreen extends ScreenAdapter {
         };
     }
 }
+

@@ -37,6 +37,8 @@ final class WorldRenderer implements Disposable {
     private final UiTypography typography=new UiTypography();
     private final GarrisonTypography garrisonTypography=new GarrisonTypography();
     private final GelArt art;
+    int replayResult;
+    boolean firstReplay;
     private final UiText ui;
     private final Difficulty difficulty;
     private final io.github.niqzaz.slimewars.challenge.ChallengeSpec challenge;
@@ -775,6 +777,12 @@ final class WorldRenderer implements Disposable {
             }
             boolean campaignWarning=level!=null && tutorial==null && session.rematch()==null
                     && session.expedition()==null && session.evolutionStage()==0 && session.getWorld().apex()==null;
+            if(session.replayGoal()!=null && tutorial==null && session.getTick()%200<110){
+                hint=session.replayCount()==session.replayGoal().required
+                    ?(ui==UiText.RU?"Условие выполнено. Победи, чтобы зачесть цель.":"Condition met. Win to earn the goal.")
+                    :session.getTick()<110?ReplayJournal.advice(session.replayGoal(),ui)
+                    :(ui==UiText.RU?"Цель повтора · ":"Replay goal · ")+ReplayJournal.progress(session,ui);
+            }
             if (session.front()!=null || campaignWarning) {
                 if (session.front()!=null) hint=FrontText.hint(session,ui);
                 Army incoming = null;
@@ -860,6 +868,15 @@ final class WorldRenderer implements Disposable {
             Rematch r=session.rematch();
             String scores=t("YOU")+" "+r.score(Faction.PLAYER)/20+" / "+t("RIVAL")+" "+r.score(Faction.ENEMY)/20+" "+t("sec");
             fitCenter(t(r.moving()?"Moving target":"Hold the base")+" · "+scores,550,397,23,496,GOLD);
+        }else if(session.replayGoal()!=null){
+            boolean ru=ui==UiText.RU;
+            String line=ReplayJournal.progress(session,ui);
+            if(replayResult<0)line=ru?"Цель выполнена, запись не удалась":"Goal met, could not save";
+            else if(replayResult>0)line=(ru?"Цель выполнена  ":"Goal complete  ")+replayResult+"/2";
+            else if(paused)line=(ru?"Для цели победи · ":"Win to earn · ")+line;
+            else if(state!=MatchState.VICTORY)line=ru?"Для зачёта цели нужна победа":"Win to earn the goal";
+            else line=(ru?"Ещё раз · ":"Try again · ")+line;
+            fitCenter(line,550,rated?384:397,22,496,replayResult<0?ENEMY:GOLD);
         }else if(rated&&sector!=null){
             int medals=sector.medals(session);
             String result=(medals&2)!=0?t("Speed medal earned"):t("Win within")+" "+sector.speedSeconds()+" "+t("sec");
@@ -907,7 +924,14 @@ final class WorldRenderer implements Disposable {
                 boolean moving=Rematch.route(level).size()>1;
                 fitCenter(t(moving?"Rematch · moving target":"Rematch · hold the base"),550,94,26,421,GOLD);
             }
-            if(hasNext)centered(t(sector!=null?"Replay sector":"Replay mission"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,WHITE);
+            if(hasNext){
+                String replay=t(sector!=null?"Replay sector":"Replay mission");
+                if(replayResult==1)replay=(ui==UiText.RU?"Повтор · ":"Replay · ")+ReplayJournal.label(ReplayGoal.forStage(level,1),ui);
+                if(session.replayGoal()==null && level!=null && ReplayGoal.forStage(level,0)!=null
+                        && firstReplay)
+                    replay=(ui==UiText.RU?"Повтор · ":"Replay · ")+ReplayJournal.label(ReplayGoal.forStage(level,0),ui);
+                fitCenter(replay,HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),25,420,WHITE);
+            }
             else if(!rated)centered(t("Time")+"  "+MenuScreen.formatTime(session.getTick()),550,218,25,FADED);
             if(!sandbox&&!warning.isEmpty())fitCenter(t(warning),550,169,18,500,ENEMY);
         }
