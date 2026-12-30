@@ -22,6 +22,17 @@ public final class BattleSession {
         SELECTED, CANCELLED, BLOCKED, SENT, SENT_BOOSTED, GROUP_SENT, GROUP_SENT_BOOSTED, UPGRADE_STARTED, UPGRADE_IN_PROGRESS, UPGRADE_TOO_EXPENSIVE, MAX_LEVEL, NO_BASE, NOT_OWNED, NO_UNITS, MATCH_OVER, PAUSED
     }
 
+    private ReplayGoal.Tracker replay;
+    public void startReplayGoal(ReplayGoal goal) {
+        if (getTick()!=0 || replay!=null) throw new IllegalStateException("Only at launch");
+        replay=new ReplayGoal.Tracker(Objects.requireNonNull(goal));
+    }
+    public ReplayGoal replayGoal(){return replay==null?null:replay.goal;}
+    public int replayCount(){return replay==null?0:replay.count;}
+    public boolean replayWon(){
+        return replay!=null && state==MatchState.VICTORY && replay.count==replay.goal.required;
+    }
+
     private final GameWorld world;
     private final GameSimulation simulation;
     private final EnemyAi opponent;
@@ -236,7 +247,9 @@ public final class BattleSession {
         cancelSelection();
         if (base.isConstructing()) return Action.UPGRADE_IN_PROGRESS;
         if (base.getLevel().next() == null) return Action.MAX_LEVEL;
-        return base.upgrade(Faction.PLAYER) ? Action.UPGRADE_STARTED : Action.UPGRADE_TOO_EXPENSIVE;
+        if(!base.upgrade(Faction.PLAYER))return Action.UPGRADE_TOO_EXPENSIVE;
+        if(replay!=null)replay.add(ReplayGoal.BUILD);
+        return Action.UPGRADE_STARTED;
     }
 
     /** All validated sources issue their own existing army command at the current
@@ -271,6 +284,7 @@ public final class BattleSession {
         cancelSelection();
         if(sent==0)return Action.NO_UNITS;
         if(sent==1)return boosted?Action.SENT_BOOSTED:Action.SENT;
+        if(replay!=null && target.getOwner()==Faction.ENEMY) replay.add(ReplayGoal.GROUP);
         return boosted?Action.GROUP_SENT_BOOSTED:Action.GROUP_SENT;
     }
 
@@ -293,6 +307,8 @@ public final class BattleSession {
         }
         Army army = new SendArmyCommand(Faction.PLAYER, source.getId(), target.getId(), units).execute(world);
         cancelSelection();
+        if(replay!=null)replay.sent(source,target,share,army.isTrailBoosted(),world.border());
         return army.isTrailBoosted() ? Action.SENT_BOOSTED : Action.SENT;
     }
 }
+
