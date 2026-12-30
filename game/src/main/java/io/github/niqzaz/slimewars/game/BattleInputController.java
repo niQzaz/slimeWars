@@ -252,8 +252,9 @@ final class BattleInputController extends InputAdapter {
         }
         if (session.isPaused()) {
             if(pending!=Pending.NONE){
-                if(HudLayout.RESUME.contains(x,y))pending=Pending.NONE;
-                else if(HudLayout.RESTART.contains(x,y))confirm();
+                // A second tap in the restart area cancels instead of destroying the battle.
+                if(HudLayout.RESTART.contains(x,y))pending=Pending.NONE;
+                else if(HudLayout.RESUME.contains(x,y))confirm();
                 return;
             }
             if (HudLayout.RESUME.contains(x, y)) session.resume();

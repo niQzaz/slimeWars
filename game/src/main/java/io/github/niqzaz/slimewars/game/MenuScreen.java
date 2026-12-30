@@ -213,7 +213,7 @@ final class MenuScreen extends ScreenAdapter {
         float logo=UiTypography.DISPLAY;
         heading("SLIME",65,649,logo,435,WHITE);
         heading("WARS",65+typography.width("SLIME",logo,true),649,logo,435,MINT);
-        fit(game.lab()?"SLIMEWARS LAB  /  0.25.2":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
+        fit(game.lab()?"SLIMEWARS LAB  /  0.25.3":t("Capture. Connect. Conquer."),65,492,27,435,MINT);
         PlayerJourney.Target target=PlayerJourney.target(progress,activeRuns);
         String title,detail,cta;
         switch(target){
@@ -1429,6 +1429,7 @@ final class MenuScreen extends ScreenAdapter {
     @Override public void dispose(){hide();typography.dispose();batch.dispose();shapes.dispose();}
     private final class MenuInput extends InputAdapter {
         private final IntSet touches=new IntSet();
+        private final TransitionGuard guard=new TransitionGuard();
         private final Vector2 point=new Vector2(),origin=new Vector2(),hover=new Vector2();
         private HudLayout.Area focus;
         private boolean hoverValid;
@@ -1513,7 +1514,9 @@ final class MenuScreen extends ScreenAdapter {
             if(button!=Input.Buttons.LEFT)return false;
             touches.add(pointer);
             if(touches.size>1||cancelled||!inside(x,y)){cancelled=true;active=-1;return true;}
-            unproject(x,y);origin.set(point);active=pointer;focus=null;pressAge=0;return true;
+            unproject(x,y);
+            if(guard.blocks(point.x,point.y,System.nanoTime())){cancelled=true;active=-1;return true;}
+            origin.set(point);active=pointer;focus=null;pressAge=0;return true;
         }
         @Override public boolean touchDragged(int x,int y,int pointer) {
             if(pointer==active){unproject(x,y);if(origin.dst(point)>22)cancelled=true;}
@@ -1525,7 +1528,14 @@ final class MenuScreen extends ScreenAdapter {
                 unproject(x,y);
                 MenuLayout.Choice a=pick(origin.x,origin.y);
                 MenuLayout.Choice b=pick(point.x,point.y);
-                if(origin.dst(point)<=22&&a.equals(b))choose(b);
+                if(origin.dst(point)<=22&&a.equals(b)){
+                    switch(b.action()){
+                        case SETTINGS, EV_SKIP, RT_SKIP, RT_REWARD_0, RT_REWARD_1, RT_REWARD_2 ->
+                            guard.arm(point.x,point.y,System.nanoTime());
+                        default -> {}
+                    }
+                    choose(b);
+                }
             }
             if(touches.size==0)reset();return true;
         }

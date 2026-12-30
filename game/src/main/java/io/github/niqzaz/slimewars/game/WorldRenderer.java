@@ -793,14 +793,14 @@ final class WorldRenderer implements Disposable {
         surface.fill(280,144,540,347,UiTheme.DIALOG_RADIUS,UiTheme.SHADOW);
         surface.panel(280,149,540,347,UiTheme.DIALOG_RADIUS);
         if(paused&&input.pending()!=BattleInputController.Pending.NONE){
-            button(HudLayout.RESUME,UiSurface.Role.PRIMARY,input,reduced);
-            button(HudLayout.RESTART,UiSurface.Role.DANGER,input,reduced);
+            button(HudLayout.RESTART,UiSurface.Role.PRIMARY,input,reduced);
+            button(HudLayout.RESUME,UiSurface.Role.DANGER,input,reduced);
             shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);batch.begin();
             centered(t(switch(input.pending()){case RESTART->"Restart battle?";case EXIT->"Leave battle?";case RULES->"Change rules?";default->"Paused";}),550,455,36,WHITE);
             fitCenter(t("Current battle progress will be lost."),550,411,25,496,FADED);
             if(session.evolutionStage()>0)fitCenter(t("Earlier battles and choices are saved."),550,384,21,496,FADED);
-            centered(t("Cancel"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),28,INK);
-            fitCenter(t("Confirm"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),28,188,INK);
+            centered(t("Cancel"),HudLayout.RESTART.centerX(),HudLayout.RESTART.centerY(),28,INK);
+            fitCenter(t("Confirm"),HudLayout.RESUME.centerX(),HudLayout.RESUME.centerY(),28,188,INK);
             batch.end();return;
         }
         button(HudLayout.RESUME,paused||state==MatchState.VICTORY?UiSurface.Role.PRIMARY:
@@ -865,7 +865,7 @@ final class WorldRenderer implements Disposable {
             if(sandbox) {
                 centered(t(session.getWorld().isLivingTrailsEnabled()?"Restart: Classic":"Restart: Trails"),HudLayout.MODE_HALF.centerX(),HudLayout.MODE_HALF.centerY(),23,WHITE);
                 centered(t("Practice"),HudLayout.MENU_HALF.centerX(),HudLayout.MENU_HALF.centerY(),25,WHITE);
-            } else centered(t(evolution?runBack(session):sector!=null?"Sectors":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
+            } else centered(t(session.rematch()!=null?"Rematches":evolution?runBack(session):sector!=null?"Sectors":"Level select"),HudLayout.MODE_RESTART.centerX(),HudLayout.MODE_RESTART.centerY(),27,WHITE);
             if(input.hasTutorialToggle())fitCenter(t(input.tutorialShown()?"Hide tutorial hints":"Show tutorial hints"),HudLayout.TUTORIAL_HINTS.centerX(),HudLayout.TUTORIAL_HINTS.centerY(),27,425,WHITE);
         }else{
             String primary=evolution?t(state==MatchState.VICTORY&&session.evolutionStage()<session.evolutionStages()?"Next step":"Run summary"):

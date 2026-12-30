@@ -294,7 +294,11 @@ public final class FrontSmoke extends ApplicationAdapter {
                 tap(HudLayout.RESUME);frames(left-50);shot("replay-countdown");frames(53);
                 if(rule.active()!=4)throw new AssertionError("No point switch");
                 shot("replay-switch");
-                input().keyDown(Input.Keys.BACK);tap(HudLayout.RESTART);tap(HudLayout.RESTART);
+                input().keyDown(Input.Keys.BACK);
+                var pausedBattle=battle();
+                tap(HudLayout.RESTART);tap(HudLayout.RESTART);
+                if(battle()!=pausedBattle||!battle().isPaused())throw new AssertionError("Double tap reset battle");
+                tap(HudLayout.RESTART);tap(HudLayout.RESUME);
                 if(battle().rematch().active()!=2||battle().getTick()!=0)throw new AssertionError("Stale restart");
                 // Restart deliberately discards the first frame delta. Align orders to simulation ticks.
                 frames(1);
@@ -390,7 +394,10 @@ public final class FrontSmoke extends ApplicationAdapter {
                 }else{
                     if(game.evolution().run().phase()!=io.github.niqzaz.slimewars.evolution.EvolutionRun.Phase.REWARD)throw new AssertionError("Reward not available");
                     if(runIndex==1)shot("journey-reward");
-                    tap(MenuLayout.EV_SKIP);frames(3);tap(MenuLayout.EV_PRIMARY);journeyPhase=9;
+                    tap(MenuLayout.EV_SKIP);tap(MenuLayout.EV_PRIMARY);
+                    page(MenuLayout.Page.EVOLUTION);
+                    java.util.concurrent.locks.LockSupport.parkNanos(400_000_000L);
+                    tap(MenuLayout.EV_PRIMARY);journeyPhase=9;
                 }
             }
             case 11 -> {frames(3);page(MenuLayout.Page.EXPEDITION_HUB);tap(MenuLayout.ROUTE);journeyPhase++;}
