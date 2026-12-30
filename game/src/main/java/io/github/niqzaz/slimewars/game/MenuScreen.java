@@ -222,7 +222,16 @@ final class MenuScreen extends ScreenAdapter {
                 title=t(run.title());detail=run.status(ui())+(run.identity().isEmpty()?"":" / "+run.identity());cta=t("Continue");
             }
             case CHOOSE -> {title=t("Saved expeditions");detail=t("Active runs")+": "+activeRuns.size();cta=t("Continue");}
-            case SHORT -> {title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");}
+            case SHORT -> {
+                var next=nextRematch();
+                if(next==null){
+                    title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");
+                }else{
+                    title=t(next.title());
+                    detail=t(io.github.niqzaz.slimewars.match.Rematch.route(next).size()>1?"Moving target":"Hold the base")+" / "+ui().difficulty(game.settings().difficulty());
+                    cta=t("Rematch");
+                }
+            }
             default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn the basics in battle"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+ui().difficulty(game.settings().difficulty());cta=t(progress.completedCount()==0?"Start training":"Continue campaign");}
         }
         heading(title,65,410,36,435,WHITE);
@@ -379,13 +388,26 @@ final class MenuScreen extends ScreenAdapter {
         toolsStatus="";challenge=run.challenge();selectedChallenge=challenge;
         page=run.shortRun()?MenuLayout.Page.EVOLUTION:MenuLayout.Page.ROUTE;
     }
+    // Only after a completed short run. Do not divert a saved expedition.
+    private CampaignLevel nextRematch(){
+        var run=game.evolution().run();
+        if(run==null || !run.finished() || run.wins()!=3)return null;
+        for(var level:CampaignLevel.values()){
+            if(game.rematches.best(level,game.settings().difficulty())==0)return level;
+        }
+        return null;
+    }
     private void recommended(){
         refreshActiveRuns();
         switch(PlayerJourney.target(campaign.progress(),activeRuns)){
             case MISSION -> game.openBattle(campaign.progress().continueLevel());
             case RESUME -> openActive(activeRuns.get(0));
             case CHOOSE -> page=MenuLayout.Page.ACTIVE_RUNS;
-            case SHORT -> {challenge=null;page=MenuLayout.Page.EVOLUTION;}
+            case SHORT -> {
+                var next=nextRematch();
+                if(next!=null)game.openRematch(next);
+                else {challenge=null;page=MenuLayout.Page.EVOLUTION;}
+            }
         }
     }
     private void selectSector(int n){
