@@ -136,7 +136,7 @@ public enum CampaignLevel {
             }
             world.addBase(new Base(nest.id(),new Position(nest.x(),nest.y()),nest.owner(),units,nest.production(),role));
         }
-        return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(hasSpecializations()?opponent.withStrategy():opponent)));
+        return new BattleSession(world,opponent==null?null:EnemyAi.campaign(hasSpecializations()?opponent.withStrategy():opponent,difficulty));
     }
     private static Nest role(Nest n,BaseRole role) {
         return new Nest(n.id(),n.x(),n.y(),n.owner(),n.garrison(),n.production(),role);

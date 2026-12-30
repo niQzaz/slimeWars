@@ -39,6 +39,15 @@ public final class EnemyAi {
     private record Threat(long attackers, long reinforcements, double firstArrival) {}
 
     private final Settings settings;
+    private CampaignResponse response;
+
+    public static EnemyAi campaign(Settings settings,Difficulty difficulty) {
+        var ai=new EnemyAi(difficulty.tune(settings));
+        if(difficulty!=Difficulty.EASY)
+            ai.response=new CampaignResponse(difficulty==Difficulty.HARD?2:1);
+        return ai;
+    }
+
     private final boolean coordinated;
     private Set<Integer> priorityTargets;
     private long nextDecisionTick;
@@ -79,6 +88,10 @@ public final class EnemyAi {
         }
         nextDecisionTick = tick > Long.MAX_VALUE - settings.decisionIntervalTicks()
             ? Long.MAX_VALUE : tick + settings.decisionIntervalTicks();
+        if(response!=null) {
+            Order reply=response.choose(world,tick);
+            if(reply!=null)return new SendArmyCommand(Faction.ENEMY,reply.sourceId(),reply.targetId(),reply.units()).execute(world);
+        }
         if(settings.strategic()) {
             Order order=StrategicAi.choose(world,settings,priorityTargets,coordinated ? relay : 0,ticksLeft);
             if(order==null){invest(world);return null;}
