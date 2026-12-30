@@ -1,7 +1,7 @@
 name: SlimeWars Living Front validation
 on:
   push:
-    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4, feature/world-progression-0.23.0, feature/onboarding-0.23.1, feature/replayability-0.23.2, feature/garden-0.24.0, feature/final-beta-0.25.0, feature/game-loop-0.25.1, feature/rematch-balance-0.25.2, feature/release-polish-0.25.3]
+    branches: [feature/living-front, feature/stabilization-0.22.2, feature/tactical-depth-0.22.3, feature/battlefield-diversity-0.22.4, feature/world-progression-0.23.0, feature/onboarding-0.23.1, feature/replayability-0.23.2, feature/garden-0.24.0, feature/final-beta-0.25.0, feature/game-loop-0.25.1, feature/rematch-balance-0.25.2, feature/release-polish-0.25.3, feature/tactical-ai-0.25.4]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,10 @@ jobs:
       - name: Compare tactical openings
         run: |
           mkdir -p /tmp/front
-          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java tools/RecoveryProbe.java tools/OpeningProbe.java
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontBalance.java tools/GateProbe.java tools/RematchProbe.java tools/RecoveryProbe.java tools/OpeningProbe.java tools/TacticalProbe.java tools/TacticalChecks.java
+          java -ea -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.ai.TacticalChecks
+          java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' TacticalProbe 10 > visual-evidence/tactics.csv
+          test "$(wc -l < visual-evidence/tactics.csv)" = 4225
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' FrontBalance > visual-evidence/center.csv
           test "$(wc -l < visual-evidence/center.csv)" = 457
           java -Xmx256m -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' GateProbe > visual-evidence/gates.csv
@@ -54,14 +57,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SlimeWars-0.25.3-dev-QA
+          name: SlimeWars-0.25.4-dev-QA
           path: |
             visual-evidence/
             core/build/test-results/test/*.xml
             game/build/test-results/test/*.xml
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.25.3-dev-Desktop
+          name: SlimeWars-0.25.4-dev-Desktop
           path: lwjgl3/build/distributions/*.zip
   android:
     runs-on: ubuntu-latest
@@ -86,14 +89,14 @@ jobs:
           python3 tools/verify_android_streams.py "$apk"
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package:" badging.txt
-          grep -F "name='io.github.niqzaz.slimewars.beta253.lab' versionCode='41' versionName='0.25.3-dev'" badging.txt
-          grep -F "application-label:'SlimeWars Lab 0.25.3'" badging.txt
+          grep -F "name='io.github.niqzaz.slimewars.beta254.lab' versionCode='42' versionName='0.25.4-dev'" badging.txt
+          grep -F "application-label:'SlimeWars Lab 0.25.4'" badging.txt
           "$tools/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk > standard.txt
-          grep -F "name='io.github.niqzaz.slimewars' versionCode='41'" standard.txt
+          grep -F "name='io.github.niqzaz.slimewars' versionCode='42'" standard.txt
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: SlimeWars-0.25.3-dev-Lab
+          name: SlimeWars-0.25.4-dev-Lab
           path: |
             android/build/outputs/apk/lab/android-lab.apk
             android-verify.txt
