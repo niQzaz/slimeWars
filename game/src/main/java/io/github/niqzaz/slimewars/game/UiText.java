@@ -9,7 +9,7 @@ import java.util.AbstractMap;
 /** UI-only language catalog. Stable model IDs and saved data never depend on language. */
 enum UiText {
     EN, RU;
-    String t(String english){return this==EN?english:RUSSIAN.getOrDefault(english,english);}
+    String t(String english){return this==EN?("Resume battle".equals(english)?"Restart battle":english):RUSSIAN.getOrDefault(english,english);}
     String difficulty(Difficulty difficulty){
         return t(switch(difficulty){case EASY->"Easy";case NORMAL->"Normal";case HARD->"Hard";});
     }
@@ -415,7 +415,7 @@ enum UiText {
         e("Level select","Выбрать миссию"),e("Next level","Далее"),e("Retry","Повторить"),e("Levels","Миссии"),
         e("Next mission","След. миссия"),e("All 24 sectors cleared!","Все 24 сектора пройдены!"),e("Next sector","Сектор"),e("Replay sector","Повторить сектор"),
         e("Replay mission","Повторить миссию"),e("Time","Время"),
-        e("Beta tools","Бета-инструменты"),e("Progress and diagnostics","Прогресс и диагностика"),
+        e("Save transfer","Перенос прогресса"),e("Beta tools","Бета-инструменты"),e("Progress and diagnostics","Прогресс и диагностика"),
         e("Campaign, sector medals and times, rematch bests by difficulty.","Кампания, медали и время секторов, рекорды реваншей по сложности."),
         e("Local only: runs, challenges and settings. Colony has a separate code.","Забеги, испытания и настройки остаются здесь. У колонии свой код."),
         e("Copy the code to a safe place before reinstalling.","Перед переустановкой сохрани код вне игры."),

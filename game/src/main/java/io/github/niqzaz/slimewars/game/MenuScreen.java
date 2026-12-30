@@ -223,7 +223,7 @@ final class MenuScreen extends ScreenAdapter {
             }
             case CHOOSE -> {title=t("Saved expeditions");detail=t("Active runs")+": "+activeRuns.size();cta=t("Continue");}
             case SHORT -> {title=t("Short expedition");detail=t("Three battles with mutations");cta=t("Explore");}
-            default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn the basics in battle"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+t("NEXT MISSION");cta=t(progress.completedCount()==0?"Start training":"Continue campaign");}
+            default -> {title=t(progress.continueLevel().title());detail=progress.completedCount()==0?t("Learn the basics in battle"):t(CampaignRegion.of(progress.continueLevel()).title())+" / "+ui().difficulty(game.settings().difficulty());cta=t(progress.completedCount()==0?"Start training":"Continue campaign");}
         }
         heading(title,65,410,36,435,WHITE);
         fit(detail,65,359,24,435,MUTED);
@@ -318,7 +318,9 @@ final class MenuScreen extends ScreenAdapter {
                 centerFit(t("Missions")+" "+status.wins()+"/4  ·  "+status.stars()+"/12★",mid,a.y()+111,21,a.width()-18,color);
                 centerFit(t("Sectors")+" "+status.sectors()+"/6  ·  "+t("Medals")+" "+status.medals()+"/18",mid,a.y()+79,19,a.width()-16,MUTED);
                 String label=status.mastered()?"Mastered":status.conquered()?"Conquered":status.unlocked()?"Explore region":"Locked";
-                centerFit(t(label),mid,a.y()+34,23,a.width()-20,status.mastered()?GOLD:status.unlocked()?MINT:MUTED);
+                String access=status.unlocked()?t(label):
+                    (ui()==UiText.RU?"Пройди миссию ":"Clear mission ")+region.first().ordinal();
+                centerFit(access,mid,a.y()+34,23,a.width()-20,status.mastered()?GOLD:status.unlocked()?MINT:MUTED);
             }
             centerFit(t("Sectors")+" "+progress.expeditions().cleared()+"/"+Expedition.COUNT,MenuLayout.EXPEDITIONS.centerX(),164,24,216,WHITE);
             centerFit(t("Practice"),MenuLayout.SKIRMISH.centerX(),164,24,216,WHITE);
@@ -352,7 +354,7 @@ final class MenuScreen extends ScreenAdapter {
                 centerFit(FrontText.name(map,ui()),a.centerX(),a.centerY()+19,25,a.width()-20,WHITE);
                 centerFit(FrontText.task(map,ui()),a.centerX(),a.centerY()-20,20,a.width()-20,MINT);
             }
-            centerFit(t("Practice battles do not affect records."),522,72,22,505,MUTED);
+            centerFit((ui()==UiText.RU?"Обучение идёт в зачёт кампании":"Training counts toward campaign progress"),522,72,22,505,MUTED);
             centerFit(t("Training mission"),MenuLayout.TRAINING.centerX(),72,26,212,WHITE);
         }else{
             heading(t("Saved expeditions"),65,665,UiTypography.TITLE,970,WHITE);
@@ -546,6 +548,8 @@ final class MenuScreen extends ScreenAdapter {
         typography.left(batch,value.substring(split+1),x,top-size-4,size,width,color,bold);
     }
     private MenuLayout.Choice pick(float x,float y){
+        if(!game.lab()&&page==MenuLayout.Page.TOOLS&&MenuLayout.DIAGNOSTICS.contains(x,y))
+            return new MenuLayout.Choice(MenuLayout.Action.NONE,null);
         if(page==MenuLayout.Page.LEVELS){
             float width=viewport.getWorldWidth();
             if(MenuLayout.rematchToggle(width).contains(x,y))return new MenuLayout.Choice(MenuLayout.Action.TOGGLE_REMATCH,null);
@@ -1197,7 +1201,7 @@ final class MenuScreen extends ScreenAdapter {
             Long best=progress.bestTicks(level,game.settings().difficulty());
             int stars=progress.stars(level,game.settings().difficulty());
             String small=best!=null?UiText.stars(stars)+"  "+preciseTime(best)
-                :unlocked?"3★ ≤ "+formatTime(level.goldSeconds()*20L):t("Win previous level");
+                :unlocked?"3★ ≤ "+formatTime(level.goldSeconds()*20L):(ui()==UiText.RU?"Пройди миссию ":"Clear mission ")+level.ordinal();
             centerFit(small,mid,a.y()+106,20,a.width()-18,best!=null?GOLD:MUTED);
             centerFit(t(cleared?"Replay":unlocked?"Play":"Locked"),unlocked?mid:mid+14,a.y()+52,unlocked?27:23,a.width()-60,unlocked?INK:MUTED);
         }
@@ -1256,18 +1260,18 @@ final class MenuScreen extends ScreenAdapter {
         text(t("Graphics quality"),MenuLayout.QUALITY.x()+25,MenuLayout.QUALITY.y()+54,28,WHITE);
         centerFit(t(options.quality().label()),MenuLayout.QUALITY.x()+MenuLayout.QUALITY.width()-92,
             MenuLayout.QUALITY.centerY(),25,125,INK);
-        centerFit(t("Beta tools"),MenuLayout.TOOLS.centerX(),MenuLayout.TOOLS.centerY(),26,MenuLayout.TOOLS.width()-22,WHITE);
+        centerFit(game.lab()?t("Beta tools"):t("Save transfer"),MenuLayout.TOOLS.centerX(),MenuLayout.TOOLS.centerY(),26,MenuLayout.TOOLS.width()-22,WHITE);
         center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
         if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,580,19,740,CORAL);
     }
     private void toolsShapes(){
         button(MenuLayout.COPY_PROGRESS,UiSurface.Role.PRIMARY);
         button(MenuLayout.IMPORT_PROGRESS,UiSurface.Role.SECONDARY);
-        settingsRow(MenuLayout.DIAGNOSTICS,game.settings().diagnostics());
+        if(game.lab())settingsRow(MenuLayout.DIAGNOSTICS,game.settings().diagnostics());
         button(MenuLayout.BACK,UiSurface.Role.SECONDARY);
     }
     private void toolsText(CampaignProgress progress){
-        heading(t("Progress and diagnostics"),65,659,UiTypography.TITLE,970,WHITE);
+        heading(game.lab()?t("Progress and diagnostics"):t("Save transfer"),65,659,UiTypography.TITLE,970,WHITE);
         text(progress.completedCount()+" / "+CampaignLevel.values().length+" "+t("missions cleared"),65,580,28,MINT);
         fit(t("Campaign, sector medals and times, rematch bests by difficulty."),65,530,25,970,MUTED);
         fit(t("Local only: runs, challenges and settings. Colony has a separate code."),65,493,25,970,MUTED);
@@ -1275,7 +1279,7 @@ final class MenuScreen extends ScreenAdapter {
         centerFit(t("Import from clipboard"),MenuLayout.IMPORT_PROGRESS.centerX(),MenuLayout.IMPORT_PROGRESS.centerY(),30,430,WHITE);
         if(!toolsStatus.isEmpty())fit(t(toolsStatus),65,320,25,970,toolsError?CORAL:MINT);
         if(!campaign.warning().isEmpty())fit(t(campaign.warning()),65,278,20,970,CORAL);
-        settingsRowText(MenuLayout.DIAGNOSTICS,"Frame diagnostics","Show FPS / p95 frame time in battle",game.settings().diagnostics());
+        if(game.lab())settingsRowText(MenuLayout.DIAGNOSTICS,"Frame diagnostics","Show FPS / p95 frame time in battle",game.settings().diagnostics());
         if(!game.settingsWarning().isEmpty())fit(t(game.settingsWarning()),285,123,19,740,CORAL);
         center(t("Back"),MenuLayout.BACK.centerX(),MenuLayout.BACK.centerY(),28,WHITE);
     }
@@ -1413,7 +1417,7 @@ final class MenuScreen extends ScreenAdapter {
             case TOOLS -> {page=MenuLayout.Page.TOOLS;toolsStatus="";}
             case COPY_PROGRESS -> copyProgress();
             case IMPORT_PROGRESS -> importProgress();
-            case DIAGNOSTICS -> game.changeSettings(game.settings().toggleDiagnostics());
+            case DIAGNOSTICS -> {if(game.lab())game.changeSettings(game.settings().toggleDiagnostics());}
             case DIFFICULTY -> game.changeSettings(game.settings().withDifficulty(choice.difficulty()));
             case PREVIOUS -> levelPage=Math.max(0,levelPage-1);
             case NEXT -> levelPage=Math.min(MenuLayout.pageCount()-1,levelPage+1);
@@ -1488,7 +1492,7 @@ final class MenuScreen extends ScreenAdapter {
                     candidates.add(MenuLayout.MOTION);candidates.add(MenuLayout.LANGUAGE);candidates.add(MenuLayout.QUALITY);
                     candidates.add(MenuLayout.TOOLS);candidates.add(MenuLayout.BACK);}
                 case TOOLS -> {candidates.add(MenuLayout.COPY_PROGRESS);candidates.add(MenuLayout.IMPORT_PROGRESS);
-                    candidates.add(MenuLayout.DIAGNOSTICS);candidates.add(MenuLayout.BACK);}
+                    if(game.lab())candidates.add(MenuLayout.DIAGNOSTICS);candidates.add(MenuLayout.BACK);}
                 case EXPEDITIONS -> {
                     for(Difficulty d:DIFFICULTIES)candidates.add(MenuLayout.difficulty(d,1100));
                     candidates.add(MenuLayout.BACK);

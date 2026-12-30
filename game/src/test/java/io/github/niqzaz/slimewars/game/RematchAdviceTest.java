@@ -22,6 +22,9 @@ class RematchAdviceTest {
         assertEquals(armies, battle.getWorld().getArmies().size());
         assertEquals(720, battle.getTick());
         assertEquals(DispatchShare.HALF, battle.getShare());
+        assertTrue(RematchAdvice.hint(battle,UiText.RU,"").contains("3 из 10+"));
+        battle.setShare(DispatchShare.ALL);
+        assertTrue(RematchAdvice.hint(battle,UiText.EN,"").contains("6 of 10+"));
         battle.update(7);
         assertEquals("countdown", RematchAdvice.hint(battle, UiText.EN, "countdown"));
         assertNull(RematchAdvice.target(Rematch.start(CampaignLevel.CROSSROADS, Difficulty.NORMAL)));

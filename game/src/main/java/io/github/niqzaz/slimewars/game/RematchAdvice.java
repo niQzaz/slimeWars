@@ -29,9 +29,21 @@ public final class RematchAdvice {
         if (target == null) return fallback;
         var rule = battle.rematch();
         long need = target.rawForDamage(1L + target.getGarrison());
-        String now = ui == UiText.RU ? "На базу " + target.getId() + " нужно " + need + "+"
-                : "Send " + need + "+ to base " + target.getId();
-        if (!rule.moving()) return now + (ui == UiText.RU ? " · захвати её для отсчёта" : " to start the clock");
+        Base best = null;
+        int available = -1;
+        for (Base source : battle.getWorld().getBases()) {
+            if (source.getOwner() != Faction.PLAYER || !battle.getWorld().canMarch(source,target)) continue;
+            int sent = battle.sendSizeFrom(source);
+            if (sent > available) { best = source; available = sent; }
+        }
+        if (best == null) return fallback;
+        boolean ru = ui == UiText.RU;
+        String action = available >= need ? (ru ? "Отправь" : "Send")
+                : best.getGarrison() >= need ? (ru ? "Повысь долю" : "Raise share")
+                : (ru ? "Накопи" : "Build up");
+        String now = action + " · " + (ru ? "С" : "P") + best.getId() + " → "
+                + target.getId() + ": " + available + (ru ? " из " : " of ") + need + "+";
+        if (!rule.moving()) return now;
         int seconds = (rule.untilSwitch() + 19) / 20;
         return now + (ui == UiText.RU ? " · далее " + rule.next() + " через " + seconds + " с"
                 : " · next " + rule.next() + " in " + seconds + " s");
