@@ -8,7 +8,8 @@ import io.github.niqzaz.slimewars.model.*;
 final class CampaignResponse {
     private int remaining;
     private long next;
-    CampaignResponse(int limit) { remaining=limit; }
+    private final boolean counter;
+    CampaignResponse(int limit, boolean counter) { remaining=limit; this.counter=counter; }
 
     EnemyAi.Order choose(GameWorld world,long tick) {
         if (remaining==0 || tick<next || world.getArmies().isEmpty()) return null;
@@ -19,6 +20,7 @@ final class CampaignResponse {
             var home=projected.baseline();
             if (!home.complete()) continue;
             boolean lost=home.owner()!=Faction.ENEMY;
+            if (!lost && !counter) continue;
             for (Base target:world.getBases()) {
                 if (target.getOwner()==Faction.ENEMY || target.isShielded() || !world.canMarch(from,target)) continue;
                 boolean exposed=false;

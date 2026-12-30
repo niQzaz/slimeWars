@@ -42,9 +42,10 @@ public final class EnemyAi {
     private CampaignResponse response;
 
     public static EnemyAi campaign(Settings settings,Difficulty difficulty) {
-        var ai=new EnemyAi(difficulty.tune(settings));
+        // Keep the map cadence on Hard. More frequent sorties drain exposed bases.
+        var ai=new EnemyAi(difficulty==Difficulty.HARD ? settings : difficulty.tune(settings));
         if(difficulty!=Difficulty.EASY)
-            ai.response=new CampaignResponse(difficulty==Difficulty.HARD?2:1);
+            ai.response=new CampaignResponse(difficulty==Difficulty.HARD?2:1,difficulty==Difficulty.HARD);
         return ai;
     }
 

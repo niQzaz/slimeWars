@@ -123,6 +123,10 @@ public enum CampaignLevel {
             int units=nest.garrison();
             if (nest.owner()==Faction.ENEMY) {
                 switch (this) {
+                    case LANTERN_RIDGE -> units+=20;
+                    case TWIN_DELTA -> units+=16;
+                    case SPORE_RING -> units+=24;
+                    case HEART_OF_GEL -> units+=20;
                     case BLOOM_BASIN -> {
                         units+=4;
                         if(nest.id()==9) role=BaseRole.FORTRESS;
@@ -136,7 +140,16 @@ public enum CampaignLevel {
             }
             world.addBase(new Base(nest.id(),new Position(nest.x(),nest.y()),nest.owner(),units,nest.production(),role));
         }
-        return new BattleSession(world,opponent==null?null:EnemyAi.campaign(hasSpecializations()?opponent.withStrategy():opponent,difficulty));
+        if (opponent==null) return new BattleSession(world,null);
+        // Preserve introductory battles and the first nursery lesson.
+        boolean middle = switch (this) {
+            case LANTERN_RIDGE, TWIN_DELTA, SPORE_RING, HEART_OF_GEL -> true;
+            default -> false;
+        };
+        var settings=middle || hasSpecializations() ? opponent.withStrategy() : opponent;
+        var ai=middle || (hasSpecializations() && this!=ROOTWORKS)
+                ? EnemyAi.campaign(settings,difficulty) : new EnemyAi(difficulty.tune(settings));
+        return new BattleSession(world,ai);
     }
     private static Nest role(Nest n,BaseRole role) {
         return new Nest(n.id(),n.x(),n.y(),n.owner(),n.garrison(),n.production(),role);
