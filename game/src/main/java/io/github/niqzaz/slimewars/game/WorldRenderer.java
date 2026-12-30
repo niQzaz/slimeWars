@@ -174,7 +174,7 @@ final class WorldRenderer implements Disposable {
                         surface.fill(x-w*.5f,y-88,w,22,8,NAME_PLATE);
                     }
                 }
-                if(level==null || level.hasSpecializations())drawRoleBadge(base);
+                if(base.getRole()!=BaseRole.STANDARD)drawRoleBadge(base);
                 drawUpgradeIndicator(base,session.getState()==MatchState.RUNNING);
             }
             shapes.end();
@@ -207,7 +207,7 @@ final class WorldRenderer implements Disposable {
                     19, v.highlighted() ? WHITE : factionColor(v.trail().owner()));
             }
         }
-        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null || level.hasSpecializations());
+        drawFooter(session, feedback, worldWidth, dragging ? gesture : null, menu, bonus, hint,level==null || level.hasSpecializations() || (level==CampaignLevel.BLOOM_BASIN && session.rematch()==null),level);
         drawShareMenuText(session, menu, worldWidth);
         batch.end();
         if (session.isPaused() || session.getState() != MatchState.RUNNING) drawOverlay(viewport,session, worldWidth, level, hasNext, warning,resultAge,reducedMotion,input);
@@ -633,7 +633,7 @@ final class WorldRenderer implements Disposable {
     }
 
     private void drawFooter(BattleSession session, String feedback, float worldWidth,
-                            DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial,boolean specialized) {
+                            DispatchGesture gesture, ShareMenu menu, int bonus, TutorialGuide.Hint tutorial,boolean specialized,CampaignLevel level) {
         float left = HudLayout.left(worldWidth), right = HudLayout.right(worldWidth);
         Base selected = session.getSelectedBase();
         Base source = gesture == null ? selected : gesture.source();
@@ -732,6 +732,19 @@ final class WorldRenderer implements Disposable {
                 : "Tap a selected tower again to upgrade.";
             if(specialized&&tutorial==null&&!trails.hasPlayerTrail())
                 hint=BaseRolePresentation.legend(ui,session.getWorld().isLivingTrailsEnabled());
+            if (session.getTick()<240 && session.rematch()==null && tutorial==null && level!=null
+                    && session.expedition()==null && session.evolutionStage()==0 && session.front()==null) {
+                boolean ru=ui==UiText.RU;
+                if(level==CampaignLevel.BLOOM_BASIN)
+                    hint=ru?"Крепость 9 гасит каждый третий удар. Начни с базы 3."
+                           :"Fort 9 blocks every third hit. Start with base 3.";
+                if(level==CampaignLevel.ROOTWORKS)
+                    hint=ru?"Питомники 3 и 4 дают на 35% больше бойцов для осады."
+                           :"Nurseries 3 and 4 produce 35% more troops for the siege.";
+                if(level==CampaignLevel.MYCELIAL_SIEGE)
+                    hint=ru?"Питомник 4 или тропа через узел 5? Следи за верхним флангом."
+                           :"Nursery 4 or a trail through relay 5? Watch the upper flank.";
+            }
             if(session.evolutionStage()>0){
                 hint=MutationPresentation.names(session.getWorld().evolution().mutations(),ui);
                 if(session.getWorld().biome()!=BiomeRule.NONE)

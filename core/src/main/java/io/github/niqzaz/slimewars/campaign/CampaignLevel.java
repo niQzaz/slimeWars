@@ -117,8 +117,25 @@ public enum CampaignLevel {
     public BattleSession newSession(Difficulty difficulty) {
         java.util.Objects.requireNonNull(difficulty);
         GameWorld world=new GameWorld(true, io.github.niqzaz.slimewars.evolution.EvolutionRules.NONE, BiomeRule.NONE, border());
-        for (Nest nest : nests) world.addBase(new Base(nest.id(), new Position(nest.x(),nest.y()),
-            nest.owner(),nest.garrison(),nest.production(),nest.role()));
+        // Campaign-only opening. Rematches keep their original map and records.
+        for (Nest nest : nests) {
+            BaseRole role=nest.role();
+            int units=nest.garrison();
+            if (nest.owner()==Faction.ENEMY) {
+                switch (this) {
+                    case BLOOM_BASIN -> {
+                        units+=4;
+                        if(nest.id()==9) role=BaseRole.FORTRESS;
+                    }
+                    case ROOTWORKS -> units+=9;
+                    case MYCELIAL_SIEGE -> {
+                        if(nest.id()==8) role=BaseRole.FORTRESS;
+                    }
+                    default -> { }
+                }
+            }
+            world.addBase(new Base(nest.id(),new Position(nest.x(),nest.y()),nest.owner(),units,nest.production(),role));
+        }
         return new BattleSession(world,opponent==null?null:new EnemyAi(difficulty.tune(hasSpecializations()?opponent.withStrategy():opponent)));
     }
     private static Nest role(Nest n,BaseRole role) {
