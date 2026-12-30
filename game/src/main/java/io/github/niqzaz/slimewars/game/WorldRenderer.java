@@ -735,6 +735,18 @@ final class WorldRenderer implements Disposable {
             if (session.getTick()<240 && session.rematch()==null && tutorial==null && level!=null
                     && session.expedition()==null && session.evolutionStage()==0 && session.front()==null) {
                 boolean ru=ui==UiText.RU;
+                if(level==CampaignLevel.LANTERN_RIDGE)
+                    hint=ru?"База 4 в центре. Оставь резерв на верхнем фланге."
+                           :"Base 4 is central. Keep a reserve on the upper flank.";
+                if(level==CampaignLevel.TWIN_DELTA)
+                    hint=ru?"Базы 3 и 4 прикрывают фланги. Поддержи тот, где идёт бой."
+                           :"Bases 3 and 4 cover the flanks. Reinforce the one under fire.";
+                if(level==CampaignLevel.SPORE_RING)
+                    hint=ru?"Улучши базу 1 двойным нажатием, пока фланги держатся."
+                           :"Double-tap base 1 to upgrade while your flanks hold.";
+                if(level==CampaignLevel.HEART_OF_GEL)
+                    hint=ru?"Оставь резерв у центра. Следи за атаками с базы 11."
+                           :"Keep a central reserve. Watch for attacks from base 11.";
                 if(level==CampaignLevel.BLOOM_BASIN)
                     hint=ru?"Крепость 9 гасит каждый третий удар. Начни с базы 3."
                            :"Fort 9 blocks every third hit. Start with base 3.";
@@ -761,8 +773,10 @@ final class WorldRenderer implements Disposable {
                     (ui==UiText.RU?"Потеря базы сбросит отсчёт. Подводи подкрепления.":"Losing the base resets the timer. Send reinforcements.");
                 hint=RematchAdvice.hint(session,ui,hint);
             }
-            if (session.front()!=null) {
-                hint=FrontText.hint(session,ui);
+            boolean campaignWarning=level!=null && tutorial==null && session.rematch()==null
+                    && session.expedition()==null && session.evolutionStage()==0 && session.getWorld().apex()==null;
+            if (session.front()!=null || campaignWarning) {
+                if (session.front()!=null) hint=FrontText.hint(session,ui);
                 Army incoming = null;
                 for (Army a : session.getWorld().getArmies()) {
                     if (a.getOwner()!=Faction.ENEMY ||
