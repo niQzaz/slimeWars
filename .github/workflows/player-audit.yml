@@ -1,0 +1,45 @@
+name: SlimeWars player audit
+on:
+  push:
+    branches: [audit/player-experience-0.25.5]
+    paths: ['.github/workflows/player-audit.yml','tools/PlayerAudit.java']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build desktop independently of campaign assertions
+        run: |
+          chmod +x gradlew
+          bash tools/gradle_ci_retry.sh -Pandroid=false :lwjgl3:installDist
+      - name: Capture isolated player routes
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          mkdir -p /tmp/front visual-evidence
+          javac --release 17 -cp 'lwjgl3/build/install/lwjgl3/lib/*' -d /tmp/front tools/FrontSmoke.java
+          rc=0
+          for size in '660 420 RU' '1100 700 RU'; do
+            for path in training world chapter group rematch journey base; do
+              timeout 60s xvfb-run -a -s "-screen 0 1700x1000x24" java -cp '/tmp/front:lwjgl3/build/install/lwjgl3/lib/*' io.github.niqzaz.slimewars.game.FrontSmoke $size $path > "visual-evidence/${size%% *}-$path.log" 2>&1 || rc=1
+            done
+          done
+          exit $rc
+      - name: Run remaining game tests
+        if: always()
+        run: bash tools/gradle_ci_retry.sh -Pandroid=false :game:test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-frames
+          path: |
+            visual-evidence/
+            game/build/test-results/test/*.xml
